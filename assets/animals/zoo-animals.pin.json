@@ -1,7 +1,7 @@
 {
   "release": "zoo-animals",
-  "tarUrl": "https://github.com/moritzbrantner/asset-tooling/releases/download/zoo-animals-v1/zoo-animals.tar",
-  "tarSha256": "10478f08b43b05a7a36ff481584d09ef30cef829f56c6b4fbe9bb7465c767f18",
+  "tarUrl": "https://github.com/moritzbrantner/asset-tooling/releases/download/zoo-animals-v4/zoo-animals.tar",
+  "tarSha256": "9c2b6032e2e320ca026de987f5bd9dfc7f9690bf10f49dca7a7e51f7ba71245d",
   "assetToolingCommit": "179a67981fdd3d314c33a28850a2cb4fd897603c",
   "profile": "gltf-resources-v1",
   "pieces": {
