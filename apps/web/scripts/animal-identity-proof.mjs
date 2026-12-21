@@ -58,7 +58,7 @@ export async function runAnimalIdentityAcceptance(context) {
       return {
         id: Number(label.dataset.animalWatch),
         name: label.querySelector('b')?.textContent ?? '',
-        activity: label.querySelector('[data-testid="watch-activity"]')?.textContent ?? '',
+        activity: label.querySelector('[data-testid="watch-activity"]')?.dataset.activity ?? '',
       }
     })()`)
   /** The card of the inspected animal: its stable ID, title, activity and needs. */
@@ -132,7 +132,7 @@ export async function runAnimalIdentityAcceptance(context) {
     const label = await watchLabel()
     const core = await coreAnimal(id)
     assert(
-      label.name === core.name && label.activity.toLowerCase() === core.activity,
+      label.name === core.name && label.activity === core.activity,
       "#141: the watch label is not zoo-core's name and activity",
       { label, core },
     )
@@ -194,9 +194,9 @@ export async function runAnimalIdentityAcceptance(context) {
   assert(second.id === 2 && second.id !== first.id, "#96: the second pick did not watch animal #2", { first, second })
   const card = await details(2)
   assert(card.title.endsWith("#2"), "#96: Details did not inspect animal #2", card)
-  assert(/^Walking|^Resting/.test(card.activity), "#96: no authoritative activity", card)
+  assert(/^(Walking|Resting|Eating|Drinking|Hungry|Thirsty|Tired|Going|Joining|Playing|Spending)/.test(card.activity), "#96: no authoritative activity", card)
   assert(
-    card.needs.includes("Energy") && card.needs.includes("Food") && card.needs.includes("Social fit"),
+    card.needs.includes("Energy") && card.needs.includes("Hunger") && card.needs.includes("Feed stock") && card.needs.includes("Social fit"),
     "#96: individual and shared needs missing",
     card,
   )

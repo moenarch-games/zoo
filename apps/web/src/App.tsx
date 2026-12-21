@@ -4674,7 +4674,10 @@ function AnimalWatch({
       <span className="animal-watch-text">
         <b>{animal.name}</b>
         <small>
-          <span data-testid="watch-activity">{activity}</span> · {speciesLabel}
+          <span data-testid="watch-activity" data-activity={animal.activity}>
+            {activity}
+          </span>{" "}
+          · {speciesLabel}
         </small>
       </span>
       {!detailsOpen && (

@@ -111,8 +111,10 @@ export async function runAnimalRoutinesAcceptance(context) {
   await screenshot("test-results/animal-routines-hungry.png")
 
   // --- Intervention: buy feed from the depot alert -------------------------------------------
-  assert(await clickButton("Management workspace"), "#107: Manage control missing")
-  await waitFor("the workspace", `Boolean(document.querySelector('${WORKSPACE}'))`, 30)
+  if (!(await evaluate(`Boolean(document.querySelector('${WORKSPACE}'))`))) {
+    assert(await clickButton("Management workspace"), "#107: Manage control missing")
+    await waitFor("the workspace", `Boolean(document.querySelector('${WORKSPACE}'))`, 30)
+  }
   await evaluate(
     `[...document.querySelectorAll('${WORKSPACE} [role="tab"]')].find((b) => b.textContent.startsWith('Alerts'))?.click()`,
   )
