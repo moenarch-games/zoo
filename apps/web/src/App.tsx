@@ -345,10 +345,21 @@ export default function App() {
   // What the Decorate tool places, selects or stamps (#100).
   const [decorate, setDecorate] = useState<DecorateState>(INITIAL_DECORATE_STATE)
   const [speed, setSpeed] = useState<Speed>(1)
-  // The checklist starts collapsed to one line on phones so the map stays tappable.
+  // The checklist starts collapsed to one line on phones so the map stays tappable, and collapses
+  // again whenever the window narrows to phone width (a rotation or resize after a desktop start).
   const [tutorialOpen, setTutorialOpen] = useState(
     () => !window.matchMedia("(max-width: 900px)").matches,
   )
+  useEffect(() => {
+    const phone = window.matchMedia("(max-width: 900px)")
+    const collapse = (event: MediaQueryListEvent) => {
+      if (event.matches) {
+        setTutorialOpen(false)
+      }
+    }
+    phone.addEventListener("change", collapse)
+    return () => phone.removeEventListener("change", collapse)
+  }, [])
   const [message, setMessage] = useState("Continue a saved park, or start a new one.")
   const [messageKind, setMessageKind] = useState<"info" | "error">("info")
   const [selectedHabitatId, setSelectedHabitatId] = useState<number | null>(null)
