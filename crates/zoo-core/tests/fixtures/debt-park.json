@@ -371,6 +371,15 @@
       {
         "appeal": 95,
         "asset_ref": "capybara",
+        "behavior": {
+          "enrichment": 2,
+          "hunger_per_hour": 8,
+          "rest": 4,
+          "social": 3,
+          "social_spacing": 1,
+          "thirst_per_hour": 12,
+          "wander": 2
+        },
         "care": {
           "required_keepers": 1,
           "schedule": [
@@ -417,6 +426,15 @@
       {
         "appeal": 80,
         "asset_ref": "flamingo",
+        "behavior": {
+          "enrichment": 0,
+          "hunger_per_hour": 8,
+          "rest": 2,
+          "social": 4,
+          "social_spacing": 1,
+          "thirst_per_hour": 8,
+          "wander": 4
+        },
         "care": {
           "required_keepers": 1,
           "schedule": [
@@ -463,6 +481,15 @@
       {
         "appeal": 125,
         "asset_ref": "zebra",
+        "behavior": {
+          "enrichment": 1,
+          "hunger_per_hour": 12,
+          "rest": 2,
+          "social": 3,
+          "social_spacing": 2,
+          "thirst_per_hour": 8,
+          "wander": 5
+        },
         "care": {
           "required_keepers": 1,
           "schedule": [
@@ -509,6 +536,15 @@
       {
         "appeal": 160,
         "asset_ref": "giraffe",
+        "behavior": {
+          "enrichment": 2,
+          "hunger_per_hour": 12,
+          "rest": 1,
+          "social": 2,
+          "social_spacing": 2,
+          "thirst_per_hour": 4,
+          "wander": 4
+        },
         "care": {
           "required_keepers": 1,
           "schedule": [
@@ -562,6 +598,15 @@
       {
         "appeal": 190,
         "asset_ref": "elephant",
+        "behavior": {
+          "enrichment": 4,
+          "hunger_per_hour": 16,
+          "rest": 2,
+          "social": 3,
+          "social_spacing": 1,
+          "thirst_per_hour": 16,
+          "wander": 3
+        },
         "care": {
           "required_keepers": 2,
           "schedule": [
@@ -615,6 +660,15 @@
       {
         "appeal": 110,
         "asset_ref": "penguin",
+        "behavior": {
+          "enrichment": 2,
+          "hunger_per_hour": 8,
+          "rest": 3,
+          "social": 5,
+          "social_spacing": 1,
+          "thirst_per_hour": 4,
+          "wander": 2
+        },
         "care": {
           "required_keepers": 1,
           "schedule": [
@@ -763,9 +817,9 @@
       {
         "action": "hire_vet",
         "code": "animal_unwell",
-        "first_minute": 1020,
+        "first_minute": 1320,
         "focus": {
-          "x": 7,
+          "x": 6,
           "y": 3
         },
         "last_minute": 8400,
@@ -779,10 +833,10 @@
       {
         "action": "hire_vet",
         "code": "animal_unwell",
-        "first_minute": 1020,
+        "first_minute": 1320,
         "focus": {
-          "x": 5,
-          "y": 2
+          "x": 6,
+          "y": 3
         },
         "last_minute": 8400,
         "message": "Pebble (#2) in habitat #1 is unwell with an upset tummy and waits for a vet: No vet is on staff to treat it; hire a vet at the depot.",
@@ -795,7 +849,7 @@
       {
         "action": "hire_vet",
         "code": "animal_unwell",
-        "first_minute": 1020,
+        "first_minute": 1320,
         "focus": {
           "x": 6,
           "y": 3
@@ -811,9 +865,9 @@
       {
         "action": "hire_vet",
         "code": "animal_unwell",
-        "first_minute": 1020,
+        "first_minute": 1320,
         "focus": {
-          "x": 5,
+          "x": 6,
           "y": 3
         },
         "last_minute": 8400,
@@ -823,15 +877,30 @@
           "id": 4,
           "kind": "animal"
         }
+      },
+      {
+        "action": "build_toilet",
+        "code": "toilet_demand_unmet",
+        "first_minute": 8400,
+        "focus": {
+          "x": 3,
+          "y": 6
+        },
+        "last_minute": 8400,
+        "message": "3 guests need a toilet and found none open with room. Build toilets beside a public path they can reach.",
+        "severity": "warning",
+        "subject": {
+          "kind": "paths"
+        }
       }
     ],
     "care_jobs": [
       {
         "animal_id": 1,
         "category": "treatment",
-        "due_minute": 1020,
+        "due_minute": 1320,
         "habitat_id": 1,
-        "id": 8,
+        "id": 11,
         "keeper_ids": [],
         "priority": 5,
         "required_keepers": 1,
@@ -843,9 +912,9 @@
       {
         "animal_id": 2,
         "category": "treatment",
-        "due_minute": 1020,
+        "due_minute": 1320,
         "habitat_id": 1,
-        "id": 9,
+        "id": 12,
         "keeper_ids": [],
         "priority": 5,
         "required_keepers": 1,
@@ -857,9 +926,9 @@
       {
         "animal_id": 3,
         "category": "treatment",
-        "due_minute": 1020,
+        "due_minute": 1320,
         "habitat_id": 1,
-        "id": 10,
+        "id": 13,
         "keeper_ids": [],
         "priority": 5,
         "required_keepers": 1,
@@ -871,9 +940,9 @@
       {
         "animal_id": 4,
         "category": "treatment",
-        "due_minute": 1020,
+        "due_minute": 1320,
         "habitat_id": 1,
-        "id": 11,
+        "id": 14,
         "keeper_ids": [],
         "priority": 5,
         "required_keepers": 1,
@@ -1505,9 +1574,9 @@
           324,
           325
         ],
-        "plan": "Habitat #1 (Capybara): our favourite species, 6 tiles away, room at the fence",
+        "plan": "Habitat #1 (Capybara): our favourite species, 5 tiles away, room at the fence",
         "profile": "family",
-        "waiting_minutes": 6
+        "waiting_minutes": 0
       },
       {
         "admitted": 1,
@@ -1531,25 +1600,20 @@
         "cleanliness_concern": false,
         "crowd_minutes": 0,
         "energy": 75,
-        "exit": null,
+        "exit": {
+          "detail": "Saw 1 of the 2 habitats hoped for; no other engaging habitat is within 24 tiles.",
+          "reason": "no_reachable_attraction"
+        },
         "group_id": 140,
         "happiness": 94,
         "hunger": 38,
         "id": 323,
         "lessons": [],
         "minutes_in_park": 61,
-        "next_need_check": 0,
+        "next_need_check": 8410,
         "route": [
           {
-            "x": 0,
-            "y": 6
-          },
-          {
-            "x": 1,
-            "y": 6
-          },
-          {
-            "x": 2,
+            "x": 4,
             "y": 6
           },
           {
@@ -1557,26 +1621,30 @@
             "y": 6
           },
           {
-            "x": 4,
+            "x": 2,
             "y": 6
           },
           {
-            "x": 5,
+            "x": 1,
+            "y": 6
+          },
+          {
+            "x": 0,
             "y": 6
           }
         ],
-        "route_index": 5,
-        "state": "viewing",
+        "route_index": 1,
+        "state": "walking_to_exit",
         "target_habitat": 1,
         "thirst": 46,
-        "unmet_need": null,
+        "unmet_need": "toilet",
         "value_perception": 77,
         "viewing_minutes": 0,
         "visit": null,
         "visited_habitats": [
           1
         ],
-        "x": 5,
+        "x": 3,
         "y": 6
       },
       {
@@ -1588,29 +1656,20 @@
         "cleanliness_concern": false,
         "crowd_minutes": 0,
         "energy": 75,
-        "exit": null,
+        "exit": {
+          "detail": "Saw 1 of the 2 habitats hoped for; no other engaging habitat is within 24 tiles.",
+          "reason": "no_reachable_attraction"
+        },
         "group_id": 140,
         "happiness": 94,
         "hunger": 38,
         "id": 324,
         "lessons": [],
         "minutes_in_park": 61,
-        "next_need_check": 0,
+        "next_need_check": 8410,
         "route": [
           {
-            "x": 0,
-            "y": 6
-          },
-          {
-            "x": 1,
-            "y": 6
-          },
-          {
-            "x": 2,
-            "y": 6
-          },
-          {
-            "x": 3,
+            "x": 5,
             "y": 6
           },
           {
@@ -1618,26 +1677,34 @@
             "y": 6
           },
           {
-            "x": 5,
+            "x": 3,
             "y": 6
           },
           {
-            "x": 6,
+            "x": 2,
+            "y": 6
+          },
+          {
+            "x": 1,
+            "y": 6
+          },
+          {
+            "x": 0,
             "y": 6
           }
         ],
-        "route_index": 6,
-        "state": "viewing",
+        "route_index": 1,
+        "state": "walking_to_exit",
         "target_habitat": 1,
         "thirst": 46,
-        "unmet_need": null,
+        "unmet_need": "toilet",
         "value_perception": 77,
         "viewing_minutes": 0,
         "visit": null,
         "visited_habitats": [
           1
         ],
-        "x": 6,
+        "x": 4,
         "y": 6
       },
       {
@@ -1649,33 +1716,20 @@
         "cleanliness_concern": false,
         "crowd_minutes": 0,
         "energy": 75,
-        "exit": null,
+        "exit": {
+          "detail": "Saw 1 of the 2 habitats hoped for; no other engaging habitat is within 24 tiles.",
+          "reason": "no_reachable_attraction"
+        },
         "group_id": 140,
         "happiness": 94,
         "hunger": 38,
         "id": 325,
         "lessons": [],
         "minutes_in_park": 61,
-        "next_need_check": 0,
+        "next_need_check": 8410,
         "route": [
           {
-            "x": 0,
-            "y": 6
-          },
-          {
-            "x": 1,
-            "y": 6
-          },
-          {
-            "x": 2,
-            "y": 6
-          },
-          {
-            "x": 3,
-            "y": 6
-          },
-          {
-            "x": 4,
+            "x": 6,
             "y": 6
           },
           {
@@ -1683,26 +1737,38 @@
             "y": 6
           },
           {
-            "x": 6,
+            "x": 4,
             "y": 6
           },
           {
-            "x": 7,
+            "x": 3,
+            "y": 6
+          },
+          {
+            "x": 2,
+            "y": 6
+          },
+          {
+            "x": 1,
+            "y": 6
+          },
+          {
+            "x": 0,
             "y": 6
           }
         ],
-        "route_index": 7,
-        "state": "viewing",
+        "route_index": 1,
+        "state": "walking_to_exit",
         "target_habitat": 1,
         "thirst": 46,
-        "unmet_need": null,
+        "unmet_need": "toilet",
         "value_perception": 77,
-        "viewing_minutes": 1,
+        "viewing_minutes": 0,
         "visit": null,
         "visited_habitats": [
           1
         ],
-        "x": 7,
+        "x": 5,
         "y": 6
       },
       {
@@ -1773,12 +1839,12 @@
             },
             "arrived_day": 1,
             "cosmetic_seed": 3220922670,
-            "decisions": 30,
+            "decisions": 49,
             "energy": 100,
             "health": {
               "illness": {
                 "condition": "upset_tummy",
-                "onset_minute": 1020,
+                "onset_minute": 1320,
                 "stage": {
                   "kind": "unwell"
                 }
@@ -1789,15 +1855,17 @@
                 "upset_tummy": 0
               }
             },
+            "hunger": 100,
             "id": 1,
             "life_stage": "adult",
             "name": "Juniper",
             "position": {
-              "x": 7,
+              "x": 6,
               "y": 3
             },
             "sex": "male",
-            "species": "capybara"
+            "species": "capybara",
+            "thirst": 100
           },
           {
             "activity": {
@@ -1806,12 +1874,12 @@
             },
             "arrived_day": 1,
             "cosmetic_seed": 87230898,
-            "decisions": 31,
+            "decisions": 48,
             "energy": 100,
             "health": {
               "illness": {
                 "condition": "upset_tummy",
-                "onset_minute": 1020,
+                "onset_minute": 1320,
                 "stage": {
                   "kind": "unwell"
                 }
@@ -1822,15 +1890,17 @@
                 "upset_tummy": 0
               }
             },
+            "hunger": 100,
             "id": 2,
             "life_stage": "adult",
             "name": "Pebble",
             "position": {
-              "x": 5,
-              "y": 2
+              "x": 6,
+              "y": 3
             },
             "sex": "male",
-            "species": "capybara"
+            "species": "capybara",
+            "thirst": 100
           },
           {
             "activity": {
@@ -1839,12 +1909,12 @@
             },
             "arrived_day": 1,
             "cosmetic_seed": 2243798901,
-            "decisions": 29,
+            "decisions": 48,
             "energy": 100,
             "health": {
               "illness": {
                 "condition": "upset_tummy",
-                "onset_minute": 1020,
+                "onset_minute": 1320,
                 "stage": {
                   "kind": "unwell"
                 }
@@ -1855,6 +1925,7 @@
                 "upset_tummy": 0
               }
             },
+            "hunger": 100,
             "id": 3,
             "life_stage": "adult",
             "name": "Clover",
@@ -1863,7 +1934,8 @@
               "y": 3
             },
             "sex": "male",
-            "species": "capybara"
+            "species": "capybara",
+            "thirst": 100
           },
           {
             "activity": {
@@ -1872,12 +1944,12 @@
             },
             "arrived_day": 1,
             "cosmetic_seed": 1219936624,
-            "decisions": 30,
+            "decisions": 46,
             "energy": 100,
             "health": {
               "illness": {
                 "condition": "upset_tummy",
-                "onset_minute": 1020,
+                "onset_minute": 1320,
                 "stage": {
                   "kind": "unwell"
                 }
@@ -1888,15 +1960,17 @@
                 "upset_tummy": 0
               }
             },
+            "hunger": 100,
             "id": 4,
             "life_stage": "adult",
             "name": "Indigo",
             "position": {
-              "x": 5,
+              "x": 6,
               "y": 3
             },
             "sex": "male",
-            "species": "capybara"
+            "species": "capybara",
+            "thirst": 100
           }
         ],
         "care_schedule": {
@@ -1952,6 +2026,15 @@
             "species": {
               "appeal": 95,
               "asset_ref": "capybara",
+              "behavior": {
+                "enrichment": 2,
+                "hunger_per_hour": 8,
+                "rest": 4,
+                "social": 3,
+                "social_spacing": 1,
+                "thirst_per_hour": 12,
+                "wander": 2
+              },
               "care": {
                 "required_keepers": 1,
                 "schedule": [
@@ -2351,7 +2434,7 @@
         "tool": null
       },
       {
-        "done": false,
+        "done": true,
         "focus": {
           "x": 6,
           "y": 3
@@ -3000,21 +3083,21 @@
         {
           "detail": "Saw 1 of the 2 habitats hoped for; no other engaging habitat is within 24 tiles.",
           "group_id": 136,
-          "guest_id": 314,
+          "guest_id": 315,
           "minute": 8226,
           "reason": "no_reachable_attraction"
         },
         {
           "detail": "Saw 1 of the 2 habitats hoped for; no other engaging habitat is within 24 tiles.",
           "group_id": 136,
-          "guest_id": 315,
+          "guest_id": 316,
           "minute": 8229,
           "reason": "no_reachable_attraction"
         },
         {
           "detail": "Saw 1 of the 2 habitats hoped for; no other engaging habitat is within 24 tiles.",
           "group_id": 136,
-          "guest_id": 316,
+          "guest_id": 317,
           "minute": 8232,
           "reason": "no_reachable_attraction"
         },
@@ -3029,28 +3112,28 @@
           "detail": "Saw 1 of the 4 habitats hoped for; no other engaging habitat is within 60 tiles.",
           "group_id": 138,
           "guest_id": 319,
-          "minute": 8301,
+          "minute": 8292,
           "reason": "no_reachable_attraction"
         },
         {
           "detail": "Saw 1 of the 4 habitats hoped for; no other engaging habitat is within 60 tiles.",
           "group_id": 138,
           "guest_id": 320,
-          "minute": 8304,
-          "reason": "no_reachable_attraction"
-        },
-        {
-          "detail": "Saw 1 of the 3 habitats hoped for; no other engaging habitat is within 40 tiles.",
-          "group_id": 139,
-          "guest_id": 322,
-          "minute": 8337,
+          "minute": 8298,
           "reason": "no_reachable_attraction"
         },
         {
           "detail": "Saw 1 of the 3 habitats hoped for; no other engaging habitat is within 40 tiles.",
           "group_id": 139,
           "guest_id": 321,
-          "minute": 8340,
+          "minute": 8346,
+          "reason": "no_reachable_attraction"
+        },
+        {
+          "detail": "Saw 1 of the 3 habitats hoped for; no other engaging habitat is within 40 tiles.",
+          "group_id": 139,
+          "guest_id": 322,
+          "minute": 8352,
           "reason": "no_reachable_attraction"
         }
       ],
@@ -3080,5 +3163,5 @@
       }
     ]
   },
-  "schema_version": 24
+  "schema_version": 25
 }

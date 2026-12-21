@@ -95,7 +95,7 @@ export type SceneFrameInput = {
 export const ANIMAL_SCALE = 0.32
 
 /** The clip zoo-core's animal state selects (#112); clip timing never feeds back. */
-export type AnimalClip = "idle" | "walk" | "rest"
+export type AnimalClip = "idle" | "walk" | "feed" | "rest"
 
 /** One animal presented by an imported `zoo-animals` character. */
 export type AnimalPose = {
@@ -113,15 +113,21 @@ export type AnimalPose = {
 }
 
 /**
- * zoo-core's activity → clip: a walking animal walks, an unwell one lies down (zoo-core rests it
- * in place until treated, #109), and every other resting animal stands idle. Feeding has no
- * authoritative per-animal state yet (#107), so `feed` is never played.
+ * zoo-core's activity → clip (#107): a moving animal walks, an eating or drinking one feeds,
+ * one resting in a shelter or unwell (zoo-core rests it in place until treated, #109) lies
+ * down, and every other animal stands idle. The clip only presents zoo-core's activity.
  */
 export function animalClip(animal: Animal): AnimalClip {
-  if (animal.activity === "walking") {
+  if (animal.moving) {
     return "walk"
   }
-  return animal.health.status === "unwell" ? "rest" : "idle"
+  if (animal.activity === "eating" || animal.activity === "drinking") {
+    return "feed"
+  }
+  if (animal.activity === "sheltering" || animal.health.status === "unwell") {
+    return "rest"
+  }
+  return "idle"
 }
 
 /** Screen-pickable anchors for entities that do not map 1:1 to a clicked ground tile. */
@@ -1725,7 +1731,7 @@ function animalNodes(animals: Animal[], input: SceneFrameInput, presence: Presen
       let heading: number | null = null
       if (Math.hypot(goalX - x, goalZ - z) > 0.03) {
         heading = Math.atan2(goalX - x, goalZ - z)
-      } else if (animal.activity === "walking" && animal.target) {
+      } else if (animal.moving && animal.target) {
         const dx = animal.target.x - animal.x
         const dz = animal.target.y - animal.y
         heading = dx === 0 && dz === 0 ? null : Math.atan2(dx, dz)
@@ -1745,7 +1751,7 @@ function animalNodes(animals: Animal[], input: SceneFrameInput, presence: Presen
     } else {
       const phase = animal.animation_phase * 0.37 + animal.id
       const wander = input.animate ? Math.sin(input.timeSeconds * 0.35 + phase) * 0.8 : 0
-      const walking = animal.activity === "walking"
+      const walking = animal.moving
       const stride = input.animate && walking ? Math.sin(input.timeSeconds * 4 + phase) : 0
       const m = model(`animal:${animal.id}`, { x, z }, phase + wander, lift)
       nodes.push(...animalFigure(m, animal.species, stride))

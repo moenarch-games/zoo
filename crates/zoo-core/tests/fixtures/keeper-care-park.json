@@ -371,6 +371,15 @@
       {
         "appeal": 95,
         "asset_ref": "capybara",
+        "behavior": {
+          "enrichment": 2,
+          "hunger_per_hour": 8,
+          "rest": 4,
+          "social": 3,
+          "social_spacing": 1,
+          "thirst_per_hour": 12,
+          "wander": 2
+        },
         "care": {
           "required_keepers": 1,
           "schedule": [
@@ -417,6 +426,15 @@
       {
         "appeal": 80,
         "asset_ref": "flamingo",
+        "behavior": {
+          "enrichment": 0,
+          "hunger_per_hour": 8,
+          "rest": 2,
+          "social": 4,
+          "social_spacing": 1,
+          "thirst_per_hour": 8,
+          "wander": 4
+        },
         "care": {
           "required_keepers": 1,
           "schedule": [
@@ -463,6 +481,15 @@
       {
         "appeal": 125,
         "asset_ref": "zebra",
+        "behavior": {
+          "enrichment": 1,
+          "hunger_per_hour": 12,
+          "rest": 2,
+          "social": 3,
+          "social_spacing": 2,
+          "thirst_per_hour": 8,
+          "wander": 5
+        },
         "care": {
           "required_keepers": 1,
           "schedule": [
@@ -509,6 +536,15 @@
       {
         "appeal": 160,
         "asset_ref": "giraffe",
+        "behavior": {
+          "enrichment": 2,
+          "hunger_per_hour": 12,
+          "rest": 1,
+          "social": 2,
+          "social_spacing": 2,
+          "thirst_per_hour": 4,
+          "wander": 4
+        },
         "care": {
           "required_keepers": 1,
           "schedule": [
@@ -562,6 +598,15 @@
       {
         "appeal": 190,
         "asset_ref": "elephant",
+        "behavior": {
+          "enrichment": 4,
+          "hunger_per_hour": 16,
+          "rest": 2,
+          "social": 3,
+          "social_spacing": 1,
+          "thirst_per_hour": 16,
+          "wander": 3
+        },
         "care": {
           "required_keepers": 2,
           "schedule": [
@@ -615,6 +660,15 @@
       {
         "appeal": 110,
         "asset_ref": "penguin",
+        "behavior": {
+          "enrichment": 2,
+          "hunger_per_hour": 8,
+          "rest": 3,
+          "social": 5,
+          "social_spacing": 1,
+          "thirst_per_hour": 4,
+          "wander": 2
+        },
         "care": {
           "required_keepers": 1,
           "schedule": [
@@ -940,11 +994,11 @@
           {
             "activity": {
               "kind": "resting",
-              "until_minute": 582
+              "until_minute": 576
             },
             "arrived_day": 1,
             "cosmetic_seed": 3220922670,
-            "decisions": 3,
+            "decisions": 4,
             "energy": 100,
             "health": {
               "illness": null,
@@ -954,6 +1008,7 @@
                 "upset_tummy": 0
               }
             },
+            "hunger": 4,
             "id": 1,
             "life_stage": "adult",
             "name": "Juniper",
@@ -962,7 +1017,8 @@
               "y": 9
             },
             "sex": "male",
-            "species": "capybara"
+            "species": "capybara",
+            "thirst": 6
           }
         ],
         "care_schedule": {
@@ -1018,6 +1074,15 @@
             "species": {
               "appeal": 95,
               "asset_ref": "capybara",
+              "behavior": {
+                "enrichment": 2,
+                "hunger_per_hour": 8,
+                "rest": 4,
+                "social": 3,
+                "social_spacing": 1,
+                "thirst_per_hour": 12,
+                "wander": 2
+              },
               "care": {
                 "required_keepers": 1,
                 "schedule": [
@@ -1128,17 +1193,14 @@
             "supplied": 0
           }
         },
-        "water": 98
+        "water": 100
       },
       {
         "animals": [
           {
             "activity": {
-              "kind": "walking",
-              "target": {
-                "x": 8,
-                "y": 9
-              }
+              "kind": "resting",
+              "until_minute": 582
             },
             "arrived_day": 1,
             "cosmetic_seed": 87230898,
@@ -1152,6 +1214,7 @@
                 "upset_tummy": 0
               }
             },
+            "hunger": 4,
             "id": 2,
             "life_stage": "adult",
             "name": "Pebble",
@@ -1160,7 +1223,8 @@
               "y": 9
             },
             "sex": "male",
-            "species": "capybara"
+            "species": "capybara",
+            "thirst": 6
           }
         ],
         "care_schedule": {
@@ -1216,6 +1280,15 @@
             "species": {
               "appeal": 95,
               "asset_ref": "capybara",
+              "behavior": {
+                "enrichment": 2,
+                "hunger_per_hour": 8,
+                "rest": 4,
+                "social": 3,
+                "social_spacing": 1,
+                "thirst_per_hour": 12,
+                "wander": 2
+              },
               "care": {
                 "required_keepers": 1,
                 "schedule": [
@@ -1326,14 +1399,14 @@
             "supplied": 0
           }
         },
-        "water": 98
+        "water": 100
       },
       {
         "animals": [
           {
             "activity": {
               "kind": "resting",
-              "until_minute": 578
+              "until_minute": 572
             },
             "arrived_day": 1,
             "cosmetic_seed": 2243798901,
@@ -1347,6 +1420,7 @@
                 "upset_tummy": 0
               }
             },
+            "hunger": 4,
             "id": 3,
             "life_stage": "adult",
             "name": "Clover",
@@ -1355,7 +1429,8 @@
               "y": 9
             },
             "sex": "male",
-            "species": "capybara"
+            "species": "capybara",
+            "thirst": 6
           }
         ],
         "care_schedule": {
@@ -1411,6 +1486,15 @@
             "species": {
               "appeal": 95,
               "asset_ref": "capybara",
+              "behavior": {
+                "enrichment": 2,
+                "hunger_per_hour": 8,
+                "rest": 4,
+                "social": 3,
+                "social_spacing": 1,
+                "thirst_per_hour": 12,
+                "wander": 2
+              },
               "care": {
                 "required_keepers": 1,
                 "schedule": [
@@ -1521,7 +1605,7 @@
             "supplied": 0
           }
         },
-        "water": 98
+        "water": 100
       }
     ],
     "height": 14,
@@ -2280,5 +2364,5 @@
       }
     ]
   },
-  "schema_version": 24
+  "schema_version": 25
 }

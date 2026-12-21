@@ -279,6 +279,8 @@ fn with_arrivals(habitat: &Habitat, species: &Species, count: u32) -> Habitat {
             position,
             activity: animal::Activity::Resting { until_minute: 0 },
             energy: 0,
+            hunger: 0,
+            thirst: 0,
             decisions: 0,
             health: crate::health::Health::default(),
         });

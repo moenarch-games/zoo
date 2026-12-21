@@ -753,12 +753,56 @@ impl Habitat {
         }
     }
 
-    fn food_score(&self) -> u32 {
-        if !self.stocked() { 100 } else { self.food }
+    /// How well fed species `key`'s animals are (#107): the mean of each animal's hunger score,
+    /// with how many are hungry.
+    fn need_part_of(
+        &self,
+        key: &str,
+        need: fn(&animal::Animal) -> u32,
+        threshold: u32,
+    ) -> (u32, u32, u32) {
+        let group: Vec<u32> = self
+            .animals
+            .iter()
+            .filter(|animal| animal.species == key)
+            .map(need)
+            .collect();
+        let count = u32::try_from(group.len()).unwrap_or(u32::MAX);
+        let unmet = group.iter().filter(|value| **value >= threshold).count() as u32;
+        let score = group
+            .iter()
+            .map(|value| animal::need_score(*value, threshold))
+            .sum::<u32>()
+            .checked_div(count)
+            .unwrap_or(100);
+        (score, unmet, count)
     }
 
-    fn water_score(&self) -> u32 {
-        if !self.stocked() { 100 } else { self.water }
+    /// The food part of species `key` (#107): its animals' hunger, explained by the stock.
+    fn food_part_of(&self, key: &str) -> (u32, String) {
+        let (score, hungry, count) = self.need_part_of(key, |animal| animal.hunger, animal::HUNGRY);
+        let stock = if self.food == 0 {
+            "the feeding station is empty until a keeper delivers food".to_owned()
+        } else {
+            format!("{} portions at the feeding station", self.food)
+        };
+        (score, format!("{hungry} of {count} hungry · {stock}"))
+    }
+
+    /// The drinking-water part of species `key` (#107): its animals' thirst, explained by the
+    /// reachable water and the trough.
+    fn water_part_of(&self, key: &str) -> (u32, String) {
+        let (score, thirsty, count) =
+            self.need_part_of(key, |animal| animal.thirst, animal::THIRSTY);
+        let spots = self.drinking_spots(&self.roam_area()).len();
+        let source = if spots > 0 {
+            format!("{spots} reachable drinking tiles · trough {}", self.water)
+        } else if self.water == 0 {
+            "no reachable water and the trough is empty".to_owned()
+        } else {
+            format!("no reachable water · trough {}", self.water)
+        };
+        (score, format!("{thirsty} of {count} thirsty · {source}"))
     }
 
     fn cleanliness_score(&self) -> u32 {
@@ -824,10 +868,19 @@ impl Habitat {
         if !self.stocked() {
             return "Zone keepers ready; care starts with the first animals".to_owned();
         }
+        // Hungry or thirsty animals with nothing to eat or drink come first (#107).
+        let no_water = self.drinking_spots(&self.roam_area()).is_empty();
+        if self.food == 0 && self.animals.iter().any(|a| a.hunger >= animal::HUNGRY) {
+            return "Hungry animals are waiting: the feeding station is empty".to_owned();
+        }
+        if no_water && self.water == 0 && self.animals.iter().any(|a| a.thirst >= animal::THIRSTY) {
+            return "Thirsty animals are waiting: no reachable water and the trough is empty"
+                .to_owned();
+        }
         if self.food < 40 {
             return "Food is running low".to_owned();
         }
-        if self.water < 40 {
+        if no_water && self.water < 40 {
             return "Water is running low".to_owned();
         }
         if self.cleanliness < 50 {
@@ -1588,8 +1641,8 @@ impl GameState {
             if !habitat.stocked() {
                 continue;
             }
-            habitat.food = habitat.food.saturating_sub(habitat.animal_count());
-            habitat.water = habitat.water.saturating_sub(habitat.animal_count());
+            // Food and trough water are only ever used up by animals eating and drinking (#107).
+            habitat.advance_needs(CARE_DECAY_INTERVAL_MINUTES);
             let waste = habitat.animal_count().saturating_add(1) / 2;
             habitat.cleanliness = habitat.cleanliness.saturating_sub(waste.max(1));
         }
@@ -3060,12 +3113,16 @@ impl GameState {
                     arrived_day: animal.arrived_day,
                     x: animal.position.x,
                     y: animal.position.y,
-                    activity: animal.activity_label(),
-                    target: match animal.activity {
-                        animal::Activity::Walking { target } => Some(target),
-                        animal::Activity::Resting { .. } => None,
-                    },
+                    activity: animal.activity.key(),
+                    activity_detail: animal.activity_detail(habitat),
+                    moving: animal
+                        .activity
+                        .target()
+                        .is_some_and(|t| t != animal.position),
+                    target: animal.activity.target(),
                     energy: animal.energy,
+                    hunger: animal.hunger,
+                    thirst: animal.thirst,
                     welfare: habitat
                         .residents
                         .iter()
@@ -3460,6 +3517,7 @@ impl GameState {
                     welfare_status: habitat.welfare_status(staffing.as_deref(), gate_reachable),
                     food: habitat.food,
                     water: habitat.water,
+                    feeding_station: habitat.care_spot(content::CareCategory::Feeding),
                     cleanliness: habitat.cleanliness,
                     environment: habitat.environment_view(),
                     welfare_parts: habitat.welfare_parts(),
@@ -3877,6 +3935,8 @@ struct HabitatView {
     welfare_status: String,
     food: u32,
     water: u32,
+    /// Where animals eat, the trough stands and they wait when nothing is reachable (#107).
+    feeding_station: Position,
     cleanliness: u32,
     /// Terrain cells, objects and what the layout offers (#97).
     environment: environment::EnvironmentView,
@@ -3920,11 +3980,19 @@ struct AnimalView {
     arrived_day: u32,
     x: u32,
     y: u32,
-    /// The authoritative current activity, decided by zoo-core.
+    /// The authoritative current activity's stable key, decided by zoo-core (#107).
     activity: &'static str,
+    /// What it is doing and why, for the inspector and watch label.
+    activity_detail: String,
+    /// Whether it is walking this step (strolling or heading to a reserved place).
+    moving: bool,
     /// Where a walking animal is heading.
     target: Option<Position>,
     energy: u32,
+    /// 0–100 (#107): it goes to eat at 40.
+    hunger: u32,
+    /// 0–100 (#107): it goes to drink at 40.
+    thirst: u32,
     /// Its species' welfare in its habitat (#108).
     welfare: u32,
     /// Risk, illness, treatment and quarantine (#109).
@@ -5412,6 +5480,8 @@ mod tests {
                 },
                 activity: animal::Activity::Resting { until_minute: 0 },
                 energy: 100,
+                hunger: 0,
+                thirst: 0,
                 decisions: 0,
                 health: health::Health::default(),
             }],

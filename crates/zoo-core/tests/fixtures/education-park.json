@@ -371,6 +371,15 @@
       {
         "appeal": 95,
         "asset_ref": "capybara",
+        "behavior": {
+          "enrichment": 2,
+          "hunger_per_hour": 8,
+          "rest": 4,
+          "social": 3,
+          "social_spacing": 1,
+          "thirst_per_hour": 12,
+          "wander": 2
+        },
         "care": {
           "required_keepers": 1,
           "schedule": [
@@ -417,6 +426,15 @@
       {
         "appeal": 80,
         "asset_ref": "flamingo",
+        "behavior": {
+          "enrichment": 0,
+          "hunger_per_hour": 8,
+          "rest": 2,
+          "social": 4,
+          "social_spacing": 1,
+          "thirst_per_hour": 8,
+          "wander": 4
+        },
         "care": {
           "required_keepers": 1,
           "schedule": [
@@ -463,6 +481,15 @@
       {
         "appeal": 125,
         "asset_ref": "zebra",
+        "behavior": {
+          "enrichment": 1,
+          "hunger_per_hour": 12,
+          "rest": 2,
+          "social": 3,
+          "social_spacing": 2,
+          "thirst_per_hour": 8,
+          "wander": 5
+        },
         "care": {
           "required_keepers": 1,
           "schedule": [
@@ -509,6 +536,15 @@
       {
         "appeal": 160,
         "asset_ref": "giraffe",
+        "behavior": {
+          "enrichment": 2,
+          "hunger_per_hour": 12,
+          "rest": 1,
+          "social": 2,
+          "social_spacing": 2,
+          "thirst_per_hour": 4,
+          "wander": 4
+        },
         "care": {
           "required_keepers": 1,
           "schedule": [
@@ -562,6 +598,15 @@
       {
         "appeal": 190,
         "asset_ref": "elephant",
+        "behavior": {
+          "enrichment": 4,
+          "hunger_per_hour": 16,
+          "rest": 2,
+          "social": 3,
+          "social_spacing": 1,
+          "thirst_per_hour": 16,
+          "wander": 3
+        },
         "care": {
           "required_keepers": 2,
           "schedule": [
@@ -615,6 +660,15 @@
       {
         "appeal": 110,
         "asset_ref": "penguin",
+        "behavior": {
+          "enrichment": 2,
+          "hunger_per_hour": 8,
+          "rest": 3,
+          "social": 5,
+          "social_spacing": 1,
+          "thirst_per_hour": 4,
+          "wander": 2
+        },
         "care": {
           "required_keepers": 1,
           "schedule": [
@@ -1043,45 +1097,13 @@
         "animals": [
           {
             "activity": {
-              "kind": "walking",
-              "target": {
-                "x": 6,
-                "y": 7
-              }
+              "kind": "socialising",
+              "partner": 2,
+              "until_minute": 586
             },
             "arrived_day": 1,
             "cosmetic_seed": 3220922670,
-            "decisions": 3,
-            "energy": 99,
-            "health": {
-              "illness": null,
-              "quarantine_home": null,
-              "risk": {
-                "sniffles": 0,
-                "upset_tummy": 0
-              }
-            },
-            "id": 1,
-            "life_stage": "adult",
-            "name": "Juniper",
-            "position": {
-              "x": 6,
-              "y": 6
-            },
-            "sex": "male",
-            "species": "capybara"
-          },
-          {
-            "activity": {
-              "kind": "walking",
-              "target": {
-                "x": 7,
-                "y": 8
-              }
-            },
-            "arrived_day": 1,
-            "cosmetic_seed": 87230898,
-            "decisions": 2,
+            "decisions": 4,
             "energy": 100,
             "health": {
               "illness": null,
@@ -1091,15 +1113,46 @@
                 "upset_tummy": 0
               }
             },
+            "hunger": 4,
+            "id": 1,
+            "life_stage": "adult",
+            "name": "Juniper",
+            "position": {
+              "x": 7,
+              "y": 7
+            },
+            "sex": "male",
+            "species": "capybara",
+            "thirst": 6
+          },
+          {
+            "activity": {
+              "kind": "resting",
+              "until_minute": 582
+            },
+            "arrived_day": 1,
+            "cosmetic_seed": 87230898,
+            "decisions": 3,
+            "energy": 100,
+            "health": {
+              "illness": null,
+              "quarantine_home": null,
+              "risk": {
+                "sniffles": 0,
+                "upset_tummy": 0
+              }
+            },
+            "hunger": 4,
             "id": 2,
             "life_stage": "adult",
             "name": "Pebble",
             "position": {
-              "x": 5,
-              "y": 6
+              "x": 7,
+              "y": 8
             },
             "sex": "male",
-            "species": "capybara"
+            "species": "capybara",
+            "thirst": 6
           },
           {
             "activity": {
@@ -1108,7 +1161,7 @@
             },
             "arrived_day": 1,
             "cosmetic_seed": 2243798901,
-            "decisions": 2,
+            "decisions": 4,
             "energy": 100,
             "health": {
               "illness": null,
@@ -1118,6 +1171,7 @@
                 "upset_tummy": 0
               }
             },
+            "hunger": 4,
             "id": 3,
             "life_stage": "adult",
             "name": "Clover",
@@ -1126,16 +1180,18 @@
               "y": 6
             },
             "sex": "male",
-            "species": "capybara"
+            "species": "capybara",
+            "thirst": 6
           },
           {
             "activity": {
-              "kind": "resting",
-              "until_minute": 576
+              "kind": "socialising",
+              "partner": 2,
+              "until_minute": 574
             },
             "arrived_day": 1,
             "cosmetic_seed": 1219936624,
-            "decisions": 2,
+            "decisions": 3,
             "energy": 100,
             "health": {
               "illness": null,
@@ -1145,6 +1201,7 @@
                 "upset_tummy": 0
               }
             },
+            "hunger": 4,
             "id": 4,
             "life_stage": "adult",
             "name": "Indigo",
@@ -1153,7 +1210,8 @@
               "y": 7
             },
             "sex": "male",
-            "species": "capybara"
+            "species": "capybara",
+            "thirst": 6
           }
         ],
         "care_schedule": {
@@ -1201,7 +1259,7 @@
           "segment_cents": 1500,
           "segment_hourly_cents": 8
         },
-        "food": 92,
+        "food": 100,
         "id": 1,
         "quarantine": false,
         "residents": [
@@ -1209,6 +1267,15 @@
             "species": {
               "appeal": 95,
               "asset_ref": "capybara",
+              "behavior": {
+                "enrichment": 2,
+                "hunger_per_hour": 8,
+                "rest": 4,
+                "social": 3,
+                "social_spacing": 1,
+                "thirst_per_hour": 12,
+                "wander": 2
+              },
               "care": {
                 "required_keepers": 1,
                 "schedule": [
@@ -1252,7 +1319,7 @@
               "space_per_animal": 4,
               "unlock_ref": "available"
             },
-            "welfare": 72
+            "welfare": 73
           }
         ],
         "service_gate": {
@@ -1383,48 +1450,19 @@
             "supplied": 0
           }
         },
-        "water": 92
+        "water": 100
       },
       {
         "animals": [
           {
             "activity": {
-              "kind": "walking",
-              "target": {
-                "x": 12,
-                "y": 12
-              }
+              "kind": "socialising",
+              "partner": 7,
+              "until_minute": 578
             },
             "arrived_day": 1,
             "cosmetic_seed": 3763853496,
             "decisions": 3,
-            "energy": 97,
-            "health": {
-              "illness": null,
-              "quarantine_home": null,
-              "risk": {
-                "sniffles": 0,
-                "upset_tummy": 0
-              }
-            },
-            "id": 5,
-            "life_stage": "adult",
-            "name": "Quill",
-            "position": {
-              "x": 12,
-              "y": 12
-            },
-            "sex": "female",
-            "species": "zebra"
-          },
-          {
-            "activity": {
-              "kind": "resting",
-              "until_minute": 582
-            },
-            "arrived_day": 1,
-            "cosmetic_seed": 4036935761,
-            "decisions": 2,
             "energy": 100,
             "health": {
               "illness": null,
@@ -1434,25 +1472,28 @@
                 "upset_tummy": 0
               }
             },
-            "id": 6,
+            "hunger": 6,
+            "id": 5,
             "life_stage": "adult",
-            "name": "Olive",
+            "name": "Quill",
             "position": {
-              "x": 11,
-              "y": 13
+              "x": 12,
+              "y": 12
             },
-            "sex": "male",
-            "species": "zebra"
+            "sex": "female",
+            "species": "zebra",
+            "thirst": 4
           },
           {
             "activity": {
-              "kind": "resting",
-              "until_minute": 578
+              "kind": "socialising",
+              "partner": 7,
+              "until_minute": 572
             },
             "arrived_day": 1,
-            "cosmetic_seed": 411722668,
+            "cosmetic_seed": 4036935761,
             "decisions": 3,
-            "energy": 98,
+            "energy": 100,
             "health": {
               "illness": null,
               "quarantine_home": null,
@@ -1461,15 +1502,46 @@
                 "upset_tummy": 0
               }
             },
+            "hunger": 6,
+            "id": 6,
+            "life_stage": "adult",
+            "name": "Olive",
+            "position": {
+              "x": 12,
+              "y": 14
+            },
+            "sex": "male",
+            "species": "zebra",
+            "thirst": 4
+          },
+          {
+            "activity": {
+              "kind": "resting",
+              "until_minute": 576
+            },
+            "arrived_day": 1,
+            "cosmetic_seed": 411722668,
+            "decisions": 4,
+            "energy": 99,
+            "health": {
+              "illness": null,
+              "quarantine_home": null,
+              "risk": {
+                "sniffles": 0,
+                "upset_tummy": 0
+              }
+            },
+            "hunger": 6,
             "id": 7,
             "life_stage": "adult",
             "name": "Ember",
             "position": {
-              "x": 12,
-              "y": 13
+              "x": 13,
+              "y": 14
             },
             "sex": "female",
-            "species": "zebra"
+            "species": "zebra",
+            "thirst": 4
           }
         ],
         "care_schedule": {
@@ -1517,7 +1589,7 @@
           "segment_cents": 1500,
           "segment_hourly_cents": 8
         },
-        "food": 94,
+        "food": 100,
         "id": 2,
         "quarantine": false,
         "residents": [
@@ -1525,6 +1597,15 @@
             "species": {
               "appeal": 125,
               "asset_ref": "zebra",
+              "behavior": {
+                "enrichment": 1,
+                "hunger_per_hour": 12,
+                "rest": 2,
+                "social": 3,
+                "social_spacing": 2,
+                "thirst_per_hour": 8,
+                "wander": 5
+              },
               "care": {
                 "required_keepers": 1,
                 "schedule": [
@@ -1568,7 +1649,7 @@
               "space_per_animal": 5,
               "unlock_ref": "available"
             },
-            "welfare": 89
+            "welfare": 90
           }
         ],
         "service_gate": {
@@ -1699,7 +1780,7 @@
             "supplied": 0
           }
         },
-        "water": 94
+        "water": 100
       }
     ],
     "height": 20,
@@ -2652,5 +2733,5 @@
       }
     ]
   },
-  "schema_version": 24
+  "schema_version": 25
 }

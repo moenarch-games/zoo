@@ -10,7 +10,7 @@ import {
 // park-view mount adapts its own assets and disposes them with its renderer.
 
 /** The clips the park view plays; every pinned animal must carry all of them. */
-export const ANIMAL_CLIPS = ["idle", "walk", "rest"] as const
+export const ANIMAL_CLIPS = ["idle", "walk", "feed", "rest"] as const
 export type AnimalClip = (typeof ANIMAL_CLIPS)[number]
 
 export type AnimalsManifest = {

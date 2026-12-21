@@ -13,6 +13,7 @@ import {runStaffedStandsAcceptance} from "./staffed-stands-proof.mjs"
 import {runVisitorItinerariesAcceptance} from "./visitor-itineraries-proof.mjs"
 import {runKeeperCareAcceptance} from "./keeper-care-proof.mjs"
 import {runStaffRosterAcceptance} from "./staff-roster-proof.mjs"
+import {runAnimalRoutinesAcceptance} from "./animal-routines-proof.mjs"
 import {runPricingAcceptance} from "./pricing-proof.mjs"
 import {runMixedSpeciesAcceptance} from "./mixed-species-proof.mjs"
 import {runAnimalHealthAcceptance} from "./animal-health-proof.mjs"
@@ -583,6 +584,10 @@ try {
   // #105: both janitors on a night shift leave a cleanup backlog; a day shift set from the
   // roster clears it, and the roster is managed by touch on a phone.
   await runStaffRosterAcceptance({cdp, evaluate, assert, sleep, screenshot, clickButton, frame})
+
+  // #107: hungry capybaras wait at an empty feeding station; feed bought from the depot alert
+  // lets the keeper deliver, they eat and their food welfare recovers.
+  await runAnimalRoutinesAcceptance({cdp, evaluate, assert, sleep, screenshot, clickButton, frame})
 
   // #106: a dear ticket and an overpriced stand show their effect in the pricing report, which
   // the player then uses to correct both.

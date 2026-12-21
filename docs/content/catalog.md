@@ -32,6 +32,14 @@ built-in catalog pairs giraffes with zebras and refuses elephants with zebras; t
 simplified game profiles, not veterinary guidance. Save schema 17 gives older embedded
 catalogs the built-in pairs whose species they define.
 
+Every species declares a `behavior` profile (#107): `wander`, `rest`, `enrichment` and
+`social` choice weights (each `0..=10`, wander or rest non-zero), a `social_spacing` of
+`1..=3` tiles and `hunger_per_hour`/`thirst_per_hour` gains on the 0–100 need scale
+(multiples of 4 in `4..=40`). They shape each animal's autonomous routine; the built-in
+values are authored game simplifications (capybaras laze and play, flamingos keep on the
+move together and ignore enrichment, elephants eat and drink most). Save schema 25 gives older
+embedded catalogs and owned resident copies the built-in profile of each species key.
+
 Food and drink stands (#102) each declare a `stand` service model, which no other facility
 may have: `service_minutes` one vendor needs per sale (`1..=10`), the `queue_capacity` of
 guests who may wait at the counter (`1..=12`), `max_vendors` windows (`1..=4`), the

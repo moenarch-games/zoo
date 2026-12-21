@@ -371,6 +371,15 @@
       {
         "appeal": 95,
         "asset_ref": "capybara",
+        "behavior": {
+          "enrichment": 2,
+          "hunger_per_hour": 8,
+          "rest": 4,
+          "social": 3,
+          "social_spacing": 1,
+          "thirst_per_hour": 12,
+          "wander": 2
+        },
         "care": {
           "required_keepers": 1,
           "schedule": [
@@ -417,6 +426,15 @@
       {
         "appeal": 80,
         "asset_ref": "flamingo",
+        "behavior": {
+          "enrichment": 0,
+          "hunger_per_hour": 8,
+          "rest": 2,
+          "social": 4,
+          "social_spacing": 1,
+          "thirst_per_hour": 8,
+          "wander": 4
+        },
         "care": {
           "required_keepers": 1,
           "schedule": [
@@ -463,6 +481,15 @@
       {
         "appeal": 125,
         "asset_ref": "zebra",
+        "behavior": {
+          "enrichment": 1,
+          "hunger_per_hour": 12,
+          "rest": 2,
+          "social": 3,
+          "social_spacing": 2,
+          "thirst_per_hour": 8,
+          "wander": 5
+        },
         "care": {
           "required_keepers": 1,
           "schedule": [
@@ -509,6 +536,15 @@
       {
         "appeal": 160,
         "asset_ref": "giraffe",
+        "behavior": {
+          "enrichment": 2,
+          "hunger_per_hour": 12,
+          "rest": 1,
+          "social": 2,
+          "social_spacing": 2,
+          "thirst_per_hour": 4,
+          "wander": 4
+        },
         "care": {
           "required_keepers": 1,
           "schedule": [
@@ -562,6 +598,15 @@
       {
         "appeal": 190,
         "asset_ref": "elephant",
+        "behavior": {
+          "enrichment": 4,
+          "hunger_per_hour": 16,
+          "rest": 2,
+          "social": 3,
+          "social_spacing": 1,
+          "thirst_per_hour": 16,
+          "wander": 3
+        },
         "care": {
           "required_keepers": 2,
           "schedule": [
@@ -615,6 +660,15 @@
       {
         "appeal": 110,
         "asset_ref": "penguin",
+        "behavior": {
+          "enrichment": 2,
+          "hunger_per_hour": 8,
+          "rest": 3,
+          "social": 5,
+          "social_spacing": 1,
+          "thirst_per_hour": 4,
+          "wander": 2
+        },
         "care": {
           "required_keepers": 1,
           "schedule": [
@@ -719,7 +773,7 @@
         "code": "animal_at_risk",
         "first_minute": 1830,
         "focus": {
-          "x": 6,
+          "x": 5,
           "y": 9
         },
         "last_minute": 2025,
@@ -761,7 +815,7 @@
         "required_keepers": 1,
         "resolved_minute": 690,
         "state": "completed",
-        "supply": "feed_carried",
+        "supply": "none",
         "work_minutes": 15
       },
       {
@@ -791,7 +845,7 @@
         "required_keepers": 1,
         "resolved_minute": 810,
         "state": "completed",
-        "supply": "feed_carried",
+        "supply": "none",
         "work_minutes": 15
       },
       {
@@ -823,7 +877,7 @@
         "required_keepers": 1,
         "resolved_minute": 1050,
         "state": "completed",
-        "supply": "feed_carried",
+        "supply": "none",
         "work_minutes": 15
       },
       {
@@ -853,7 +907,7 @@
         "required_keepers": 1,
         "resolved_minute": 1170,
         "state": "completed",
-        "supply": "feed_carried",
+        "supply": "none",
         "work_minutes": 15
       },
       {
@@ -885,7 +939,7 @@
         "required_keepers": 1,
         "resolved_minute": 1410,
         "state": "completed",
-        "supply": "feed_carried",
+        "supply": "none",
         "work_minutes": 15
       },
       {
@@ -915,7 +969,7 @@
         "required_keepers": 1,
         "resolved_minute": 1530,
         "state": "completed",
-        "supply": "feed_carried",
+        "supply": "none",
         "work_minutes": 15
       },
       {
@@ -947,7 +1001,7 @@
         "required_keepers": 1,
         "resolved_minute": 1770,
         "state": "completed",
-        "supply": "feed_carried",
+        "supply": "none",
         "work_minutes": 15
       },
       {
@@ -993,7 +1047,7 @@
         "required_keepers": 1,
         "resolved_minute": 2010,
         "state": "completed",
-        "supply": "feed_carried",
+        "supply": "none",
         "work_minutes": 15
       }
     ],
@@ -1056,7 +1110,7 @@
       "y": 7
     },
     "facility_service": [],
-    "feed_crates": 18,
+    "feed_crates": 26,
     "finance": {
       "deficit_days": 0,
       "deficit_streak_days": 0,
@@ -1167,7 +1221,7 @@
         "energy": 79,
         "exit": null,
         "group_id": 27,
-        "happiness": 90,
+        "happiness": 91,
         "hunger": 33,
         "id": 59,
         "lessons": [],
@@ -1228,7 +1282,7 @@
         "energy": 79,
         "exit": null,
         "group_id": 27,
-        "happiness": 90,
+        "happiness": 91,
         "hunger": 33,
         "id": 60,
         "lessons": [],
@@ -1250,20 +1304,36 @@
           {
             "x": 3,
             "y": 7
+          },
+          {
+            "x": 4,
+            "y": 7
+          },
+          {
+            "x": 5,
+            "y": 7
+          },
+          {
+            "x": 6,
+            "y": 7
+          },
+          {
+            "x": 7,
+            "y": 7
           }
         ],
-        "route_index": 3,
+        "route_index": 7,
         "state": "viewing",
         "target_habitat": 1,
         "thirst": 39,
         "unmet_need": null,
         "value_perception": 72,
-        "viewing_minutes": 2,
+        "viewing_minutes": 14,
         "visit": null,
         "visited_habitats": [
           1
         ],
-        "x": 3,
+        "x": 7,
         "y": 7
       }
     ],
@@ -1273,41 +1343,11 @@
           {
             "activity": {
               "kind": "resting",
-              "until_minute": 2028
+              "until_minute": 2032
             },
             "arrived_day": 1,
             "cosmetic_seed": 3220922670,
-            "decisions": 104,
-            "energy": 98,
-            "health": {
-              "illness": null,
-              "quarantine_home": null,
-              "risk": {
-                "sniffles": 435,
-                "upset_tummy": 0
-              }
-            },
-            "id": 1,
-            "life_stage": "adult",
-            "name": "Juniper",
-            "position": {
-              "x": 6,
-              "y": 9
-            },
-            "sex": "male",
-            "species": "capybara"
-          },
-          {
-            "activity": {
-              "kind": "walking",
-              "target": {
-                "x": 6,
-                "y": 9
-              }
-            },
-            "arrived_day": 1,
-            "cosmetic_seed": 87230898,
-            "decisions": 103,
+            "decisions": 112,
             "energy": 100,
             "health": {
               "illness": null,
@@ -1317,6 +1357,37 @@
                 "upset_tummy": 0
               }
             },
+            "hunger": 24,
+            "id": 1,
+            "life_stage": "adult",
+            "name": "Juniper",
+            "position": {
+              "x": 5,
+              "y": 9
+            },
+            "sex": "male",
+            "species": "capybara",
+            "thirst": 30
+          },
+          {
+            "activity": {
+              "kind": "socialising",
+              "partner": 1,
+              "until_minute": 2030
+            },
+            "arrived_day": 1,
+            "cosmetic_seed": 87230898,
+            "decisions": 114,
+            "energy": 100,
+            "health": {
+              "illness": null,
+              "quarantine_home": null,
+              "risk": {
+                "sniffles": 435,
+                "upset_tummy": 0
+              }
+            },
+            "hunger": 18,
             "id": 2,
             "life_stage": "adult",
             "name": "Pebble",
@@ -1325,7 +1396,8 @@
               "y": 9
             },
             "sex": "male",
-            "species": "capybara"
+            "species": "capybara",
+            "thirst": 33
           }
         ],
         "care_schedule": {
@@ -1373,7 +1445,7 @@
           "segment_cents": 1500,
           "segment_hourly_cents": 8
         },
-        "food": 98,
+        "food": 93,
         "id": 1,
         "quarantine": false,
         "residents": [
@@ -1381,6 +1453,15 @@
             "species": {
               "appeal": 95,
               "asset_ref": "capybara",
+              "behavior": {
+                "enrichment": 2,
+                "hunger_per_hour": 8,
+                "rest": 4,
+                "social": 3,
+                "social_spacing": 1,
+                "thirst_per_hour": 12,
+                "wander": 2
+              },
               "care": {
                 "required_keepers": 1,
                 "schedule": [
@@ -1424,7 +1505,7 @@
               "space_per_animal": 4,
               "unlock_ref": "available"
             },
-            "welfare": 57
+            "welfare": 65
           }
         ],
         "service_gate": {
@@ -1515,7 +1596,7 @@
             "supplied": 0
           }
         },
-        "water": 0
+        "water": 38
       },
       {
         "animals": [],
@@ -1611,7 +1692,7 @@
         "activity": "at_depot",
         "carrying_feed": false,
         "carrying_medicine": false,
-        "deliveries_completed": 12,
+        "deliveries_completed": 4,
         "duty": {
           "blocked_minutes": 0,
           "busy_minutes": 150,
@@ -1864,8 +1945,8 @@
           "price_cents": 1200,
           "profile": "family",
           "size": 4,
-          "value_cents": 1645,
-          "willing_cents": 1809
+          "value_cents": 1660,
+          "willing_cents": 1826
         },
         {
           "arrival": 5,
@@ -1874,8 +1955,8 @@
           "price_cents": 1200,
           "profile": "family",
           "size": 4,
-          "value_cents": 1640,
-          "willing_cents": 2181
+          "value_cents": 1660,
+          "willing_cents": 2207
         },
         {
           "arrival": 6,
@@ -1884,7 +1965,7 @@
           "price_cents": 1200,
           "profile": "enthusiast",
           "size": 2,
-          "value_cents": 1630,
+          "value_cents": 1660,
           "willing_cents": 2000
         },
         {
@@ -1894,8 +1975,8 @@
           "price_cents": 1200,
           "profile": "enthusiast",
           "size": 1,
-          "value_cents": 1635,
-          "willing_cents": 2746
+          "value_cents": 1655,
+          "willing_cents": 2780
         },
         {
           "arrival": 8,
@@ -1904,8 +1985,8 @@
           "price_cents": 1200,
           "profile": "family",
           "size": 3,
-          "value_cents": 1625,
-          "willing_cents": 1868
+          "value_cents": 1655,
+          "willing_cents": 1903
         },
         {
           "arrival": 9,
@@ -1914,8 +1995,8 @@
           "price_cents": 1200,
           "profile": "stroller",
           "size": 2,
-          "value_cents": 1625,
-          "willing_cents": 1998
+          "value_cents": 1655,
+          "willing_cents": 2000
         },
         {
           "arrival": 10,
@@ -1924,8 +2005,8 @@
           "price_cents": 1200,
           "profile": "stroller",
           "size": 2,
-          "value_cents": 1620,
-          "willing_cents": 2332
+          "value_cents": 1655,
+          "willing_cents": 2383
         },
         {
           "arrival": 11,
@@ -1934,8 +2015,8 @@
           "price_cents": 1200,
           "profile": "family",
           "size": 4,
-          "value_cents": 1610,
-          "willing_cents": 1948
+          "value_cents": 1650,
+          "willing_cents": 1996
         },
         {
           "arrival": 12,
@@ -1944,8 +2025,8 @@
           "price_cents": 1200,
           "profile": "stroller",
           "size": 2,
-          "value_cents": 1605,
-          "willing_cents": 2359
+          "value_cents": 1650,
+          "willing_cents": 2425
         },
         {
           "arrival": 13,
@@ -1954,8 +2035,8 @@
           "price_cents": 1200,
           "profile": "enthusiast",
           "size": 2,
-          "value_cents": 1605,
-          "willing_cents": 2182
+          "value_cents": 1645,
+          "willing_cents": 2237
         },
         {
           "arrival": 14,
@@ -1964,8 +2045,8 @@
           "price_cents": 1200,
           "profile": "stroller",
           "size": 2,
-          "value_cents": 1600,
-          "willing_cents": 1808
+          "value_cents": 1645,
+          "willing_cents": 1858
         },
         {
           "arrival": 15,
@@ -1974,8 +2055,8 @@
           "price_cents": 1200,
           "profile": "stroller",
           "size": 2,
-          "value_cents": 1595,
-          "willing_cents": 1993
+          "value_cents": 1645,
+          "willing_cents": 2056
         },
         {
           "arrival": 16,
@@ -1984,7 +2065,7 @@
           "price_cents": 1200,
           "profile": "enthusiast",
           "size": 2,
-          "value_cents": 1600,
+          "value_cents": 1645,
           "willing_cents": 2000
         },
         {
@@ -1994,8 +2075,8 @@
           "price_cents": 1200,
           "profile": "enthusiast",
           "size": 2,
-          "value_cents": 1595,
-          "willing_cents": 2248
+          "value_cents": 1640,
+          "willing_cents": 2312
         },
         {
           "arrival": 18,
@@ -2004,8 +2085,8 @@
           "price_cents": 1200,
           "profile": "stroller",
           "size": 2,
-          "value_cents": 1600,
-          "willing_cents": 1984
+          "value_cents": 1640,
+          "willing_cents": 2000
         },
         {
           "arrival": 19,
@@ -2014,8 +2095,8 @@
           "price_cents": 1200,
           "profile": "enthusiast",
           "size": 2,
-          "value_cents": 1595,
-          "willing_cents": 2217
+          "value_cents": 1640,
+          "willing_cents": 2279
         },
         {
           "arrival": 20,
@@ -2024,7 +2105,7 @@
           "price_cents": 1200,
           "profile": "enthusiast",
           "size": 1,
-          "value_cents": 1595,
+          "value_cents": 1640,
           "willing_cents": 2000
         },
         {
@@ -2034,8 +2115,8 @@
           "price_cents": 1200,
           "profile": "stroller",
           "size": 2,
-          "value_cents": 1595,
-          "willing_cents": 1945
+          "value_cents": 1635,
+          "willing_cents": 1994
         },
         {
           "arrival": 22,
@@ -2044,8 +2125,8 @@
           "price_cents": 1200,
           "profile": "stroller",
           "size": 2,
-          "value_cents": 1590,
-          "willing_cents": 2035
+          "value_cents": 1635,
+          "willing_cents": 2092
         },
         {
           "arrival": 23,
@@ -2054,8 +2135,8 @@
           "price_cents": 1200,
           "profile": "enthusiast",
           "size": 1,
-          "value_cents": 1590,
-          "willing_cents": 2226
+          "value_cents": 1635,
+          "willing_cents": 2289
         },
         {
           "arrival": 24,
@@ -2064,7 +2145,7 @@
           "price_cents": 1200,
           "profile": "stroller",
           "size": 2,
-          "value_cents": 1590,
+          "value_cents": 1635,
           "willing_cents": 2000
         },
         {
@@ -2074,8 +2155,8 @@
           "price_cents": 1200,
           "profile": "family",
           "size": 3,
-          "value_cents": 1585,
-          "willing_cents": 1616
+          "value_cents": 1630,
+          "willing_cents": 1662
         },
         {
           "arrival": 26,
@@ -2084,8 +2165,8 @@
           "price_cents": 1200,
           "profile": "family",
           "size": 3,
-          "value_cents": 1585,
-          "willing_cents": 2028
+          "value_cents": 1630,
+          "willing_cents": 2086
         },
         {
           "arrival": 27,
@@ -2094,7 +2175,7 @@
           "price_cents": 1200,
           "profile": "enthusiast",
           "size": 2,
-          "value_cents": 1585,
+          "value_cents": 1630,
           "willing_cents": 2000
         }
       ],
@@ -2503,14 +2584,14 @@
           "detail": "Saw 1 of the 3 habitats hoped for; no other engaging habitat is within 40 tiles.",
           "group_id": 24,
           "guest_id": 51,
-          "minute": 1848,
+          "minute": 1854,
           "reason": "no_reachable_attraction"
         },
         {
           "detail": "Saw 1 of the 3 habitats hoped for; no other engaging habitat is within 40 tiles.",
           "group_id": 24,
           "guest_id": 52,
-          "minute": 1851,
+          "minute": 1857,
           "reason": "no_reachable_attraction"
         },
         {
@@ -2582,5 +2663,5 @@
       }
     ]
   },
-  "schema_version": 24
+  "schema_version": 25
 }

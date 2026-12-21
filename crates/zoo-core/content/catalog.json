@@ -148,6 +148,15 @@
     {
       "key": "capybara",
       "label": "Capybara",
+      "behavior": {
+        "wander": 2,
+        "rest": 4,
+        "enrichment": 2,
+        "social": 3,
+        "social_spacing": 1,
+        "hunger_per_hour": 8,
+        "thirst_per_hour": 12
+      },
       "habitat": {
         "ground_cover": "grass",
         "ground_cover_percent": 50,
@@ -194,6 +203,15 @@
     {
       "key": "flamingo",
       "label": "Flamingo",
+      "behavior": {
+        "wander": 4,
+        "rest": 2,
+        "enrichment": 0,
+        "social": 4,
+        "social_spacing": 1,
+        "hunger_per_hour": 8,
+        "thirst_per_hour": 8
+      },
       "habitat": {
         "ground_cover": "sand",
         "ground_cover_percent": 30,
@@ -240,6 +258,15 @@
     {
       "key": "zebra",
       "label": "Zebra",
+      "behavior": {
+        "wander": 5,
+        "rest": 2,
+        "enrichment": 1,
+        "social": 3,
+        "social_spacing": 2,
+        "hunger_per_hour": 12,
+        "thirst_per_hour": 8
+      },
       "habitat": {
         "ground_cover": "grass",
         "ground_cover_percent": 70,
@@ -286,6 +313,15 @@
     {
       "key": "giraffe",
       "label": "Giraffe",
+      "behavior": {
+        "wander": 4,
+        "rest": 1,
+        "enrichment": 2,
+        "social": 2,
+        "social_spacing": 2,
+        "hunger_per_hour": 12,
+        "thirst_per_hour": 4
+      },
       "habitat": {
         "ground_cover": "grass",
         "ground_cover_percent": 60,
@@ -339,6 +375,15 @@
     {
       "key": "elephant",
       "label": "Elephant",
+      "behavior": {
+        "wander": 3,
+        "rest": 2,
+        "enrichment": 4,
+        "social": 3,
+        "social_spacing": 1,
+        "hunger_per_hour": 16,
+        "thirst_per_hour": 16
+      },
       "habitat": {
         "ground_cover": "sand",
         "ground_cover_percent": 30,
@@ -392,6 +437,15 @@
     {
       "key": "penguin",
       "label": "Penguin",
+      "behavior": {
+        "wander": 2,
+        "rest": 3,
+        "enrichment": 2,
+        "social": 5,
+        "social_spacing": 1,
+        "hunger_per_hour": 8,
+        "thirst_per_hour": 4
+      },
       "habitat": {
         "ground_cover": "sand",
         "ground_cover_percent": 40,

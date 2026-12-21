@@ -109,7 +109,52 @@ pub(crate) struct Species {
     /// Utility units each animal draws from connected plants (#113); absent means none.
     #[serde(default, skip_serializing_if = "UtilityDemand::is_zero")]
     pub utilities: UtilityDemand,
+    /// How these animals spend their day (#107): authored game simplifications.
+    pub behavior: BehaviorProfile,
 }
+
+/// A species' autonomous routine (#107). The weights choose what a content, rested animal does
+/// next among the options its habitat actually offers; the rates say how fast it gets hungry
+/// and thirsty. Authored game simplifications, not ethology.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct BehaviorProfile {
+    /// Weight of strolling to another tile.
+    pub wander: u32,
+    /// Weight of a short rest where it stands.
+    pub rest: u32,
+    /// Weight of using a reachable enrichment item with a free place.
+    pub enrichment: u32,
+    /// Weight of joining an idle animal of its own species.
+    pub social: u32,
+    /// How close, in tiles, it walks up to a companion before they spend time together.
+    pub social_spacing: u32,
+    /// Hunger gained per in-game hour (0–100 scale).
+    pub hunger_per_hour: u32,
+    /// Thirst gained per in-game hour (0–100 scale).
+    pub thirst_per_hour: u32,
+}
+
+impl BehaviorProfile {
+    /// The plainest valid routine: wander and rest alike, no enrichment or social preference.
+    /// Older saves give it to species the built-in catalog does not know (#107).
+    pub const PLAIN: Self = Self {
+        wander: 1,
+        rest: 1,
+        enrichment: 0,
+        social: 0,
+        social_spacing: 1,
+        hunger_per_hour: 8,
+        thirst_per_hour: 8,
+    };
+}
+
+/// The largest authored choice weight.
+pub(crate) const MAX_BEHAVIOR_WEIGHT: u32 = 10;
+/// The farthest authored social spacing, in tiles.
+pub(crate) const MAX_SOCIAL_SPACING: u32 = 3;
+/// The fastest authored hunger or thirst gain per hour.
+pub(crate) const MAX_NEED_PER_HOUR: u32 = 40;
 
 /// The ground a habitat tile is made of (#97). Land is walkable; shallow water is walkable
 /// wading water; deep water is never walked on and is used from an adjacent tile.
@@ -1054,6 +1099,42 @@ impl Catalog {
                     }
                 }
                 (None, None) => {}
+            }
+        }
+        // Every species has a routine that can always do something, and gets hungry (#107).
+        for (i, species) in self.species.iter().enumerate() {
+            let behavior = species.behavior;
+            for (field, value) in [
+                ("wander", behavior.wander),
+                ("rest", behavior.rest),
+                ("enrichment", behavior.enrichment),
+                ("social", behavior.social),
+            ] {
+                if value > MAX_BEHAVIOR_WEIGHT {
+                    return Err(format!(
+                        "species/{i}/behavior/{field}: expected 0..={MAX_BEHAVIOR_WEIGHT}"
+                    ));
+                }
+            }
+            if behavior.wander == 0 && behavior.rest == 0 {
+                return Err(format!(
+                    "species/{i}/behavior: wander or rest needs a weight"
+                ));
+            }
+            if !(1..=MAX_SOCIAL_SPACING).contains(&behavior.social_spacing) {
+                return Err(format!(
+                    "species/{i}/behavior/social_spacing: expected 1..={MAX_SOCIAL_SPACING}"
+                ));
+            }
+            for (field, value) in [
+                ("hunger_per_hour", behavior.hunger_per_hour),
+                ("thirst_per_hour", behavior.thirst_per_hour),
+            ] {
+                if value == 0 || value > MAX_NEED_PER_HOUR || !value.is_multiple_of(4) {
+                    return Err(format!(
+                        "species/{i}/behavior/{field}: expected a multiple of 4 in 4..={MAX_NEED_PER_HOUR}"
+                    ));
+                }
             }
         }
         // A species that needs a utility must be keepable with this catalog's plants (#113).
