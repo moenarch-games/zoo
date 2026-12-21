@@ -2284,6 +2284,7 @@
         "turned_away_too_expensive": 0
       }
     },
+    "ruleset": "unlock_all",
     "scenario": {
       "digest": "fnv1a64:e9e97c9902aadd9f",
       "id": "first-zoo",
@@ -2748,5 +2749,5 @@
       }
     ]
   },
-  "schema_version": 29
+  "schema_version": 30
 }

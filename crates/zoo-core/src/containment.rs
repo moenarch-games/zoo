@@ -1464,6 +1464,7 @@ mod tests {
         value["id"] = "containment-drill".into();
         value["tutorial"] = "none".into();
         value["objectives"] = serde_json::json!([]);
+        value["challenge"] = true.into();
         value["containment_incidents"] = true.into();
         let mut state = Scenario::parse(&value.to_string())
             .unwrap()

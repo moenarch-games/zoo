@@ -3067,6 +3067,7 @@ export default function App() {
             (snapshot.tutorial.status === "active" || snapshot.tutorial.status === "off") && (
               <ObjectiveChecklist
                 scenario={snapshot.scenario}
+                challenge={snapshot.ruleset !== "unlock_all"}
                 tutorial={snapshot.tutorial}
                 open={tutorialOpen}
                 onToggle={setTutorialOpen}
@@ -4666,6 +4667,7 @@ function NeedBar({
  */
 function ObjectiveChecklist({
   scenario,
+  challenge,
   tutorial,
   open,
   onToggle,
@@ -4675,6 +4677,8 @@ function ObjectiveChecklist({
   onSkip,
 }: {
   scenario: ScenarioState
+  /** The park runs an optional challenge's own ruleset (#117). */
+  challenge: boolean
   tutorial: Tutorial
   open: boolean
   onToggle: (open: boolean) => void
@@ -4698,6 +4702,7 @@ function ObjectiveChecklist({
       aria-label={guided ? "Park guide" : "Scenario objectives"}
     >
       <summary>
+        {challenge ? "Challenge: " : ""}
         {scenario.title} · {doneCount}/{scenario.objectives.length}
         {!open && next ? ` · ${next.title}` : ""}
       </summary>

@@ -124,30 +124,45 @@ export function ParkLibraryPanel({
     )
   } else if (view === "new") {
     const chosen = scenarios.find((scenario) => scenario.id === scenarioId) ?? scenarios[0]
+    const card = (scenario: ScenarioSummary) => (
+      <button
+        key={scenario.id}
+        role="radio"
+        aria-checked={scenario.id === chosen?.id}
+        className={`scenario-card${scenario.id === chosen?.id ? " chosen" : ""}`}
+        data-scenario={scenario.id}
+        data-challenge={scenario.challenge ? "" : undefined}
+        onClick={() => setScenarioId(scenario.id)}
+      >
+        <strong>{scenario.title}</strong>
+        <small>
+          {scenario.width}×{scenario.height} tiles · $
+          {(scenario.starting_cash_cents / 100).toLocaleString()}
+          {scenario.guided ? " · Guided" : ""}
+          {scenario.challenge ? " · Challenge rules" : ""}
+        </small>
+        <span>{scenario.summary}</span>
+        {scenario.objectives.length > 0 && <small>Goals: {scenario.objectives.join(" · ")}</small>}
+      </button>
+    )
+    const parks = scenarios.filter((scenario) => !scenario.challenge)
+    const challenges = scenarios.filter((scenario) => scenario.challenge)
     body = (
       <>
-        <div className="scenario-list" role="radiogroup" aria-label="Starting park">
-          {scenarios.map((scenario) => (
-            <button
-              key={scenario.id}
-              role="radio"
-              aria-checked={scenario.id === chosen?.id}
-              className={`scenario-card${scenario.id === chosen?.id ? " chosen" : ""}`}
-              data-scenario={scenario.id}
-              onClick={() => setScenarioId(scenario.id)}
-            >
-              <strong>{scenario.title}</strong>
-              <small>
-                {scenario.width}×{scenario.height} tiles · $
-                {(scenario.starting_cash_cents / 100).toLocaleString()}
-                {scenario.guided ? " · Guided" : ""}
-              </small>
-              <span>{scenario.summary}</span>
-              {scenario.objectives.length > 0 && (
-                <small>Goals: {scenario.objectives.join(" · ")}</small>
-              )}
-            </button>
-          ))}
+        <div className="scenario-list">
+          <div role="radiogroup" aria-label="Starting park" className="scenario-group">
+            {parks.map(card)}
+          </div>
+          {challenges.length > 0 && (
+            <div role="radiogroup" aria-label="Optional challenges" className="scenario-group">
+              <h3>Optional challenges</h3>
+              <p className="scenario-note">
+                Challenges have their own rules, such as a limited choice of animals and facilities.
+                Ordinary parks always have everything available.
+              </p>
+              {challenges.map(card)}
+            </div>
+          )}
         </div>
         <div className="library-actions">
           <button disabled={!chosen} onClick={() => chosen && onNew(chosen.id)}>

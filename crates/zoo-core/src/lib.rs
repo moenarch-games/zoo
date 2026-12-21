@@ -1006,6 +1006,9 @@ struct GameState {
     depot: Position,
     /// The immutable identity of the scenario this park was created from.
     scenario: scenario::ScenarioIdentity,
+    /// `unlock_all` or the optional challenge this park was deliberately started in (#117).
+    ruleset: scenario::Ruleset,
+    /// The challenge's unlocks; always empty (everything available) under `unlock_all`.
     unlocks: scenario::Unlocks,
     objectives: Vec<scenario::ObjectiveProgress>,
     habitats: Vec<Habitat>,
@@ -1145,6 +1148,7 @@ impl GameState {
             entrance,
             depot,
             scenario,
+            ruleset: scenario::Ruleset::UnlockAll,
             unlocks: scenario::Unlocks::default(),
             objectives: Vec::new(),
             habitats: Vec::new(),
@@ -3784,6 +3788,7 @@ impl GameState {
             finance: self.finance_view(),
             tutorial: self.tutorial_view(),
             scenario: self.scenario_view(),
+            ruleset: self.ruleset.key(),
             alerts: self.alerts.clone(),
             containment: self.containment_view(),
             market: self.market_view(),
@@ -4187,6 +4192,8 @@ struct Snapshot {
     finance: finance::FinanceView,
     tutorial: tutorial::TutorialView,
     scenario: scenario::ScenarioView,
+    /// `unlock_all` or `scenario:<id>` for a park started in an optional challenge (#117).
+    ruleset: String,
     alerts: Vec<alerts::Alert>,
     /// Fences, incidents and loose animals (#111); absent in parks without incidents.
     #[serde(skip_serializing_if = "Option::is_none")]

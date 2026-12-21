@@ -69,6 +69,11 @@ pub(crate) struct Scenario {
     entrance: Position,
     depot: Position,
     starting_cash_cents: i64,
+    /// An optional challenge (#117): parks started from it run the `scenario:<id>` ruleset with
+    /// its unlocks and challenge rules. Every other scenario is an ordinary starting park that
+    /// runs `unlock_all` and may not restrict content or enable challenge rules.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    challenge: bool,
     #[serde(default)]
     unlocks: Unlocks,
     #[serde(default)]
@@ -133,6 +138,57 @@ enum TutorialMode {
     Guided,
     /// The objectives are plain scenario goals.
     None,
+}
+
+/// The park's persisted ruleset (#117; research consumes it in #114): what decides which
+/// content the park may build and adopt. Serialized as `"unlock_all"` or `"scenario:<id>"`.
+///
+/// - `UnlockAll` is every ordinary creative/keeper or sandbox park and every park saved before
+///   rulesets existed: the whole content catalog is available and the park's unlocks are empty.
+/// - `Scenario(id)` is a park deliberately started in the optional challenge `id`: that
+///   scenario's unlocks (and later its research tree) apply, enforced by zoo-core.
+///
+/// The ruleset is not an incident or market switch: those stay scenario-authored park state.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub(crate) enum Ruleset {
+    UnlockAll,
+    Scenario(String),
+}
+
+const UNLOCK_ALL: &str = "unlock_all";
+const SCENARIO_PREFIX: &str = "scenario:";
+
+impl TryFrom<String> for Ruleset {
+    type Error = String;
+
+    fn try_from(value: String) -> Result<Self, String> {
+        if value == UNLOCK_ALL {
+            return Ok(Self::UnlockAll);
+        }
+        let Some(id) = value.strip_prefix(SCENARIO_PREFIX) else {
+            return Err(format!(
+                "expected {UNLOCK_ALL} or {SCENARIO_PREFIX}<id>, got {value}"
+            ));
+        };
+        slug(id, "ruleset")?;
+        Ok(Self::Scenario(id.to_owned()))
+    }
+}
+
+impl From<Ruleset> for String {
+    fn from(ruleset: Ruleset) -> Self {
+        ruleset.key()
+    }
+}
+
+impl Ruleset {
+    pub(crate) fn key(&self) -> String {
+        match self {
+            Self::UnlockAll => UNLOCK_ALL.to_owned(),
+            Self::Scenario(id) => format!("{SCENARIO_PREFIX}{id}"),
+        }
+    }
 }
 
 /// What a park may build and adopt. `None` makes every content entry available.
@@ -473,6 +529,8 @@ pub(crate) struct ScenarioSummary<'a> {
     loan: Option<&'a finance::LoanDefinition>,
     /// The objectives are a guided introduction with hints.
     guided: bool,
+    /// An optional challenge (#117) rather than an ordinary starting park.
+    challenge: bool,
     objectives: Vec<&'a str>,
 }
 
@@ -655,7 +713,32 @@ impl Scenario {
                 .validate()
                 .map_err(|error| format!("conditions/{error}"))?;
         }
+        // Ordinary parks start fully unlocked with no challenge rules (Atlas 6.1.12, #117):
+        // only an explicit optional challenge may restrict content or enable them.
+        if !self.challenge {
+            if self.unlocks != Unlocks::default() {
+                return Err("unlocks: only a challenge scenario may restrict content".to_owned());
+            }
+            if self.animal_market.is_some() {
+                return Err("animal_market: only a challenge scenario may run a market".to_owned());
+            }
+            if self.containment_incidents {
+                return Err(
+                    "containment_incidents: only a challenge scenario may enable incidents"
+                        .to_owned(),
+                );
+            }
+        }
         Ok(())
+    }
+
+    /// The ruleset a park started from this scenario runs.
+    fn ruleset(&self) -> Ruleset {
+        if self.challenge {
+            Ruleset::Scenario(self.id.clone())
+        } else {
+            Ruleset::UnlockAll
+        }
     }
 
     /// The credit line this scenario offers parks, without any starting debt (#115).
@@ -686,6 +769,7 @@ impl Scenario {
             starting_cash_cents: self.starting_cash_cents,
             loan: self.loan.as_ref(),
             guided: self.tutorial == TutorialMode::Guided,
+            challenge: self.challenge,
             objectives: self
                 .objectives
                 .iter()
@@ -780,6 +864,7 @@ impl Scenario {
         };
         // Authored objects are the starting park, not player construction: nothing to undo.
         state.construction.clear();
+        state.ruleset = self.ruleset();
         state.unlocks = self.unlocks.clone();
         if state.depot_staff_spawn().is_none() {
             return Err(
@@ -1082,6 +1167,18 @@ impl GameState {
             return Err("park tiles do not match its dimensions".to_owned());
         }
         self.unlocks.validate(&self.catalog)?;
+        match &self.ruleset {
+            Ruleset::UnlockAll if self.unlocks != Unlocks::default() => {
+                return Err("an unlock_all park cannot restrict its unlocks".to_owned());
+            }
+            Ruleset::Scenario(id) if *id != self.scenario.id => {
+                return Err(format!(
+                    "ruleset scenario:{id} does not match the park's scenario {}",
+                    self.scenario.id
+                ));
+            }
+            _ => {}
+        }
         let mut ids = HashSet::new();
         for objective in &self.objectives {
             if !ids.insert(&objective.id) {
@@ -1240,7 +1337,10 @@ mod tests {
             ),
             (
                 "unknown content key",
-                Box::new(|v| v["unlocks"]["species"] = serde_json::json!(["dragon"])),
+                Box::new(|v| {
+                    v["challenge"] = true.into();
+                    v["unlocks"]["species"] = serde_json::json!(["dragon"]);
+                }),
             ),
             (
                 "Unknown species",
@@ -1276,7 +1376,8 @@ mod tests {
     #[test]
     fn locked_content_cannot_be_adopted_or_built() {
         let mut park = with(|v| {
-            v["unlocks"] = serde_json::json!({"species": ["capybara"], "facilities": ["food"]})
+            v["challenge"] = true.into();
+            v["unlocks"] = serde_json::json!({"species": ["capybara"], "facilities": ["food"]});
         })
         .unwrap();
         let habitat = park.habitats[0].id;
@@ -1292,12 +1393,15 @@ mod tests {
     #[test]
     fn unlocked_species_need_an_unlocked_plant_for_each_utility_they_draw() {
         let error = with(|v| {
-            v["unlocks"] = serde_json::json!({"species": ["penguin"], "facilities": ["water_pump"]})
+            v["challenge"] = true.into();
+            v["unlocks"] =
+                serde_json::json!({"species": ["penguin"], "facilities": ["water_pump"]});
         })
         .expect_err("penguins need climate control");
         assert!(error.contains("penguin needs climate"), "{error}");
         assert!(
             with(|v| {
+                v["challenge"] = true.into();
                 v["unlocks"] = serde_json::json!({
                     "species": ["penguin"],
                     "facilities": ["water_pump", "climate_plant"]
@@ -1305,5 +1409,81 @@ mod tests {
             })
             .is_ok()
         );
+    }
+
+    #[test]
+    fn ordinary_parks_run_unlock_all_and_challenges_their_own_ruleset() {
+        for scenario in Scenario::built_ins() {
+            let park = scenario.create(super::super::default_catalog()).unwrap();
+            let expected = if scenario.id == "recovery" {
+                Ruleset::Scenario("recovery".to_owned())
+            } else {
+                Ruleset::UnlockAll
+            };
+            assert_eq!(park.ruleset, expected, "{}", scenario.id);
+            assert_eq!(scenario.challenge, scenario.id == "recovery");
+            if park.ruleset == Ruleset::UnlockAll {
+                assert_eq!(park.unlocks, Unlocks::default(), "{}", scenario.id);
+                assert!(park.market.is_none() && park.containment.is_none());
+            }
+        }
+    }
+
+    #[test]
+    fn only_a_challenge_may_restrict_content_or_enable_challenge_rules() {
+        type Case = (&'static str, fn(&mut serde_json::Value));
+        let cases: [Case; 3] = [
+            ("unlocks", |v| {
+                v["unlocks"] = serde_json::json!({"species": ["capybara"]});
+            }),
+            ("animal_market", |v| {
+                v["animal_market"] = serde_json::json!({})
+            }),
+            ("containment_incidents", |v| {
+                v["containment_incidents"] = true.into();
+            }),
+        ];
+        for (field, edit) in cases {
+            let error = with(edit).expect_err(field);
+            assert!(
+                error.starts_with(field) && error.contains("only a challenge"),
+                "{error}"
+            );
+            assert!(
+                with(|v| {
+                    v["challenge"] = true.into();
+                    edit(v);
+                })
+                .is_ok(),
+                "{field} is allowed in a challenge"
+            );
+        }
+    }
+
+    #[test]
+    fn rulesets_round_trip_and_reject_malformed_keys() {
+        for key in ["unlock_all", "scenario:recovery"] {
+            let ruleset: Ruleset = serde_json::from_value(key.into()).unwrap();
+            assert_eq!(serde_json::to_value(&ruleset).unwrap(), key);
+        }
+        for bad in ["", "unlock-all", "scenario:", "scenario:Bad Id", "recovery"] {
+            assert!(
+                serde_json::from_value::<Ruleset>(bad.into()).is_err(),
+                "{bad:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_park_ruleset_must_agree_with_its_scenario_and_unlocks() {
+        let mut park = built("recovery");
+        park.ruleset = Ruleset::UnlockAll;
+        let error = park.scenario_violation().unwrap_err();
+        assert!(error.contains("cannot restrict"), "{error}");
+        park.ruleset = Ruleset::Scenario("first-zoo".to_owned());
+        let error = park.scenario_violation().unwrap_err();
+        assert!(error.contains("does not match"), "{error}");
+        park.ruleset = Ruleset::Scenario("recovery".to_owned());
+        assert!(park.scenario_violation().is_ok());
     }
 }

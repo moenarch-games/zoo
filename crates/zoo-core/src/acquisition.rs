@@ -420,6 +420,7 @@ mod tests {
         value["tutorial"] = "none".into();
         value["objectives"] = serde_json::json!([]);
         if let Some(market) = market {
+            value["challenge"] = true.into();
             value["animal_market"] = market;
         }
         let mut state = Scenario::parse(&value.to_string())

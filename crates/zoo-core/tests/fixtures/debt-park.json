@@ -2824,8 +2824,9 @@
         "turned_away_too_expensive": 0
       }
     },
+    "ruleset": "scenario:recovery",
     "scenario": {
-      "digest": "fnv1a64:03403395aa3c30c0",
+      "digest": "fnv1a64:dc2548241b655579",
       "id": "recovery",
       "opening_focus": {
         "x": 6,
@@ -3257,5 +3258,5 @@
       }
     ]
   },
-  "schema_version": 29
+  "schema_version": 30
 }

@@ -199,9 +199,29 @@ export async function runParkLibraryAcceptance(context) {
     await drag(await tile(fromX, 7), await tile(toX, 7))
   }
 
-  // --- 1. Two different parks survive a reload and resume exactly -------------------------------
+  // --- 0. #117: optional challenges are separate from ordinary starting parks --------------------
   await navigate()
+  await waitFor("the start screen", `Boolean(document.querySelector('${START}'))`, 200)
+  await pressIn(START, "New park")
+  const groups = await evaluate(`(() => {
+    const ids = (label) => [...document.querySelectorAll('[aria-label="' + label + '"] .scenario-card')].map((card) => card.dataset.scenario)
+    return { parks: ids("Starting park"), challenges: ids("Optional challenges") }
+  })()`)
+  assert(
+    groups.challenges.includes("recovery") &&
+      !groups.parks.includes("recovery") &&
+      groups.parks.includes("first-zoo") &&
+      !groups.challenges.includes("first-zoo"),
+    `#117: the picker does not separate optional challenges: ${JSON.stringify(groups)}`,
+  )
+  await pressIn(START, "Back")
+
+  // --- 1. Two different parks survive a reload and resume exactly -------------------------------
   assert((await enterNewPark(context)) === "started", "#89: start screen did not start a park")
+  assert(
+    (await evaluate(`JSON.parse(window.__zooSimulation.snapshotJson()).ruleset`)) === "unlock_all",
+    "#117: an ordinary park does not run unlock_all",
+  )
   await ready()
   await pause()
   const parkA = await evaluate(`document.querySelector('.brand span').textContent`)
