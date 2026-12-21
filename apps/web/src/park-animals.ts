@@ -25,6 +25,8 @@ const MODEL_FORWARD_YAW = -Math.PI / 2
 type Presented = {
   instance: ImportedCharacterInstance
   species: string
+  /** The provisional life-stage scale it is drawn at (#110). */
+  scale: number
   clip: AnimalClip
   yaw: number
   x: number
@@ -46,6 +48,8 @@ export type ParkAnimalsState = {
   instances: number
   /** Animal ID → clip, the zoo-core-selected presentation cue. */
   clips: Record<number, AnimalClip>
+  /** Animal ID → provisional life-stage scale (#110): babies and juveniles are smaller adults. */
+  scales: Record<number, number>
   lod: { near: number; far: number; hidden: number; still: number }
   created: number
   disposed: number
@@ -53,10 +57,11 @@ export type ParkAnimalsState = {
 
 function modelMatrix(pose: AnimalPose, yaw: number) {
   const angle = yaw + MODEL_FORWARD_YAW
-  const c = Math.cos(angle) * ANIMAL_SCALE
-  const s = Math.sin(angle) * ANIMAL_SCALE
+  const scale = ANIMAL_SCALE * pose.scale
+  const c = Math.cos(angle) * scale
+  const s = Math.sin(angle) * scale
   // Column-major: uniform scale, rotation about +y, then the park position.
-  return [c, 0, -s, 0, 0, ANIMAL_SCALE, 0, 0, s, 0, c, 0, pose.x, pose.lift, pose.z, 1]
+  return [c, 0, -s, 0, 0, scale, 0, 0, s, 0, c, 0, pose.x, pose.lift, pose.z, 1]
 }
 
 function turnTowards(from: number, to: number, maxStep: number) {
@@ -107,6 +112,7 @@ export class ParkAnimals {
         animal = {
           instance,
           species: pose.species,
+          scale: pose.scale,
           clip: pose.clip,
           yaw,
           x: pose.x,
@@ -132,6 +138,7 @@ export class ParkAnimals {
   }
 
   private place(animal: Presented, pose: AnimalPose, dt: number) {
+    animal.scale = pose.scale
     if (pose.heading !== null) {
       animal.yaw = turnTowards(animal.yaw, pose.heading, TURN_PER_SECOND * dt)
     }
@@ -167,7 +174,7 @@ export class ParkAnimals {
       pose.clip === "walk"
         ? Math.min(
             WALK_RATE_LIMITS[1],
-            Math.max(WALK_RATE_LIMITS[0], speed / (AUTHORED_WALK_PACE * ANIMAL_SCALE)),
+            Math.max(WALK_RATE_LIMITS[0], speed / (AUTHORED_WALK_PACE * ANIMAL_SCALE * pose.scale)),
           )
         : 1
     animal.pending += dt * rate
@@ -204,13 +211,16 @@ export class ParkAnimals {
   get state(): ParkAnimalsState {
     const lod = { near: 0, far: 0, hidden: 0, still: 0 }
     const clips: Record<number, AnimalClip> = {}
+    const scales: Record<number, number> = {}
     for (const [id, animal] of this.animals) {
       lod[animal.lod] += 1
       clips[id] = animal.clip
+      scales[id] = animal.scale
     }
     return {
       instances: this.animals.size,
       clips,
+      scales,
       lod,
       created: this.created,
       disposed: this.disposed,

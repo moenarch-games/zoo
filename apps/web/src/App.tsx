@@ -10,6 +10,7 @@ import {
   useState,
 } from "react"
 
+import { AnimalFamilyPanel } from "./AnimalFamily"
 import { AnimalHealthPanel } from "./AnimalHealth"
 import {
   ConditionsPanel,
@@ -3437,6 +3438,23 @@ export default function App() {
                   onQuarantine={quarantineAnimal}
                 />
               }
+              family={
+                <AnimalFamilyPanel
+                  animal={selectedAnimal}
+                  habitat={
+                    snapshot.habitats.find((h) => h.id === selectedAnimal.habitat_id) ?? null
+                  }
+                  onSelect={selectAnimal}
+                  onBirthControl={(enabled) => {
+                    const game = gameRef.current
+                    if (game) {
+                      perform(() =>
+                        game.set_habitat_birth_control(selectedAnimal.habitat_id, enabled),
+                      )
+                    }
+                  }}
+                />
+              }
             >
               <AnimalMoves
                 animal={selectedAnimal}
@@ -3874,6 +3892,39 @@ export default function App() {
                     </small>
                   </span>
                 </button>
+                {!selectedHabitat.quarantine && (
+                  <button
+                    className="shop-row"
+                    data-testid="habitat-birth-control"
+                    aria-pressed={selectedHabitat.birth_control}
+                    onClick={() => {
+                      const game = gameRef.current
+                      if (game) {
+                        perform(() =>
+                          game.set_habitat_birth_control(
+                            selectedHabitat.id,
+                            !selectedHabitat.birth_control,
+                          ),
+                        )
+                      }
+                    }}
+                  >
+                    <span>
+                      <b>
+                        {selectedHabitat.birth_control ? "Allow breeding" : "Turn on birth control"}
+                      </b>
+                      <small>
+                        {selectedHabitat.birth_control
+                          ? "Birth control: no new babies; families stay together"
+                          : `Breeding is on: content pairs raise young when there is room${
+                              selectedHabitat.expecting > 0
+                                ? ` · ${selectedHabitat.expecting} expected`
+                                : ""
+                            }`}
+                      </small>
+                    </span>
+                  </button>
+                )}
                 <button className="shop-row" onClick={() => careForHabitat("water")}>
                   <span>
                     <b>Refill water</b>
@@ -4718,6 +4769,7 @@ function AnimalInspector({
   onShowHabitat,
   onClose,
   health,
+  family,
   children,
 }: {
   animal: Animal
@@ -4731,6 +4783,8 @@ function AnimalInspector({
   onClose: () => void
   /** Its health, treatment and quarantine (#109), shown first. */
   health: ReactNode
+  /** Its age, stage, parents, offspring, pregnancy and birth control (#110). */
+  family: ReactNode
   /** Moving or rehoming the animal (#108). */
   children: ReactNode
 }) {
@@ -4779,12 +4833,8 @@ function AnimalInspector({
             <dd>{animal.sex}</dd>
           </div>
           <div>
-            <dt>Life stage</dt>
-            <dd>{animal.life_stage}</dd>
-          </div>
-          <div>
-            <dt>Arrived</dt>
-            <dd>Day {animal.arrived_day}</dd>
+            <dt>{animal.family.mother ? "Born" : "Arrived"}</dt>
+            <dd>Day {animal.family.mother ? animal.family.born_day : animal.arrived_day}</dd>
           </div>
           <div>
             <dt>Position</dt>
@@ -4793,6 +4843,7 @@ function AnimalInspector({
             </dd>
           </div>
         </dl>
+        {family}
         <h3>Own needs</h3>
         <NeedBar label="Energy" value={animal.energy} />
         <NeedBar label="Hunger" value={animal.hunger} badWhenHigh />

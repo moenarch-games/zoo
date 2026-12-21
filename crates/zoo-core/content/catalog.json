@@ -148,6 +148,13 @@
     {
       "key": "capybara",
       "label": "Capybara",
+      "lifecycle": {
+        "baby_days": 3,
+        "juvenile_days": 5,
+        "adult_days": 40,
+        "gestation_days": 4,
+        "rest_days": 6
+      },
       "behavior": {
         "wander": 2,
         "rest": 4,
@@ -203,6 +210,13 @@
     {
       "key": "flamingo",
       "label": "Flamingo",
+      "lifecycle": {
+        "baby_days": 2,
+        "juvenile_days": 4,
+        "adult_days": 40,
+        "gestation_days": 3,
+        "rest_days": 6
+      },
       "behavior": {
         "wander": 4,
         "rest": 2,
@@ -258,6 +272,13 @@
     {
       "key": "zebra",
       "label": "Zebra",
+      "lifecycle": {
+        "baby_days": 3,
+        "juvenile_days": 6,
+        "adult_days": 45,
+        "gestation_days": 5,
+        "rest_days": 8
+      },
       "behavior": {
         "wander": 5,
         "rest": 2,
@@ -313,6 +334,13 @@
     {
       "key": "giraffe",
       "label": "Giraffe",
+      "lifecycle": {
+        "baby_days": 4,
+        "juvenile_days": 7,
+        "adult_days": 50,
+        "gestation_days": 6,
+        "rest_days": 10
+      },
       "behavior": {
         "wander": 4,
         "rest": 1,
@@ -375,6 +403,13 @@
     {
       "key": "elephant",
       "label": "Elephant",
+      "lifecycle": {
+        "baby_days": 5,
+        "juvenile_days": 9,
+        "adult_days": 60,
+        "gestation_days": 8,
+        "rest_days": 12
+      },
       "behavior": {
         "wander": 3,
         "rest": 2,
@@ -437,6 +472,13 @@
     {
       "key": "penguin",
       "label": "Penguin",
+      "lifecycle": {
+        "baby_days": 2,
+        "juvenile_days": 4,
+        "adult_days": 35,
+        "gestation_days": 3,
+        "rest_days": 5
+      },
       "behavior": {
         "wander": 2,
         "rest": 3,

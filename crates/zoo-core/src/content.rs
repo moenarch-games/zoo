@@ -111,7 +111,45 @@ pub(crate) struct Species {
     pub utilities: UtilityDemand,
     /// How these animals spend their day (#107): authored game simplifications.
     pub behavior: BehaviorProfile,
+    /// How these animals grow up and raise young (#110): authored game simplifications.
+    pub lifecycle: LifecycleProfile,
 }
+
+/// A species' family lifecycle (#110), in in-game days. An animal is a baby for `baby_days`
+/// from its birth, then a juvenile for `juvenile_days`, then an adult for `adult_days`, then a
+/// senior for the rest of its life. An adult female carries a baby for `gestation_days` and
+/// rests `rest_days` after a birth before she can conceive again. Explicit game-design
+/// parameters, not biological claims.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct LifecycleProfile {
+    pub baby_days: u32,
+    pub juvenile_days: u32,
+    pub adult_days: u32,
+    pub gestation_days: u32,
+    pub rest_days: u32,
+}
+
+impl LifecycleProfile {
+    /// The plainest valid lifecycle. Older saves give it to species the built-in catalog does
+    /// not know (#110).
+    pub const PLAIN: Self = Self {
+        baby_days: 3,
+        juvenile_days: 5,
+        adult_days: 40,
+        gestation_days: 4,
+        rest_days: 6,
+    };
+
+    /// Days from birth to adulthood: a newly adopted or migrated adult was born this long
+    /// before it arrived.
+    pub fn days_to_adult(self) -> u32 {
+        self.baby_days.saturating_add(self.juvenile_days)
+    }
+}
+
+/// The longest authored lifecycle phase, in days.
+pub(crate) const MAX_LIFECYCLE_DAYS: u32 = 365;
 
 /// A species' autonomous routine (#107). The weights choose what a content, rested animal does
 /// next among the options its habitat actually offers; the rates say how fast it gets hungry
@@ -1099,6 +1137,23 @@ impl Catalog {
                     }
                 }
                 (None, None) => {}
+            }
+        }
+        // Every species grows up through every stage and breeds at a finite pace (#110).
+        for (i, species) in self.species.iter().enumerate() {
+            let lifecycle = species.lifecycle;
+            for (field, value) in [
+                ("baby_days", lifecycle.baby_days),
+                ("juvenile_days", lifecycle.juvenile_days),
+                ("adult_days", lifecycle.adult_days),
+                ("gestation_days", lifecycle.gestation_days),
+                ("rest_days", lifecycle.rest_days),
+            ] {
+                if !(1..=MAX_LIFECYCLE_DAYS).contains(&value) {
+                    return Err(format!(
+                        "species/{i}/lifecycle/{field}: expected 1..={MAX_LIFECYCLE_DAYS}"
+                    ));
+                }
             }
         }
         // Every species has a routine that can always do something, and gets hungry (#107).

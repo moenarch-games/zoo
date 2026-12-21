@@ -14,6 +14,7 @@ import {runVisitorItinerariesAcceptance} from "./visitor-itineraries-proof.mjs"
 import {runKeeperCareAcceptance} from "./keeper-care-proof.mjs"
 import {runStaffRosterAcceptance} from "./staff-roster-proof.mjs"
 import {runAnimalRoutinesAcceptance} from "./animal-routines-proof.mjs"
+import {runFamilyLifecycleAcceptance} from "./family-lifecycle-proof.mjs"
 import {runPricingAcceptance} from "./pricing-proof.mjs"
 import {runMixedSpeciesAcceptance} from "./mixed-species-proof.mjs"
 import {runAnimalHealthAcceptance} from "./animal-health-proof.mjs"
@@ -588,6 +589,10 @@ try {
   // #107: hungry capybaras wait at an empty feeding station; feed bought from the depot alert
   // lets the keeper deliver, they eat and their food welfare recovers.
   await runAnimalRoutinesAcceptance({cdp, evaluate, assert, sleep, screenshot, clickButton, frame})
+
+  // #110: a capybara is born at dawn under 4× simulation while an older baby grows into a
+  // juvenile; the inspector explains the family and birth control goes through zoo-core.
+  await runFamilyLifecycleAcceptance({cdp, evaluate, assert, sleep, screenshot, clickButton, frame})
 
   // #106: a dear ticket and an overpriced stand show their effect in the pricing report, which
   // the player then uses to correct both.

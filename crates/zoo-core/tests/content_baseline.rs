@@ -160,7 +160,8 @@ fn protected_six_species_facility_command_tick_oracle() {
     // collect feed at the depot and walk to care spots inside habitats. #106 did too: guests pay
     // admission from one seeded budget and arrive valuing the visit by its price. #113 did too:
     // penguins draw pool water and climate control, so an unsupplied penguin habitat is short.
-    // #107 did too: animals eat and drink from finite stocks on their own routines.
+    // #107 did too: animals eat and drink from finite stocks on their own routines. #110 only
+    // adds each animal's family to the snapshot: no birth happens within the oracle's run.
     if std::env::var_os("ZOO_WRITE_CONTENT_BASELINE").is_some() {
         std::fs::write(
             "tests/fixtures/content-command-baseline.json",

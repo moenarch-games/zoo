@@ -28,6 +28,7 @@ const FIXTURE_V22: &str = "tests/fixtures/save-v22.json";
 const FIXTURE_V23: &str = "tests/fixtures/save-v23.json";
 const FIXTURE_V24: &str = "tests/fixtures/save-v24.json";
 const FIXTURE_V25: &str = "tests/fixtures/save-v25.json";
+const FIXTURE_V26: &str = "tests/fixtures/save-v26.json";
 
 /// Undoes the schema 9 catalog change (#97) on a catalog document: the basic shelter's price
 /// becomes the flat shelter price again and environment content disappears.
@@ -121,10 +122,69 @@ fn decorations_removed(value: &mut Value) {
     value["schema_version"] = 22.into();
 }
 
+/// The catalog without species lifecycles (#110).
+fn content_without_lifecycle(content: &mut Value) {
+    for species in content["species"].as_array_mut().unwrap() {
+        species.as_object_mut().unwrap().remove("lifecycle");
+    }
+}
+
+/// Undoes the schema 25 → 26 migration (#110) on a document saved straight after loading: every
+/// species definition loses the built-in lifecycle of its key, every habitat its (still off)
+/// birth control, and every animal its birth day, which made it a young adult on the park's
+/// day, for the stored adult stage.
+fn family_lifecycle_removed(value: &mut Value) {
+    let built_in: Value = serde_json::from_str(include_str!("../content/catalog.json")).unwrap();
+    let lifecycle = |key: &Value| {
+        built_in["species"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|species| &species["key"] == key)
+            .unwrap()["lifecycle"]
+            .clone()
+    };
+    for species in value["content"]["species"].as_array_mut().unwrap() {
+        let removed = species
+            .as_object_mut()
+            .unwrap()
+            .remove("lifecycle")
+            .unwrap();
+        assert_eq!(removed, lifecycle(&species["key"]));
+    }
+    let today = value["park"]["day"].as_i64().unwrap();
+    for habitat in value["park"]["habitats"].as_array_mut().unwrap() {
+        for resident in habitat["residents"].as_array_mut().unwrap() {
+            let species = &mut resident["species"];
+            let removed = species
+                .as_object_mut()
+                .unwrap()
+                .remove("lifecycle")
+                .unwrap();
+            assert_eq!(removed, lifecycle(&species["key"]));
+        }
+        let habitat = habitat.as_object_mut().unwrap();
+        assert_eq!(habitat.remove("birth_control").unwrap(), false);
+        for animal in habitat["animals"].as_array_mut().unwrap() {
+            let grown = lifecycle(&animal["species"]);
+            let to_adult =
+                grown["baby_days"].as_i64().unwrap() + grown["juvenile_days"].as_i64().unwrap();
+            let animal = animal.as_object_mut().unwrap();
+            assert_eq!(animal.remove("born_day").unwrap(), today - to_adult);
+            for absent in ["mother", "father", "pregnancy", "last_birth_day"] {
+                assert!(!animal.contains_key(absent), "{absent} after migration");
+            }
+            animal.insert("life_stage".to_owned(), "adult".into());
+        }
+    }
+    value["schema_version"] = 25.into();
+}
+
 /// Undoes the schema 24 → 25 migration (#107) on a document saved straight after loading: every
 /// species definition loses the built-in behaviour profile of its key and every animal its
 /// (still zero) hunger and thirst.
 fn animal_routines_removed(value: &mut Value) {
+    family_lifecycle_removed(value);
     let built_in: Value = serde_json::from_str(include_str!("../content/catalog.json")).unwrap();
     let profile = |key: &Value| {
         built_in["species"]
@@ -778,6 +838,7 @@ fn fences_from_content(value: &mut Value) {
     content_without_utilities(&mut built_in);
     content_without_education(&mut built_in);
     content_without_behavior(&mut built_in);
+    content_without_lifecycle(&mut built_in);
     built_in.as_object_mut().unwrap().remove("decorations");
     let wooden = built_in["fences"][0].clone();
     assert_eq!(wooden["key"], "wooden_rail");
@@ -1797,6 +1858,7 @@ fn current_fixture_park() -> ZooGame {
         .as_u64()
         .unwrap() as u32;
     ok(game.set_staff_break(mechanic, true));
+    ok(game.set_habitat_birth_control(1, true));
     game
 }
 
@@ -1866,17 +1928,56 @@ fn the_schema_v24_fixture_migrates_to_animal_routines() {
     );
 }
 
+/// Schema 25 animals had no age or family (#110): their species gain the built-in lifecycles,
+/// every animal becomes a young adult with no recorded parents, breeding is on everywhere, and
+/// the park plays on with its animals ageing.
+#[test]
+fn the_schema_v25_fixture_migrates_to_family_lifecycles() {
+    let fixture = std::fs::read_to_string(FIXTURE_V25).unwrap();
+    let original = json(&fixture);
+    let mut game = ZooGame::new();
+    ok(game.load_save(&fixture));
+    let saved = json(&game.save_json());
+    let mut unchanged = saved.clone();
+    family_lifecycle_removed(&mut unchanged);
+    assert_eq!(unchanged, original, "migration changes nothing else");
+    let mut again = ZooGame::new();
+    ok(again.load_save(&game.save_json()));
+    assert_eq!(json(&again.save_json()), saved, "a fixed point");
+    let view = json(&game.snapshot_json());
+    for animal in view["animals"].as_array().unwrap() {
+        assert_eq!(animal["life_stage"], "adult", "{animal}");
+        assert!(animal["family"]["mother"].is_null());
+    }
+    assert!(
+        view["habitats"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|habitat| habitat["birth_control"] == false)
+    );
+    for _ in 0..6 {
+        game.tick(240);
+    }
+    let older = json(&game.snapshot_json())["animals"][0]["age_days"].clone();
+    assert_eq!(
+        older.as_i64().unwrap(),
+        view["animals"][0]["age_days"].as_i64().unwrap() + 1,
+        "migrated animals age"
+    );
+}
+
 #[test]
 fn the_current_schema_fixture_still_loads_unchanged() {
     if std::env::var_os("ZOO_WRITE_SAVE_FIXTURE").is_some() {
         let value = json(&current_fixture_park().save_json());
         std::fs::write(
-            FIXTURE_V25,
+            FIXTURE_V26,
             serde_json::to_string_pretty(&value).unwrap() + "\n",
         )
         .unwrap();
     }
-    let fixture = std::fs::read_to_string(FIXTURE_V25).unwrap();
+    let fixture = std::fs::read_to_string(FIXTURE_V26).unwrap();
     let saved = json(&fixture);
     assert!(
         saved["park"]["habitats"]
@@ -1926,6 +2027,18 @@ fn the_current_schema_fixture_still_loads_unchanged() {
     assert_eq!(
         saved["park"]["medicine_kits"], 5,
         "the fixture holds medicine"
+    );
+    assert_eq!(
+        saved["park"]["habitats"][0]["birth_control"], true,
+        "the fixture holds birth control (#110)"
+    );
+    assert!(
+        saved["park"]["habitats"][0]["animals"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|animal| animal["born_day"].is_i64()),
+        "the fixture records birth days (#110)"
     );
     let residents = saved["park"]["habitats"][0]["residents"]
         .as_array()

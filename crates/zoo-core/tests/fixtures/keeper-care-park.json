@@ -417,6 +417,13 @@
         "hourly_upkeep_cents": 125,
         "key": "capybara",
         "label": "Capybara",
+        "lifecycle": {
+          "adult_days": 40,
+          "baby_days": 3,
+          "gestation_days": 4,
+          "juvenile_days": 5,
+          "rest_days": 6
+        },
         "minimum_fence_height_cm": 90,
         "minimum_social_group": 2,
         "purchase_cost_cents": 25000,
@@ -472,6 +479,13 @@
         "hourly_upkeep_cents": 125,
         "key": "flamingo",
         "label": "Flamingo",
+        "lifecycle": {
+          "adult_days": 40,
+          "baby_days": 2,
+          "gestation_days": 3,
+          "juvenile_days": 4,
+          "rest_days": 6
+        },
         "minimum_fence_height_cm": 90,
         "minimum_social_group": 3,
         "purchase_cost_cents": 18000,
@@ -527,6 +541,13 @@
         "hourly_upkeep_cents": 125,
         "key": "zebra",
         "label": "Zebra",
+        "lifecycle": {
+          "adult_days": 45,
+          "baby_days": 3,
+          "gestation_days": 5,
+          "juvenile_days": 6,
+          "rest_days": 8
+        },
         "minimum_fence_height_cm": 120,
         "minimum_social_group": 3,
         "purchase_cost_cents": 40000,
@@ -589,6 +610,13 @@
         "hourly_upkeep_cents": 125,
         "key": "giraffe",
         "label": "Giraffe",
+        "lifecycle": {
+          "adult_days": 50,
+          "baby_days": 4,
+          "gestation_days": 6,
+          "juvenile_days": 7,
+          "rest_days": 10
+        },
         "minimum_fence_height_cm": 200,
         "minimum_social_group": 2,
         "purchase_cost_cents": 65000,
@@ -651,6 +679,13 @@
         "hourly_upkeep_cents": 125,
         "key": "elephant",
         "label": "Elephant",
+        "lifecycle": {
+          "adult_days": 60,
+          "baby_days": 5,
+          "gestation_days": 8,
+          "juvenile_days": 9,
+          "rest_days": 12
+        },
         "minimum_fence_height_cm": 200,
         "minimum_social_group": 2,
         "purchase_cost_cents": 90000,
@@ -713,6 +748,13 @@
         "hourly_upkeep_cents": 125,
         "key": "penguin",
         "label": "Penguin",
+        "lifecycle": {
+          "adult_days": 35,
+          "baby_days": 2,
+          "gestation_days": 3,
+          "juvenile_days": 4,
+          "rest_days": 5
+        },
         "minimum_fence_height_cm": 90,
         "minimum_social_group": 4,
         "purchase_cost_cents": 30000,
@@ -997,6 +1039,7 @@
               "until_minute": 576
             },
             "arrived_day": 1,
+            "born_day": -7,
             "cosmetic_seed": 3220922670,
             "decisions": 4,
             "energy": 100,
@@ -1010,7 +1053,6 @@
             },
             "hunger": 4,
             "id": 1,
-            "life_stage": "adult",
             "name": "Juniper",
             "position": {
               "x": 4,
@@ -1021,6 +1063,7 @@
             "thirst": 6
           }
         ],
+        "birth_control": false,
         "care_schedule": {
           "required_keepers": 1,
           "tasks": [
@@ -1120,6 +1163,13 @@
               "hourly_upkeep_cents": 125,
               "key": "capybara",
               "label": "Capybara",
+              "lifecycle": {
+                "adult_days": 40,
+                "baby_days": 3,
+                "gestation_days": 4,
+                "juvenile_days": 5,
+                "rest_days": 6
+              },
               "minimum_fence_height_cm": 90,
               "minimum_social_group": 2,
               "purchase_cost_cents": 25000,
@@ -1203,6 +1253,7 @@
               "until_minute": 582
             },
             "arrived_day": 1,
+            "born_day": -7,
             "cosmetic_seed": 87230898,
             "decisions": 3,
             "energy": 100,
@@ -1216,7 +1267,6 @@
             },
             "hunger": 4,
             "id": 2,
-            "life_stage": "adult",
             "name": "Pebble",
             "position": {
               "x": 8,
@@ -1227,6 +1277,7 @@
             "thirst": 6
           }
         ],
+        "birth_control": false,
         "care_schedule": {
           "required_keepers": 1,
           "tasks": [
@@ -1326,6 +1377,13 @@
               "hourly_upkeep_cents": 125,
               "key": "capybara",
               "label": "Capybara",
+              "lifecycle": {
+                "adult_days": 40,
+                "baby_days": 3,
+                "gestation_days": 4,
+                "juvenile_days": 5,
+                "rest_days": 6
+              },
               "minimum_fence_height_cm": 90,
               "minimum_social_group": 2,
               "purchase_cost_cents": 25000,
@@ -1409,6 +1467,7 @@
               "until_minute": 572
             },
             "arrived_day": 1,
+            "born_day": -7,
             "cosmetic_seed": 2243798901,
             "decisions": 3,
             "energy": 100,
@@ -1422,7 +1481,6 @@
             },
             "hunger": 4,
             "id": 3,
-            "life_stage": "adult",
             "name": "Clover",
             "position": {
               "x": 12,
@@ -1433,6 +1491,7 @@
             "thirst": 6
           }
         ],
+        "birth_control": false,
         "care_schedule": {
           "required_keepers": 1,
           "tasks": [
@@ -1532,6 +1591,13 @@
               "hourly_upkeep_cents": 125,
               "key": "capybara",
               "label": "Capybara",
+              "lifecycle": {
+                "adult_days": 40,
+                "baby_days": 3,
+                "gestation_days": 4,
+                "juvenile_days": 5,
+                "rest_days": 6
+              },
               "minimum_fence_height_cm": 90,
               "minimum_social_group": 2,
               "purchase_cost_cents": 25000,
@@ -2364,5 +2430,5 @@
       }
     ]
   },
-  "schema_version": 25
+  "schema_version": 26
 }
