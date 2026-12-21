@@ -1416,6 +1416,7 @@
             "admissions_income_cents": 14400,
             "animal_feed_expense_cents": 0,
             "animal_purchase_expense_cents": 0,
+            "animal_rehoming_income_cents": 0,
             "concession_income_cents": 0,
             "construction_expense_cents": 112000,
             "donation_income_cents": 0,
@@ -1452,6 +1453,7 @@
             "admissions_income_cents": 24000,
             "animal_feed_expense_cents": 0,
             "animal_purchase_expense_cents": 0,
+            "animal_rehoming_income_cents": 0,
             "concession_income_cents": 0,
             "construction_expense_cents": 0,
             "donation_income_cents": 0,
@@ -1488,6 +1490,7 @@
             "admissions_income_cents": 24400,
             "animal_feed_expense_cents": 0,
             "animal_purchase_expense_cents": 0,
+            "animal_rehoming_income_cents": 0,
             "concession_income_cents": 0,
             "construction_expense_cents": 0,
             "donation_income_cents": 0,
@@ -1524,6 +1527,7 @@
             "admissions_income_cents": 24000,
             "animal_feed_expense_cents": 0,
             "animal_purchase_expense_cents": 0,
+            "animal_rehoming_income_cents": 0,
             "concession_income_cents": 0,
             "construction_expense_cents": 0,
             "donation_income_cents": 0,
@@ -1560,6 +1564,7 @@
             "admissions_income_cents": 24000,
             "animal_feed_expense_cents": 0,
             "animal_purchase_expense_cents": 0,
+            "animal_rehoming_income_cents": 0,
             "concession_income_cents": 0,
             "construction_expense_cents": 0,
             "donation_income_cents": 0,
@@ -1607,6 +1612,7 @@
       "admissions_income_cents": 19600,
       "animal_feed_expense_cents": 0,
       "animal_purchase_expense_cents": 0,
+      "animal_rehoming_income_cents": 0,
       "concession_income_cents": 0,
       "construction_expense_cents": 0,
       "donation_income_cents": 0,
@@ -2481,6 +2487,12 @@
         "id": 1
       }
     ],
+    "market": {
+      "next_reservation_id": 1,
+      "offers": [],
+      "rehoming_proceeds_percent": 0,
+      "reservations": []
+    },
     "mechanics": [],
     "medicine_kits": 0,
     "minute_of_day": 1200,
@@ -2813,7 +2825,7 @@
       }
     },
     "scenario": {
-      "digest": "fnv1a64:5a5e54979d618282",
+      "digest": "fnv1a64:03403395aa3c30c0",
       "id": "recovery",
       "opening_focus": {
         "x": 6,
@@ -3244,5 +3256,5 @@
       }
     ]
   },
-  "schema_version": 27
+  "schema_version": 28
 }

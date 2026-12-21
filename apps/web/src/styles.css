@@ -656,6 +656,24 @@ dd {
 }
 
 .arrival-blocked,
+/* Animal-market stock, holds and reservations (#110b). */
+.species-stock,
+.animal-reservations li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: -2px 0 6px;
+  padding: 0 9px;
+  font-size: 10px;
+}
+
+.animal-reservations {
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+
 .arrival-preview .arrival-blocked {
   color: #8e3528;
 }

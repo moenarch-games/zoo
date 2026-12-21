@@ -1201,6 +1201,7 @@
       "admissions_income_cents": 2400,
       "animal_feed_expense_cents": 0,
       "animal_purchase_expense_cents": 0,
+      "animal_rehoming_income_cents": 0,
       "concession_income_cents": 0,
       "construction_expense_cents": 0,
       "donation_income_cents": 0,
@@ -2259,6 +2260,7 @@
       }
     ],
     "maintenance": [],
+    "market": null,
     "mechanics": [
       {
         "duty": {
@@ -3128,5 +3130,5 @@
       }
     ]
   },
-  "schema_version": 27
+  "schema_version": 28
 }

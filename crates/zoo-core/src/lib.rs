@@ -1,3 +1,4 @@
+mod acquisition;
 mod alerts;
 mod animal;
 mod care;
@@ -359,6 +360,8 @@ enum IncomeCategory {
     Donations,
     /// Scenario grants for education and conservation goals (#116).
     Grants,
+    /// Partner zoos' payments for rehomed animals in animal-market parks (#110b).
+    AnimalRehoming,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -402,6 +405,8 @@ struct FinanceLedger {
     /// Donations and grants (#116; save schema 21).
     donation_income_cents: i64,
     grant_income_cents: i64,
+    /// Rehoming proceeds in animal-market parks (#110b; save schema 28).
+    animal_rehoming_income_cents: i64,
     construction_expense_cents: i64,
     animal_purchase_expense_cents: i64,
     habitat_care_expense_cents: i64,
@@ -450,6 +455,7 @@ impl FinanceLedger {
             IncomeCategory::Concessions => self.concession_income_cents += cents,
             IncomeCategory::Donations => self.donation_income_cents += cents,
             IncomeCategory::Grants => self.grant_income_cents += cents,
+            IncomeCategory::AnimalRehoming => self.animal_rehoming_income_cents += cents,
         }
         true
     }
@@ -497,6 +503,7 @@ impl FinanceLedger {
             + self.concession_income_cents
             + self.donation_income_cents
             + self.grant_income_cents
+            + self.animal_rehoming_income_cents
     }
 
     fn expense_total_cents(self) -> i64 {
@@ -1068,6 +1075,10 @@ struct GameState {
     /// Fence wear, breaches and loose-animal incidents (#111). `None` in every default park:
     /// only a scenario that explicitly enables containment incidents creates it.
     containment: Option<containment::Containment>,
+    /// The animal market (#110b): prices, stock, reservations and rehoming proceeds. `None` in
+    /// every default park, which adopts from the free, welcoming catalog; only a scenario that
+    /// declares an `animal_market` creates one.
+    market: Option<acquisition::Market>,
     /// Bounded construction undo/redo; session state, never saved (#92).
     #[serde(skip)]
     construction: construction::History,
@@ -1181,6 +1192,7 @@ impl GameState {
             alerts: Vec::new(),
             land: Vec::new(),
             containment: None,
+            market: None,
             construction: construction::History::default(),
             work: WorkCounters::default(),
         };
@@ -1566,6 +1578,9 @@ impl GameState {
             return Some(violation);
         }
         if let Some(violation) = self.containment_violation() {
+            return Some(violation);
+        }
+        if let Some(violation) = self.market_violation() {
             return Some(violation);
         }
         fn ordered(name: &str, ids: impl Iterator<Item = u32>, next: u32) -> Option<String> {
@@ -3114,7 +3129,15 @@ impl GameState {
                     key: species.key().to_owned(),
                     asset_ref: species.asset_ref.clone(),
                     label: species.label().to_owned(),
-                    purchase_cost_cents: species.purchase_cost(),
+                    purchase_cost_cents: self.animal_price(&species.key),
+                    stock: self
+                        .market
+                        .as_ref()
+                        .and_then(|market| market.available(&species.key)),
+                    reserved: self
+                        .market
+                        .as_ref()
+                        .map_or(0, |market| market.reserved(&species.key)),
                     appeal: species.appeal(),
                     minimum_social_group: profile.minimum_social_group,
                     space_per_animal: profile.space_per_animal,
@@ -3753,6 +3776,7 @@ impl GameState {
             scenario: self.scenario_view(),
             alerts: self.alerts.clone(),
             containment: self.containment_view(),
+            market: self.market_view(),
             summary: self.daily_summary(),
             land: self.land_view(),
             visits: self.visits_view(),
@@ -4086,7 +4110,13 @@ struct SpeciesOfferView {
     key: String,
     asset_ref: String,
     label: String,
+    /// What one animal costs in this park: 0 from the welcoming catalog (#110b).
     purchase_cost_cents: i64,
+    /// Animals an animal market can still sell beyond the park's reservations; `None` is
+    /// unlimited, as in every welcoming park (#110b).
+    stock: Option<u32>,
+    /// Animals of this species reserved for the park (#110b).
+    reserved: u32,
     appeal: u32,
     minimum_social_group: u32,
     space_per_animal: u32,
@@ -4150,6 +4180,10 @@ struct Snapshot {
     /// Fences, incidents and loose animals (#111); absent in parks without incidents.
     #[serde(skip_serializing_if = "Option::is_none")]
     containment: Option<containment::ContainmentView>,
+    /// Reservations and rehoming proceeds (#110b); absent in parks adopting from the free,
+    /// welcoming catalog.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    market: Option<acquisition::MarketView>,
     summary: overlay::DailySummary,
     /// Parcels, ownership, prices and restrictions (#99).
     land: land::LandView,
@@ -4417,6 +4451,8 @@ impl ZooGame {
             "set_incident_return_habitat" => {
                 self.set_incident_return_habitat(number("incident_id")?, number("habitat_id")?)
             }
+            "reserve_animals" => self.reserve_animals(text("species")?, number("count")?),
+            "cancel_reservation" => self.cancel_reservation(number("reservation_id")?),
             "schedule_talk" => self.schedule_talk(
                 number("habitat_id")?,
                 number("start_minute_of_day")?,
@@ -5067,6 +5103,23 @@ impl ZooGame {
         let args = serde_json::json!({ "habitat_id": habitat_id, "enabled": enabled });
         self.command("set_habitat_birth_control", args, |state| {
             state.set_habitat_birth_control(habitat_id, enabled)
+        })
+    }
+
+    /// Holds `count` stocked animals of one species for the park in an animal-market park
+    /// (#110b); they are paid for when they arrive.
+    pub fn reserve_animals(&mut self, species: String, count: u32) -> String {
+        let args = serde_json::json!({ "species": species, "count": count });
+        self.command("reserve_animals", args, |state| {
+            state.reserve_animals(&species, count)
+        })
+    }
+
+    /// Cancels a reservation; its animals return to the market's stock (#110b).
+    pub fn cancel_reservation(&mut self, reservation_id: u32) -> String {
+        let args = serde_json::json!({ "reservation_id": reservation_id });
+        self.command("cancel_reservation", args, |state| {
+            state.cancel_reservation(reservation_id)
         })
     }
 
@@ -7482,6 +7535,8 @@ mod tests {
         let mut state = GameState {
             // One guest at a time (#103).
             visits: visit::VisitRecord::before(visit::arrival_of_size(1, 1)),
+            // An animal market charges for animals (#110b).
+            market: Some(acquisition::Market::catalog_prices()),
             ..GameState::default()
         };
         assert!(state.place_habitat(3, 8, HabitatOrientation::Horizontal).ok);

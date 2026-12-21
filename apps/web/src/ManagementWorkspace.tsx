@@ -201,6 +201,7 @@ const INCOME_LINES: [keyof FinanceBreakdown, string][] = [
   ["concession_income_cents", "Guest concessions"],
   ["donation_income_cents", "Donations"],
   ["grant_income_cents", "Grants"],
+  ["animal_rehoming_income_cents", "Animal rehoming"],
 ]
 
 const EXPENSE_LINES: [keyof FinanceBreakdown, string][] = [

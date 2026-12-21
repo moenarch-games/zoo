@@ -1095,7 +1095,7 @@
         "work_minutes": 15
       }
     ],
-    "cash_cents": 4618818,
+    "cash_cents": 4738818,
     "concessions": [
       {
         "cleanliness": 100,
@@ -1232,12 +1232,13 @@
       "deficit_streak_days": 0,
       "history": [
         {
-          "closing_cash_cents": 4620708,
+          "closing_cash_cents": 4740708,
           "day": 1,
           "ledger": {
             "admissions_income_cents": 43200,
             "animal_feed_expense_cents": 6000,
-            "animal_purchase_expense_cents": 120000,
+            "animal_purchase_expense_cents": 0,
+            "animal_rehoming_income_cents": 0,
             "concession_income_cents": 0,
             "construction_expense_cents": 231000,
             "donation_income_cents": 0,
@@ -1279,12 +1280,13 @@
           "limit_cents": 2500000
         }
       },
-      "opening_cash_cents": 4620708
+      "opening_cash_cents": 4740708
     },
     "finance_today": {
       "admissions_income_cents": 13200,
       "animal_feed_expense_cents": 0,
       "animal_purchase_expense_cents": 0,
+      "animal_rehoming_income_cents": 0,
       "concession_income_cents": 0,
       "construction_expense_cents": 0,
       "donation_income_cents": 0,
@@ -2011,6 +2013,7 @@
         "id": 2
       }
     ],
+    "market": null,
     "mechanics": [],
     "medicine_kits": 0,
     "minute_of_day": 270,
@@ -2965,5 +2968,5 @@
       }
     ]
   },
-  "schema_version": 27
+  "schema_version": 28
 }

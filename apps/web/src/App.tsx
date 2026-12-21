@@ -2152,6 +2152,21 @@ export default function App() {
     )
   }
 
+  /** Holds stocked animals in an animal-market park; they are paid for on arrival (#110b). */
+  const reserveAnimals = (species: SpeciesKey) => {
+    const game = gameRef.current
+    if (game) {
+      perform(() => game.reserve_animals(species, adoptCount))
+    }
+  }
+
+  const cancelReservation = (reservationId: number) => {
+    const game = gameRef.current
+    if (game) {
+      perform(() => game.cancel_reservation(reservationId))
+    }
+  }
+
   const transferAnimal = () => {
     const game = gameRef.current
     if (!game || selectedAnimalId === null || transferTarget === null) {
@@ -3957,6 +3972,9 @@ export default function App() {
                   onCount={setAdoptCount}
                   onAdopt={adopt}
                   glyph={speciesGlyph}
+                  market={snapshot.market}
+                  onReserve={reserveAnimals}
+                  onCancelReservation={cancelReservation}
                 />
               </div>
             </>

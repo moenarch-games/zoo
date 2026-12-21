@@ -1821,6 +1821,7 @@
             "admissions_income_cents": 43200,
             "animal_feed_expense_cents": 0,
             "animal_purchase_expense_cents": 0,
+            "animal_rehoming_income_cents": 0,
             "concession_income_cents": 46150,
             "construction_expense_cents": 0,
             "donation_income_cents": 0,
@@ -1857,6 +1858,7 @@
             "admissions_income_cents": 82800,
             "animal_feed_expense_cents": 0,
             "animal_purchase_expense_cents": 0,
+            "animal_rehoming_income_cents": 0,
             "concession_income_cents": 80400,
             "construction_expense_cents": 0,
             "donation_income_cents": 0,
@@ -1893,6 +1895,7 @@
             "admissions_income_cents": 70800,
             "animal_feed_expense_cents": 0,
             "animal_purchase_expense_cents": 0,
+            "animal_rehoming_income_cents": 0,
             "concession_income_cents": 85800,
             "construction_expense_cents": 0,
             "donation_income_cents": 0,
@@ -1940,6 +1943,7 @@
       "admissions_income_cents": 61200,
       "animal_feed_expense_cents": 0,
       "animal_purchase_expense_cents": 0,
+      "animal_rehoming_income_cents": 0,
       "concession_income_cents": 70250,
       "construction_expense_cents": 0,
       "donation_income_cents": 0,
@@ -4039,6 +4043,7 @@
     "land": [],
     "litter": [],
     "maintenance": [],
+    "market": null,
     "mechanics": [
       {
         "duty": {
@@ -5195,5 +5200,5 @@
       }
     ]
   },
-  "schema_version": 27
+  "schema_version": 28
 }

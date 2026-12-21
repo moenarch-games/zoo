@@ -368,7 +368,10 @@ fn shared_resources_reconcile_to_the_residents_and_follow_a_removal_while_paused
     // The preview of one more giraffe reconciles with what adopting it does.
     let preview = parse(&game.evaluate_adoption(1, "giraffe".to_owned(), 1));
     assert_eq!(preview["ok"], true, "{preview}");
-    assert_eq!(preview["cost_cents"], 65_000);
+    assert_eq!(
+        preview["cost_cents"], 0,
+        "the default park adopts for free (#110b)"
+    );
     let effect = &preview["destination"];
     assert_eq!(effect["shelter"]["provided"], 4);
     assert_eq!(effect["shelter"]["needed_before"], 5);
@@ -394,7 +397,7 @@ fn shared_resources_reconcile_to_the_residents_and_follow_a_removal_while_paused
         .clone();
     let cash_before = cash(&game);
     ok(game.adopt(1, "giraffe".to_owned()));
-    assert_eq!(cash(&game), cash_before - 65_000);
+    assert_eq!(cash(&game), cash_before);
     assert_eq!(
         resident(&game, 1, "giraffe").unwrap()["welfare_target"],
         target_after

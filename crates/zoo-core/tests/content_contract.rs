@@ -25,7 +25,7 @@ fn default_catalog_preserves_six_species_public_rules() {
         ["elephant", 90000, 190, 2, 12],
         ["penguin", 30000, 110, 4, 3]
     ]);
-    let actual: Vec<Value> = view(&ZooGame::new())["species_catalog"]
+    let actual: Vec<Value> = catalog()["species"]
         .as_array()
         .unwrap()
         .iter()
@@ -40,6 +40,19 @@ fn default_catalog_preserves_six_species_public_rules() {
         })
         .collect();
     assert_eq!(json!(actual), expected);
+    // The default park adopts from the free, welcoming catalog (#110b); catalog purchase costs
+    // are what optional animal markets charge.
+    let offers = view(&ZooGame::new())["species_catalog"].clone();
+    for (offer, row) in offers
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(expected.as_array().unwrap())
+    {
+        assert_eq!(offer["key"], row[0]);
+        assert_eq!(offer["purchase_cost_cents"], 0);
+        assert_eq!(offer["stock"], Value::Null);
+    }
 }
 #[test]
 fn bundle_has_rules_identity_and_is_copied_into_park() {
@@ -71,7 +84,13 @@ fn definition_only_species_uses_existing_adoption_and_finance() {
     let before = view(&game)["cash_cents"].as_i64().unwrap();
     accepted(game.adopt(1, "acceptance_species".to_owned()));
     let after = view(&game);
-    assert_eq!(after["cash_cents"].as_i64().unwrap(), before - 12345);
+    // The default park adopts for free (#110b); the authored price is what a market charges.
+    assert_eq!(after["cash_cents"].as_i64().unwrap(), before);
+    let content: Value = serde_json::from_str(&game.content_json()).unwrap();
+    assert_eq!(
+        content["species"].as_array().unwrap().last().unwrap()["purchase_cost_cents"],
+        12345
+    );
     assert_eq!(
         after["habitats"][0]["species"],
         json!(["acceptance_species"])
