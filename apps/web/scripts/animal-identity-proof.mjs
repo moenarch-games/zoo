@@ -250,14 +250,15 @@ export async function runAnimalIdentityAcceptance(context) {
 
   // Running: the camera tracks a walking animal across simulated minutes; a pan ends follow.
   assert(await clickButton("1×"), "#141: play control missing")
-  await waitFor(
-    "a walking animal",
-    `JSON.parse(window.__zooSimulation.snapshotJson()).animals.some((a) => a.moving && window.__zooParkView.animalPoint(a.id)?.visible)`,
-    200,
-  )
-  const walker = await evaluate(
-    `JSON.parse(window.__zooSimulation.snapshotJson()).animals.find((a) => a.moving && window.__zooParkView.animalPoint(a.id)?.visible).id`,
-  )
+  // One read finds and names the walker: the park keeps running between separate reads, so a
+  // walker seen by one may have stopped by the next.
+  const walking = `JSON.parse(window.__zooSimulation.snapshotJson()).animals.find((a) => a.moving && window.__zooParkView.animalPoint(a.id)?.visible)?.id ?? null`
+  let walker = null
+  for (let attempt = 0; attempt < 200 && walker === null; attempt += 1) {
+    walker = await evaluate(walking)
+    if (walker === null) await sleep(100)
+  }
+  assert(walker !== null, "#141: no walking animal came into view")
   // Picked while paused so the click cannot miss a moving animal, then followed while it walks.
   assert(await clickButton("Ⅱ"), "#141: pause control missing")
   await watchAnimal(walker)
