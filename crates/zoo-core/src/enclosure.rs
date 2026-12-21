@@ -354,6 +354,16 @@ impl GameState {
             return plan.reject("No fence segment can hold a service gate onto a path or grass");
         }
 
+        let gate_tile = Position {
+            x: gate.x,
+            y: gate.y,
+        };
+        if let Some(problem) = self
+            .decoration_blocks(gate_tile)
+            .filter(|_| habitat.is_none())
+        {
+            return plan.reject(format!("The service gate tile is taken: {problem}"));
+        }
         let Some(habitat) = habitat else {
             plan.message = "Fence loop can be built here".to_owned();
             return plan;
@@ -422,7 +432,7 @@ impl GameState {
         tiles: &[Position],
     ) -> bool {
         self.gate_access_tile(segment)
-            .filter(|access| self.owns(*access))
+            .filter(|access| self.owns(*access) && self.decoration_at(*access).is_none())
             .is_some_and(|access| match self.tile(access.x, access.y) {
                 Some(TileKind::Grass | TileKind::Path(_) | TileKind::Entrance) => true,
                 Some(TileKind::Habitat(id)) => id == habitat_id && !shape::contains(tiles, access),

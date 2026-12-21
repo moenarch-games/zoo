@@ -138,6 +138,8 @@ type ViewDebugHook = {
     id: string,
   ) => { translation: Vec3 | null; geometry: RendererSceneNode["geometry"]; color: string } | null
   /** Scene parts submitted, counting each instance. */
+  /** Static nodes whose ID starts with `prefix` (e.g. one decoration's GLB drawables). */
+  staticNodeCount: (prefix: string) => number
   nodeCount: () => number
   /** Renderer objects submitted: individual nodes plus one per instance batch. */
   drawCount: () => number
@@ -996,6 +998,8 @@ export default function ParkView(props: Props) {
               }
             : null
         },
+        staticNodeCount: (prefix) =>
+          staticNodes.filter((entry) => entry.id.startsWith(prefix)).length,
         nodeCount: () => nodeCount,
         drawCount: () => drawCount,
         resources: () =>

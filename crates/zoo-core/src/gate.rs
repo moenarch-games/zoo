@@ -51,10 +51,11 @@ impl GameState {
     }
 
     /// A gate can open onto a path or open grass inside the park, never onto a building or
-    /// onto land the park has not bought (#99).
+    /// onto land the park has not bought (#99) or a decoration (#100).
     pub(crate) fn gate_segment_usable(&self, segment: FenceSegment) -> bool {
         self.gate_access_tile(segment).is_some_and(|access| {
             self.owns(access)
+                && self.decoration_at(access).is_none()
                 && matches!(
                     self.tile(access.x, access.y),
                     Some(TileKind::Grass | TileKind::Path(_) | TileKind::Entrance)
@@ -189,6 +190,12 @@ impl GameState {
             return Err(
                 "The service gate must open onto a path or open grass inside the park".to_owned(),
             );
+        }
+        if let Some(problem) = self.decoration_blocks(Position {
+            x: segment.x,
+            y: segment.y,
+        }) {
+            return Err(problem);
         }
         Ok(())
     }

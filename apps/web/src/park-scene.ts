@@ -4,6 +4,7 @@ import { staticGlbSceneNodes } from "@moritzbrantner/three-d-renderer/static-glb
 import type {
   Animal,
   ConstructionPreview,
+  Decoration,
   FenceSegment,
   FenceSide,
   FenceType,
@@ -25,7 +26,7 @@ import type {
 } from "./game-types"
 import { OVERLAY_COLORS } from "./overlay-colors"
 import type { SceneryKit } from "./scenery-kit"
-import type { SceneryPiece } from "./scenery-manifest"
+import { SCENERY_PIECES, type SceneryPiece } from "./scenery-manifest"
 import { NO_ZONE_COLOR, zoneColor } from "./zone-colors"
 
 // Zoo scene composition: maps authoritative zoo-core state onto shared 3d-lab renderer nodes.
@@ -67,6 +68,10 @@ export type SceneOverlay = {
   land: { parcels: Parcel[]; selected: string[]; active: boolean } | null
   /** The non-binding expansion plan (#99): the tiles of each Rust-evaluated item. */
   plan: { key: string; tiles: Point[]; ok: boolean }[]
+  /** Decorations picked with the Decorate tool (#100), outlined in the scene. */
+  selectedDecorationIds: number[]
+  /** The rectangle being dragged with the Decorate tool, for selection or blueprint capture. */
+  decorateArea: { a: Point; b: Point } | null
 }
 
 /** Resolves the presented (smoothed) ground position for a moving actor. */
@@ -603,17 +608,20 @@ function sceneryPiece(
   z: number,
   scale: number,
   yaw: number,
+  lift = 0,
 ): RendererSceneNode[] {
   const nodes = staticGlbSceneNodes(kit.pieces[piece], {
     id,
     transform: {
-      translation: [x, 0, z],
+      translation: [x, lift, z],
       rotationQuaternion: yawQuaternion(yaw),
       scale: [scale, scale, scale],
     },
   })
   const shadow = SCENERY_SHADOW[piece]
-  return shadow > 0 ? [blobShadow(`${id}:shadow`, x, z, shadow * scale), ...nodes] : nodes
+  return shadow > 0
+    ? [blobShadow(`${id}:shadow`, x, z, shadow * scale, 0.22, lift), ...nodes]
+    : nodes
 }
 
 const placementNodes = (kit: SceneryKit, placement: SceneryPlacement) =>
@@ -796,6 +804,77 @@ function habitatPieces(habitat: Habitat): SceneryPlacement[] {
 
 function sceneryNodes(snapshot: Snapshot, kit: SceneryKit): RendererSceneNode[] {
   return sceneryPlacements(snapshot).flatMap((placement) => placementNodes(kit, placement))
+}
+
+// Player-placed decorations (#100): the same zoo-scenery pieces, drawn exactly where zoo-core
+// anchors them: the tile centre plus the quarter-tile cosmetic offset, turned in 45° steps
+// clockwise seen from above, standing on raised habitat ground. No random variation is added.
+
+const isSceneryPiece = (asset: string): asset is SceneryPiece =>
+  (SCENERY_PIECES as readonly string[]).includes(asset)
+
+function decorationPlacement(decoration: Decoration): SceneryPlacement | null {
+  if (!isSceneryPiece(decoration.asset)) {
+    return null
+  }
+  return {
+    piece: decoration.asset,
+    id: `decoration:${decoration.id}`,
+    x: decoration.x + 0.5 + decoration.offset_x * 0.25,
+    z: decoration.y + 0.5 + decoration.offset_y * 0.25,
+    scale: 1,
+    yaw: (-decoration.rotation * Math.PI) / 4,
+  }
+}
+
+function decorationNodes(
+  snapshot: Snapshot,
+  kit: SceneryKit,
+  selected: readonly number[],
+): RendererSceneNode[] {
+  const cells = environmentCells(snapshot)
+  const chosen = new Set(selected)
+  return snapshot.decorations.flatMap((decoration) => {
+    const placement = decorationPlacement(decoration)
+    if (!placement) {
+      return []
+    }
+    const lift = standingLift(cells, decoration.x, decoration.y)
+    const { piece, id, x, z, scale, yaw } = placement
+    const nodes = sceneryPiece(kit, piece, id, x, z, scale, yaw, lift)
+    if (chosen.has(decoration.id)) {
+      nodes.push(
+        node(
+          `${id}:selected`,
+          [decoration.x + 0.5, 0.06 + lift, decoration.y + 0.5],
+          boxGeometry([0.92, 0.02, 0.92]),
+          "#f6d36f",
+          { opacity: 0.55 },
+        ),
+      )
+    }
+    return nodes
+  })
+}
+
+/** The Decorate tool's dragged rectangle: a translucent frame over the covered tiles. */
+function decorateAreaNodes(area: SceneOverlay["decorateArea"]): RendererSceneNode[] {
+  if (!area) {
+    return []
+  }
+  const x0 = Math.min(area.a.x, area.b.x)
+  const y0 = Math.min(area.a.y, area.b.y)
+  const width = Math.abs(area.a.x - area.b.x) + 1
+  const height = Math.abs(area.a.y - area.b.y) + 1
+  return [
+    node(
+      "overlay:decorate-area",
+      [x0 + width / 2, 0.04, y0 + height / 2],
+      boxGeometry([width, 0.02, height]),
+      "#9fd0f6",
+      { opacity: 0.3 },
+    ),
+  ]
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1933,6 +2012,8 @@ function toolColor(tool: Tool): Hex {
       return "#f6d36f"
     case "zone":
       return "#9fd0f6"
+    case "decorate":
+      return "#9fe07a"
     case "land":
       return "#4f8fd6"
     case "select":
@@ -2216,6 +2297,7 @@ export function effectSources(snapshot: Snapshot): EffectSources {
   const foliage = [
     ...sceneryPlacements(snapshot).filter((placement) => !placement.id.startsWith("scenery:far:")),
     ...snapshot.habitats.flatMap(habitatPlacements),
+    ...snapshot.decorations.flatMap((decoration) => decorationPlacement(decoration) ?? []),
   ]
     .filter((placement) => LEAFY.has(placement.piece))
     .map(({ id, x, z, piece, scale }) => ({
@@ -2250,7 +2332,9 @@ export function buildStaticNodes(
     ...entranceGateNodes(snapshot),
     ...depotNodes(snapshot),
     ...concessionNodes(snapshot),
+    ...decorationNodes(snapshot, kit, overlay.selectedDecorationIds),
     ...litterNodes(snapshot),
+    ...decorateAreaNodes(overlay.decorateArea),
     ...overlayNodes(overlay),
     ...managementNodes(overlay.management),
     ...landNodes(overlay.land),

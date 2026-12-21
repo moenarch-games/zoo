@@ -36,6 +36,10 @@ pub(crate) struct Catalog {
     pub fences: Vec<FenceType>,
     /// Shelters and enrichment a habitat can be furnished with (#97).
     pub habitat_objects: Vec<HabitatObjectType>,
+    /// Purely decorative scenery players may place (#100): never a shelter, enrichment or any
+    /// other functional object. A catalog without decorations offers none.
+    #[serde(default)]
+    pub decorations: Vec<DecorationType>,
     pub species: Vec<Species>,
     /// Which pairs of species may share one habitat, and why or why not (#108). A pair without
     /// an entry is not supported: a habitat keeps one species unless a profile says otherwise.
@@ -184,6 +188,39 @@ pub(crate) struct HabitatObjectType {
     /// How many animals one object serves.
     pub capacity: u32,
 }
+
+/// What a decoration does for the simulation (#100): nothing. The explicit role keeps the
+/// decorative-versus-functional distinction in the content itself; a decoration is never read
+/// by welfare, guest, staff or routing rules.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum DecorationFunction {
+    None,
+}
+
+/// A decorative scenery piece players can place on a tile (#100). `asset` names the
+/// asset-tooling `zoo-scenery` piece the park view draws; `theme` groups pieces in the palette.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct DecorationType {
+    pub key: String,
+    pub label: String,
+    pub theme: String,
+    pub asset: String,
+    pub functional: DecorationFunction,
+    pub build_cents: i64,
+}
+
+/// The pieces of asset-tooling's pinned `zoo-scenery` release (#59 S2) a decoration may name.
+pub(crate) const ZOO_SCENERY_PIECES: &[&str] = &[
+    "tree-round",
+    "tree-pine",
+    "tree-acacia",
+    "bush-round",
+    "grass-tuft",
+    "rock-round",
+    "rock-boulder",
+];
 
 /// Habitat water requirements are bounded by the largest habitat.
 pub(crate) const MAX_REQUIRED_WATER_TILES: u32 = 50;
@@ -667,6 +704,35 @@ impl Catalog {
                     "{prefix}/capacity: expected 1..={MAX_OBJECT_CAPACITY}"
                 ));
             }
+        }
+        if self.decorations.len() > MAX_ENTRIES {
+            return Err(format!("decorations: expected 0..={MAX_ENTRIES} entries"));
+        }
+        let mut decoration_keys = HashSet::new();
+        for (i, decoration) in self.decorations.iter().enumerate() {
+            let prefix = format!("decorations/{i}");
+            text(&decoration.key, &format!("{prefix}/key"))?;
+            text(&decoration.label, &format!("{prefix}/label"))?;
+            text(&decoration.theme, &format!("{prefix}/theme"))?;
+            if !decoration
+                .key
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+            {
+                return Err(format!(
+                    "{prefix}/key: expected stable lowercase identifier"
+                ));
+            }
+            if !decoration_keys.insert(decoration.key.as_str()) {
+                return Err(format!("{prefix}/key: duplicate decoration key"));
+            }
+            if !ZOO_SCENERY_PIECES.contains(&decoration.asset.as_str()) {
+                return Err(format!(
+                    "{prefix}/asset: unknown zoo-scenery piece {}",
+                    decoration.asset
+                ));
+            }
+            money(decoration.build_cents, &format!("{prefix}/build_cents"))?;
         }
         for (role, name) in [
             (ObjectRole::Shelter, "shelter"),

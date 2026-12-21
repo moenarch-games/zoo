@@ -197,6 +197,7 @@
 
   /* #98: the path brush takes the hint's line at the same height, so choosing Path never
      resizes the map under the player's finger. */
+  .message-stack:has(.decorate-panel) .tool-hint,
   .message-stack:has(.path-brush) .tool-hint {
     display: none;
   }
@@ -281,10 +282,11 @@
     height: 40px;
   }
 
-  /* Every build tool stays visible in a compact grid instead of a clipped sideways strip. */
+  /* Every build tool stays visible in a compact grid instead of a clipped sideways strip.
+     68px fits five columns on a 390px phone, so the Decorate tool (#100) adds no row. */
   .toolbar {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
     overflow: visible;
     touch-action: manipulation;
   }

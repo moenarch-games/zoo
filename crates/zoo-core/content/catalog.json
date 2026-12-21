@@ -80,6 +80,64 @@
       "capacity": 6
     }
   ],
+  "decorations": [
+    {
+      "key": "tree_round",
+      "label": "Round tree",
+      "theme": "natural_savanna",
+      "asset": "tree-round",
+      "functional": "none",
+      "build_cents": 600
+    },
+    {
+      "key": "tree_pine",
+      "label": "Pine tree",
+      "theme": "natural_savanna",
+      "asset": "tree-pine",
+      "functional": "none",
+      "build_cents": 600
+    },
+    {
+      "key": "tree_acacia",
+      "label": "Acacia tree",
+      "theme": "natural_savanna",
+      "asset": "tree-acacia",
+      "functional": "none",
+      "build_cents": 800
+    },
+    {
+      "key": "bush_round",
+      "label": "Berry bush",
+      "theme": "natural_savanna",
+      "asset": "bush-round",
+      "functional": "none",
+      "build_cents": 300
+    },
+    {
+      "key": "grass_tuft",
+      "label": "Grass tuft",
+      "theme": "natural_savanna",
+      "asset": "grass-tuft",
+      "functional": "none",
+      "build_cents": 100
+    },
+    {
+      "key": "rock_round",
+      "label": "Rock",
+      "theme": "natural_savanna",
+      "asset": "rock-round",
+      "functional": "none",
+      "build_cents": 200
+    },
+    {
+      "key": "rock_boulder",
+      "label": "Boulder",
+      "theme": "natural_savanna",
+      "asset": "rock-boulder",
+      "functional": "none",
+      "build_cents": 400
+    }
+  ],
   "unlocks": [
     {
       "key": "available",

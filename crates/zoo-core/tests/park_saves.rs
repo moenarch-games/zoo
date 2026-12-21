@@ -25,6 +25,7 @@ const FIXTURE_V19: &str = "tests/fixtures/save-v19.json";
 const FIXTURE_V20: &str = "tests/fixtures/save-v20.json";
 const FIXTURE_V21: &str = "tests/fixtures/save-v21.json";
 const FIXTURE_V22: &str = "tests/fixtures/save-v22.json";
+const FIXTURE_V23: &str = "tests/fixtures/save-v23.json";
 
 /// Undoes the schema 9 catalog change (#97) on a catalog document: the basic shelter's price
 /// becomes the flat shelter price again and environment content disappears.
@@ -95,10 +96,26 @@ fn content_without_education(content: &mut Value) {
     content.as_object_mut().unwrap().remove("facts");
 }
 
+/// Undoes the schema 22 → 23 migration (#100) on a document saved straight after loading: the
+/// park loses its empty decoration list and the catalog the built-in decorations it gained.
+fn decorations_removed(value: &mut Value) {
+    let park = value["park"].as_object_mut().unwrap();
+    assert_eq!(park.remove("decorations").unwrap(), serde_json::json!([]));
+    assert_eq!(park.remove("next_decoration_id").unwrap(), 1);
+    let built_in: Value = serde_json::from_str(include_str!("../content/catalog.json")).unwrap();
+    let content = value["content"].as_object_mut().unwrap();
+    assert_eq!(
+        content.remove("decorations").unwrap(),
+        built_in["decorations"]
+    );
+    value["schema_version"] = 22.into();
+}
+
 /// Undoes the schema 21 → 22 migration (#118) on a document saved straight after loading: the
 /// park loses its fair-weather calendar, with both rules on, nothing announced and every day up
 /// to the one after the saved one considered.
 fn conditions_removed(value: &mut Value) {
+    decorations_removed(value);
     let park = value["park"].as_object_mut().unwrap();
     let day = park["day"].as_u64().unwrap();
     let conditions = park.remove("conditions").unwrap();
@@ -665,6 +682,7 @@ fn fences_from_content(value: &mut Value) {
     content_without_health(&mut built_in);
     content_without_utilities(&mut built_in);
     content_without_education(&mut built_in);
+    built_in.as_object_mut().unwrap().remove("decorations");
     let wooden = built_in["fences"][0].clone();
     assert_eq!(wooden["key"], "wooden_rail");
     for habitat in value["park"]["habitats"].as_array_mut().unwrap() {
@@ -1626,10 +1644,43 @@ fn the_schema_v21_fixture_migrates_to_parks_with_fair_weather() {
     );
 }
 
-/// The educated park with park events switched off (#118).
+/// Schema 22 parks had no decorations (#100): they gain an empty list and the built-in pieces.
+#[test]
+fn the_schema_v22_fixture_migrates_to_parks_without_decorations() {
+    let fixture = std::fs::read_to_string(FIXTURE_V22).unwrap();
+    let original = json(&fixture);
+    let mut game = ZooGame::new();
+    ok(game.load_save(&fixture));
+    let mut saved = json(&game.save_json());
+    decorations_removed(&mut saved);
+    assert_eq!(saved, original, "migration changes nothing else");
+    let view = json(&game.snapshot_json());
+    assert!(view["decorations"].as_array().unwrap().is_empty());
+    assert_eq!(
+        view["decoration_catalog"]["pieces"]
+            .as_array()
+            .unwrap()
+            .len(),
+        7
+    );
+    game.tick(60);
+}
+
+/// The educated park with park events switched off (#118) and a decoration on the first grass
+/// tile that takes one, turned and offset (#100).
 fn current_fixture_park() -> ZooGame {
     let mut game = educated();
     ok(game.set_condition_rule("events".to_owned(), false));
+    let view = json(&game.snapshot_json());
+    let width = view["width"].as_u64().unwrap() as u32;
+    let height = view["height"].as_u64().unwrap() as u32;
+    let (x, y) = (0..height)
+        .flat_map(|y| (0..width).map(move |x| (x, y)))
+        .find(|&(x, y)| {
+            parse_ok(&game.evaluate_decoration("tree_acacia".to_owned(), x, y, 1, -1, 3))
+        })
+        .expect("a grass tile takes a decoration");
+    ok(game.place_decoration("tree_acacia".to_owned(), x, y, 1, -1, 3));
     game
 }
 
@@ -1638,13 +1689,23 @@ fn the_current_schema_fixture_still_loads_unchanged() {
     if std::env::var_os("ZOO_WRITE_SAVE_FIXTURE").is_some() {
         let value = json(&current_fixture_park().save_json());
         std::fs::write(
-            FIXTURE_V22,
+            FIXTURE_V23,
             serde_json::to_string_pretty(&value).unwrap() + "\n",
         )
         .unwrap();
     }
-    let fixture = std::fs::read_to_string(FIXTURE_V22).unwrap();
+    let fixture = std::fs::read_to_string(FIXTURE_V23).unwrap();
     let saved = json(&fixture);
+    let decoration = &saved["park"]["decorations"][0];
+    assert_eq!(
+        decoration["key"], "tree_acacia",
+        "the fixture holds a decoration"
+    );
+    assert_eq!(
+        (&decoration["offset_x"], &decoration["rotation"]),
+        (&1.into(), &3.into()),
+        "the decoration keeps its cosmetic transform"
+    );
     assert_eq!(
         saved["park"]["conditions"]["rules"]["events"], false,
         "the fixture switched park events off"

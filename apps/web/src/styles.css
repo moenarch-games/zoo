@@ -2512,3 +2512,50 @@ button[data-plan-toggle].active {
   display: block;
   color: #50655d;
 }
+
+/* #100: the interim Decorate controls (#222 may restyle them): compact rows of touch-sized
+   buttons that scroll inside the dock instead of growing over the park. */
+.decorate-panel {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-height: 104px;
+  padding: 4px 4px 0;
+  overflow-y: auto;
+  font-size: 10px;
+}
+
+.decorate-panel > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.decorate-panel button {
+  flex: none;
+  min-height: 32px;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.decorate-panel button.active {
+  background: #f6d36f;
+  color: #24302b;
+}
+
+.decorate-panel .invalid {
+  color: #ffb4a8;
+}
+
+.decorate-panel textarea {
+  width: 220px;
+  max-width: 60vw;
+  font:
+    10px/1.3 ui-monospace,
+    monospace;
+}

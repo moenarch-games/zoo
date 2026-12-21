@@ -46,6 +46,64 @@
         "habitat_hourly_cents": 250
       }
     },
+    "decorations": [
+      {
+        "asset": "tree-round",
+        "build_cents": 600,
+        "functional": "none",
+        "key": "tree_round",
+        "label": "Round tree",
+        "theme": "natural_savanna"
+      },
+      {
+        "asset": "tree-pine",
+        "build_cents": 600,
+        "functional": "none",
+        "key": "tree_pine",
+        "label": "Pine tree",
+        "theme": "natural_savanna"
+      },
+      {
+        "asset": "tree-acacia",
+        "build_cents": 800,
+        "functional": "none",
+        "key": "tree_acacia",
+        "label": "Acacia tree",
+        "theme": "natural_savanna"
+      },
+      {
+        "asset": "bush-round",
+        "build_cents": 300,
+        "functional": "none",
+        "key": "bush_round",
+        "label": "Berry bush",
+        "theme": "natural_savanna"
+      },
+      {
+        "asset": "grass-tuft",
+        "build_cents": 100,
+        "functional": "none",
+        "key": "grass_tuft",
+        "label": "Grass tuft",
+        "theme": "natural_savanna"
+      },
+      {
+        "asset": "rock-round",
+        "build_cents": 200,
+        "functional": "none",
+        "key": "rock_round",
+        "label": "Rock",
+        "theme": "natural_savanna"
+      },
+      {
+        "asset": "rock-boulder",
+        "build_cents": 400,
+        "functional": "none",
+        "key": "rock_boulder",
+        "label": "Boulder",
+        "theme": "natural_savanna"
+      }
+    ],
     "facilities": [
       {
         "asset_ref": "food_stand",
@@ -1076,6 +1134,7 @@
       "scheduled": null
     },
     "day": 1,
+    "decorations": [],
     "depot": {
       "x": 2,
       "y": 6
@@ -2205,6 +2264,7 @@
     "next_animal_id": 4,
     "next_care_job_id": 10,
     "next_concession_id": 5,
+    "next_decoration_id": 1,
     "next_facility_service_id": 1,
     "next_group_id": 3,
     "next_guest_id": 5,
@@ -2888,5 +2948,5 @@
       }
     ]
   },
-  "schema_version": 22
+  "schema_version": 23
 }

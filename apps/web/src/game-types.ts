@@ -10,6 +10,7 @@ export type Tool =
   | "zone"
   | "terrain"
   | "land"
+  | "decorate"
   | `facility:${string}`
 export type Speed = 0 | 1 | 2 | 4
 export type SpeciesKey = string
@@ -997,6 +998,10 @@ export type Snapshot = {
   fence_catalog: FenceType[]
   /** Habitat design prices, limits and furnishings (#97). */
   habitat_environment: EnvironmentCatalog
+  /** Placed decorative scenery (#100). */
+  decorations: Decoration[]
+  /** Decoration pieces, prices and placement and blueprint limits (#100). */
+  decoration_catalog: DecorationCatalog
   complaints: {
     hungry: number
     thirsty: number
@@ -1162,7 +1167,7 @@ export type ConstructionPreview = {
   /** False when committing would leave the park unchanged (an existing path, empty grass). */
   changes: boolean
   message: string
-  action: "path" | "facility" | "demolish" | "fence"
+  action: "path" | "facility" | "demolish" | "fence" | "decorate" | "blueprint"
   cost_cents: number
   tiles: Point[]
   blocked_tiles: Point[]
@@ -1583,4 +1588,61 @@ export type EducationState = {
   recent_rehomings: Rehoming[]
   grants: GrantState[]
   reasons: string[]
+}
+
+/** A decorative scenery piece from the content catalog (#100); never functional. */
+export type DecorationPiece = {
+  key: string
+  label: string
+  theme: string
+  /** The asset-tooling `zoo-scenery` piece drawn for it. */
+  asset: string
+  functional: "none"
+  build_cents: number
+}
+
+/** A placed decoration: tile-anchored, with a cosmetic quarter-tile offset and 45° rotation. */
+export type Decoration = {
+  id: number
+  key: string
+  label: string
+  asset: string
+  x: number
+  y: number
+  offset_x: number
+  offset_y: number
+  rotation: number
+  habitat_id: number | null
+}
+
+export type DecorationCatalog = {
+  pieces: DecorationPiece[]
+  max_decorations: number
+  max_selection: number
+  max_offset_quarters: number
+  rotation_steps: number
+  blueprint: {
+    format: string
+    version: number
+    max_side: number
+    max_items: number
+    max_bytes: number
+  }
+}
+
+/** A captured blueprint; the browser treats it as an opaque document zoo-core validates. */
+export type BlueprintCapture = {
+  ok: boolean
+  message: string
+  blueprint: Record<string, unknown> | null
+}
+
+export type BlueprintSummary = {
+  ok: boolean
+  message: string
+  width: number
+  height: number
+  paths: number
+  decorations: number
+  habitat_objects: number
 }

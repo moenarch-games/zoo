@@ -5,6 +5,7 @@ mod comfort;
 mod conditions;
 mod construction;
 mod content;
+mod decoration;
 mod education;
 mod enclosure;
 mod environment;
@@ -967,6 +968,11 @@ struct GameState {
     next_animal_id: u32,
     /// Shelter and enrichment IDs are park-wide and never reused (#97).
     next_habitat_object_id: u32,
+    /// Player-placed decorative scenery (#100), ordered by ID. Purely cosmetic: no rule reads it
+    /// except tile occupancy.
+    decorations: Vec<decoration::Decoration>,
+    /// Decoration IDs are park-wide and never reused.
+    next_decoration_id: u32,
     spawn_accumulator: u32,
     upkeep_accumulator: u32,
     movement_accumulator: u32,
@@ -1085,6 +1091,8 @@ impl GameState {
             next_guest_id: 1,
             next_animal_id: 1,
             next_habitat_object_id: 1,
+            decorations: Vec::new(),
+            next_decoration_id: 1,
             spawn_accumulator: 0,
             upkeep_accumulator: 0,
             movement_accumulator: 0,
@@ -1547,6 +1555,13 @@ impl GameState {
                 "group",
                 self.groups.iter().map(|g| g.id),
                 self.next_group_id,
+            )
+        })
+        .or_else(|| {
+            ordered(
+                "decoration",
+                self.decorations.iter().map(|d| d.id),
+                self.next_decoration_id,
             )
         })
         .or_else(|| self.work_zone_violation())
@@ -3609,6 +3624,8 @@ impl GameState {
             species_catalog: self.species_catalog(),
             fence_catalog: self.catalog.fences.clone(),
             habitat_environment: environment::EnvironmentCatalogView::new(&self.catalog),
+            decorations: self.decoration_views(),
+            decoration_catalog: self.decoration_catalog_view(),
             complaints: self.complaint_summary(),
             construction: self.construction_view(),
             finance: self.finance_view(),
@@ -3978,6 +3995,10 @@ struct Snapshot {
     fence_catalog: Vec<content::FenceType>,
     /// Terrain prices, height limits and furnishings for habitat design (#97).
     habitat_environment: environment::EnvironmentCatalogView,
+    /// Placed decorative scenery (#100).
+    decorations: Vec<decoration::DecorationView>,
+    /// Decoration pieces, prices and placement and blueprint limits (#100).
+    decoration_catalog: decoration::DecorationCatalogView,
     complaints: ComplaintSummary,
     construction: construction::HistoryView,
     finance: finance::FinanceView,
@@ -4139,6 +4160,21 @@ impl ZooGame {
                 .map(str::to_owned)
                 .ok_or_else(|| format!("{kind}: missing text argument {name}"))
         };
+        let signed = |name: &str| -> Result<i32, String> {
+            args[name]
+                .as_i64()
+                .and_then(|value| i32::try_from(value).ok())
+                .ok_or_else(|| format!("{kind}: missing signed argument {name}"))
+        };
+        let ids = || -> Result<Vec<u32>, String> {
+            args["ids"]
+                .as_array()
+                .ok_or_else(|| format!("{kind}: missing ids"))?
+                .iter()
+                .map(|value| value.as_u64().and_then(|value| u32::try_from(value).ok()))
+                .collect::<Option<Vec<u32>>>()
+                .ok_or_else(|| format!("{kind}: ids must be decoration IDs"))
+        };
         let flag = |name: &str| -> Result<bool, String> {
             args[name]
                 .as_bool()
@@ -4261,6 +4297,24 @@ impl ZooGame {
             "remove_habitat_object" => {
                 self.remove_habitat_object(number("habitat_id")?, number("object_id")?)
             }
+            "place_decoration" => self.place_decoration(
+                text("key")?,
+                number("x")?,
+                number("y")?,
+                signed("offset_x")?,
+                signed("offset_y")?,
+                number("rotation")?,
+            ),
+            "duplicate_decorations" => {
+                self.duplicate_decorations(ids()?, signed("dx")?, signed("dy")?)
+            }
+            "remove_decorations" => self.remove_decorations(ids()?),
+            "place_blueprint" => self.place_blueprint(
+                text("document")?,
+                number("x")?,
+                number("y")?,
+                number("quarters")?,
+            ),
             "set_care_task" => self.set_care_task(
                 number("habitat_id")?,
                 text("category")?,
@@ -5030,6 +5084,97 @@ impl ZooGame {
         let args = serde_json::json!({ "habitat_id": habitat_id, "object_id": object_id });
         self.command("remove_habitat_object", args, |state| {
             state.remove_habitat_object(habitat_id, object_id)
+        })
+    }
+
+    /// Previews placing decoration `key` on tile `x, y` (#100) with a cosmetic offset in
+    /// quarter tiles and a rotation in 45° steps, exactly as `place_decoration` would commit it.
+    pub fn evaluate_decoration(
+        &self,
+        key: String,
+        x: u32,
+        y: u32,
+        offset_x: i32,
+        offset_y: i32,
+        rotation: u32,
+    ) -> String {
+        serde_json::to_string(&self.state.evaluate_decoration(
+            &key,
+            x,
+            y,
+            (offset_x, offset_y, rotation),
+        ))
+        .expect("construction preview serialization is infallible")
+    }
+
+    /// Places one decoration as an undoable construction transaction.
+    pub fn place_decoration(
+        &mut self,
+        key: String,
+        x: u32,
+        y: u32,
+        offset_x: i32,
+        offset_y: i32,
+        rotation: u32,
+    ) -> String {
+        let args = serde_json::json!({
+            "key": key, "x": x, "y": y,
+            "offset_x": offset_x, "offset_y": offset_y, "rotation": rotation,
+        });
+        self.command("place_decoration", args, |state| {
+            state.place_decoration(&key, x, y, (offset_x, offset_y, rotation))
+        })
+    }
+
+    /// Previews copying the decorations `ids`, shifted by `dx, dy` tiles.
+    pub fn evaluate_duplicate_decorations(&self, ids: Vec<u32>, dx: i32, dy: i32) -> String {
+        serde_json::to_string(&self.state.evaluate_duplicate_decorations(&ids, dx, dy))
+            .expect("construction preview serialization is infallible")
+    }
+
+    /// Copies the decorations `ids`, shifted by `dx, dy` tiles, as one transaction.
+    pub fn duplicate_decorations(&mut self, ids: Vec<u32>, dx: i32, dy: i32) -> String {
+        let args = serde_json::json!({ "ids": ids, "dx": dx, "dy": dy });
+        self.command("duplicate_decorations", args, |state| {
+            state.duplicate_decorations(&ids, dx, dy)
+        })
+    }
+
+    /// Deletes the decorations `ids`: free, refunds nothing, undoable.
+    pub fn remove_decorations(&mut self, ids: Vec<u32>) -> String {
+        let args = serde_json::json!({ "ids": ids });
+        self.command("remove_decorations", args, |state| {
+            state.remove_decorations(&ids)
+        })
+    }
+
+    /// Captures the paths, decorations and habitat objects between two corner tiles as a
+    /// versioned blueprint document. Read-only.
+    pub fn capture_blueprint(&self, ax: u32, ay: u32, bx: u32, by: u32) -> String {
+        serde_json::to_string(&self.state.capture_blueprint(ax, ay, bx, by))
+            .expect("blueprint serialization is infallible")
+    }
+
+    /// Validates an imported blueprint document against this park's content (format, version,
+    /// size and content keys) without placing it. Read-only.
+    pub fn inspect_blueprint(&self, document: String) -> String {
+        serde_json::to_string(&self.state.inspect_blueprint(&document))
+            .expect("blueprint summary serialization is infallible")
+    }
+
+    /// Previews placing blueprint `document` with its north-west corner on tile `x, y`,
+    /// turned `quarters` × 90° clockwise.
+    pub fn evaluate_blueprint(&self, document: String, x: u32, y: u32, quarters: u32) -> String {
+        serde_json::to_string(&self.state.evaluate_blueprint(&document, x, y, quarters))
+            .expect("construction preview serialization is infallible")
+    }
+
+    /// Places a blueprint as one validated, undoable transaction with new stable IDs.
+    pub fn place_blueprint(&mut self, document: String, x: u32, y: u32, quarters: u32) -> String {
+        let args =
+            serde_json::json!({ "document": document, "x": x, "y": y, "quarters": quarters });
+        self.command("place_blueprint", args, |state| {
+            state.place_blueprint(&document, x, y, quarters)
         })
     }
 
