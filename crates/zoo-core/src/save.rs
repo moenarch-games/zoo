@@ -69,6 +69,7 @@ const MIGRATIONS: &[Migration] = &[
     v22_add_decorations,
     v23_unify_staff,
     v24_add_animal_routines,
+    v25_add_family_lifecycle,
 ];
 /// Derived, never hand-written: two PRs that each add a migration both append after the same
 /// last entry of [`MIGRATIONS`], so git refuses to merge them silently.
@@ -271,6 +272,90 @@ fn v17_add_animal_health(mut value: Value) -> Result<Value, SaveError> {
             "medicine_expense_cents",
         ] {
             ledger.insert(field.to_owned(), json!(0));
+        }
+    }
+    Ok(value)
+}
+
+/// Schema 26 (#110) gives animals a family lifecycle. Every species definition, in the embedded
+/// catalog and in each habitat's owned resident copies, gains the built-in lifecycle of its key
+/// (a species the built-in catalog does not know gains the plainest valid one). Every animal
+/// trades its stored adult stage for a birth day that makes it a young adult on the park's
+/// current day, with no recorded parents or pregnancy, and every habitat starts with birth
+/// control off.
+fn v25_add_family_lifecycle(mut value: Value) -> Result<Value, SaveError> {
+    let invalid = |message: &str| SaveError::new("invalid_save", message.to_owned());
+    let built_in = Catalog::parse(content::DEFAULT_DOCUMENT).expect("valid built-in catalog");
+    let lifecycle_of = |key: &str| {
+        built_in
+            .species
+            .iter()
+            .find(|known| known.key == key)
+            .map_or(content::LifecycleProfile::PLAIN, |known| known.lifecycle)
+    };
+    let profile = |species: &mut Value, at: &str| -> Result<(), SaveError> {
+        let species = species
+            .as_object_mut()
+            .ok_or_else(|| invalid(&format!("{at}: entry is not an object")))?;
+        let key = species
+            .get("key")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let lifecycle = lifecycle_of(key);
+        species.insert(
+            "lifecycle".to_owned(),
+            serde_json::to_value(lifecycle).expect("lifecycle serialization"),
+        );
+        Ok(())
+    };
+    for species in value
+        .pointer_mut("/content/species")
+        .and_then(Value::as_array_mut)
+        .ok_or_else(|| invalid("content/species: missing or not an array"))?
+    {
+        profile(species, "content/species")?;
+    }
+    let today = value
+        .pointer("/park/day")
+        .and_then(Value::as_i64)
+        .ok_or_else(|| invalid("park/day: missing or not a number"))?;
+    for habitat in value
+        .pointer_mut("/park/habitats")
+        .and_then(Value::as_array_mut)
+        .ok_or_else(|| invalid("park/habitats: missing or not an array"))?
+    {
+        let habitat = habitat
+            .as_object_mut()
+            .ok_or_else(|| invalid("park/habitats: entry is not an object"))?;
+        habitat.insert("birth_control".to_owned(), json!(false));
+        for resident in habitat
+            .get_mut("residents")
+            .and_then(Value::as_array_mut)
+            .ok_or_else(|| invalid("park/habitats/residents: missing or not an array"))?
+        {
+            let species = resident
+                .get_mut("species")
+                .ok_or_else(|| invalid("park/habitats/residents: species missing"))?;
+            profile(species, "park/habitats/residents/species")?;
+        }
+        for animal in habitat
+            .get_mut("animals")
+            .and_then(Value::as_array_mut)
+            .ok_or_else(|| invalid("park/habitats/animals: missing or not an array"))?
+        {
+            let animal = animal
+                .as_object_mut()
+                .ok_or_else(|| invalid("park/habitats/animals: entry is not an object"))?;
+            animal.remove("life_stage");
+            let species = animal
+                .get("species")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let lifecycle = lifecycle_of(species);
+            animal.insert(
+                "born_day".to_owned(),
+                json!(today - i64::from(lifecycle.days_to_adult())),
+            );
         }
     }
     Ok(value)
@@ -1502,7 +1587,11 @@ fn v6_to_v7(mut value: Value) -> Result<Value, SaveError> {
                     species: species.clone(),
                     name: animal::default_name(animal::seed_for(next_id)),
                     sex: animal::sex_for(animal::seed_for(next_id)),
-                    life_stage: animal::LifeStage::Adult,
+                    born_day: 0,
+                    mother: None,
+                    father: None,
+                    pregnancy: None,
+                    last_birth_day: None,
                     arrived_day: 1,
                     cosmetic_seed: seed,
                     position: animal::arrival_tile(
@@ -1524,12 +1613,14 @@ fn v6_to_v7(mut value: Value) -> Result<Value, SaveError> {
         let mut animals =
             serde_json::to_value(animals).expect("animal serialization is infallible");
         // Schema 7 animals had no health record or needs; schemas 18 (#109) and 25 (#107)
-        // add them.
+        // add them. They stored an adult life stage where schema 26 (#110) records a birth day.
         for animal in animals.as_array_mut().into_iter().flatten() {
             if let Some(animal) = animal.as_object_mut() {
                 animal.remove("health");
                 animal.remove("hunger");
                 animal.remove("thirst");
+                animal.remove("born_day");
+                animal.insert("life_stage".to_owned(), json!("adult"));
             }
         }
         habitat.insert("animals".to_owned(), animals);

@@ -216,6 +216,10 @@ export type Habitat = Point & {
   appeal: number
   /** Set aside for quarantine: it takes only unwell animals (#109). */
   quarantine: boolean
+  /** When on, no new babies are conceived here (#110). */
+  birth_control: boolean
+  /** Babies on the way here (#110); each holds a place for its birth. */
+  expecting: number
   /** Pool water and climate control: demand, supply and why it is short (#113). */
   utilities: HabitatUtilities
 }
@@ -358,8 +362,13 @@ export type Animal = Point & {
   species: SpeciesKey
   name: string
   sex: "female" | "male"
-  life_stage: "adult"
+  /** Derived by zoo-core from its age and species lifecycle (#110). */
+  life_stage: LifeStage
+  /** Whole days since it was born (#110). */
+  age_days: number
   arrived_day: number
+  /** Parents, offspring, pregnancy and whether it can breed (#110). */
+  family: AnimalFamily
   activity: AnimalActivity
   /** What it is doing and why, worded by zoo-core. */
   activity_detail: string
@@ -379,6 +388,39 @@ export type Animal = Point & {
   animation_phase: number
   /** Risk, illness, treatment and quarantine (#109). */
   health: AnimalHealth
+}
+
+export type LifeStage = "baby" | "juvenile" | "adult" | "senior"
+
+/** Another animal of the family (#110); `name` and `life_stage` are null once it left the park. */
+export type AnimalRelative = {
+  id: number
+  name: string | null
+  life_stage: LifeStage | null
+}
+
+/** zoo-core's account of one animal's family (#110). */
+export type AnimalFamily = {
+  born_day: number
+  /** The stage it grows into next and the day it does; null for seniors. */
+  next_stage: LifeStage | null
+  next_stage_day: number | null
+  mother: AnimalRelative | null
+  father: AnimalRelative | null
+  /** Its children still in the park. */
+  offspring: AnimalRelative[]
+  pregnancy: {
+    father: AnimalRelative
+    conceived_day: number
+    due_day: number
+    /** 0–100 towards the due day. */
+    progress: number
+    /** Due, but its habitat has no room yet: born at the first dawn with room. */
+    waiting_for_room: boolean
+  } | null
+  can_breed: boolean
+  /** Why it can or cannot breed, worded by zoo-core. */
+  breeding: string
 }
 
 export type HealthCondition = "upset_tummy" | "sniffles"

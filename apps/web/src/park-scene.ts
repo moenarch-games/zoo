@@ -24,6 +24,7 @@ import type {
   WorkZoneEvaluation,
   ZoneBounds,
 } from "./game-types"
+import { PROVISIONAL_STAGE_SCALE } from "./life-stage"
 import { OVERLAY_COLORS } from "./overlay-colors"
 import type { SceneryKit } from "./scenery-kit"
 import { SCENERY_PIECES, type SceneryPiece } from "./scenery-manifest"
@@ -108,6 +109,8 @@ export type AnimalPose = {
   /** Yaw (about +y, 0 facing +z) of the animal's presented travel; null keeps its last facing. */
   heading: number | null
   clip: AnimalClip
+  /** Provisional life-stage scale (#110): babies and juveniles draw a smaller adult model. */
+  scale: number
   /** Cosmetic seed: desynchronizes clip phases between animals. */
   seed: number
 }
@@ -1721,7 +1724,8 @@ function animalNodes(animals: Animal[], input: SceneFrameInput, presence: Presen
     const goalZ = animal.y + 0.5 + slotZ
     const [x, z] = input.resolveActor(`animal:${animal.id}`, goalX, goalZ)
     const lift = standingLift(cells, x, z)
-    const size = ANIMAL_SHADOW_SIZE[animal.species] ?? 0.22
+    const stageScale = PROVISIONAL_STAGE_SCALE[animal.life_stage]
+    const size = (ANIMAL_SHADOW_SIZE[animal.species] ?? 0.22) * stageScale
     nodes.push(blobShadow(`animal:${animal.id}:shadow`, x, z, size, 0.22, lift))
     const height = input.animalHeights?.get(animal.species)
     let pickHeight = ANIMAL_PICK_HEIGHT[animal.species] ?? 0.25
@@ -1744,10 +1748,11 @@ function animalNodes(animals: Animal[], input: SceneFrameInput, presence: Presen
         lift,
         heading,
         clip: animalClip(animal),
+        scale: stageScale,
         seed: animal.cosmetic_seed,
       })
-      pickHeight = height * ANIMAL_SCALE * 0.55
-      pickRadius = Math.max(pickRadius, height * ANIMAL_SCALE * 0.45)
+      pickHeight = height * ANIMAL_SCALE * stageScale * 0.55
+      pickRadius = Math.max(pickRadius, height * ANIMAL_SCALE * stageScale * 0.45)
     } else {
       const phase = animal.animation_phase * 0.37 + animal.id
       const wander = input.animate ? Math.sin(input.timeSeconds * 0.35 + phase) * 0.8 : 0

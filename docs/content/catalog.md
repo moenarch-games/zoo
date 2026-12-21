@@ -40,6 +40,14 @@ values are authored game simplifications (capybaras laze and play, flamingos kee
 move together and ignore enrichment, elephants eat and drink most). Save schema 25 gives older
 embedded catalogs and owned resident copies the built-in profile of each species key.
 
+Every species also declares a `lifecycle` (#110), in in-game days, each `1..=365`:
+`baby_days` and `juvenile_days` before an animal is an adult, `adult_days` before it is a
+senior, `gestation_days` a female carries a baby and `rest_days` she rests after a birth. They
+are explicit game-design parameters, not biological claims (built-in: capybara 3/5/40/4/6,
+flamingo 2/4/40/3/6, zebra 3/6/45/5/8, giraffe 4/7/50/6/10, elephant 5/9/60/8/12, penguin
+2/4/35/3/5). Save schema 26 gives older embedded catalogs and owned resident copies the
+built-in lifecycle of each species key.
+
 Food and drink stands (#102) each declare a `stand` service model, which no other facility
 may have: `service_minutes` one vendor needs per sale (`1..=10`), the `queue_capacity` of
 guests who may wait at the counter (`1..=12`), `max_vendors` windows (`1..=4`), the

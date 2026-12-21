@@ -9,6 +9,7 @@ mod decoration;
 mod education;
 mod enclosure;
 mod environment;
+mod family;
 mod finance;
 mod gate;
 mod health;
@@ -659,6 +660,8 @@ struct Habitat {
     /// Set aside for quarantine (#109): it takes only unwell animals, each remembering its
     /// home habitat.
     quarantine: bool,
+    /// When on, its animals conceive no new babies (#110). Off by default: breeding is on.
+    birth_control: bool,
     /// Utility priority and the latest pool-water and climate allocation (#113).
     utilities: utility::HabitatUtilities,
     /// Today's weather as it affects the habitat (#118): derived from the park calendar after
@@ -1436,6 +1439,8 @@ impl GameState {
                 self.pricing.today = pricing::GateCounts::default();
                 self.education.today = education::Counts::default();
                 self.start_staff_day();
+                // Births, growing up and conceptions happen at dawn (#110).
+                self.advance_families();
                 for stand in &mut self.concessions {
                     stand.sales_today = 0;
                     if let Some(ops) = stand.stand.as_mut() {
@@ -3109,8 +3114,10 @@ impl GameState {
                     species: animal.species.clone(),
                     name: animal.name.clone(),
                     sex: animal.sex,
-                    life_stage: animal.life_stage,
+                    life_stage: habitat.stage_of(animal, self.day),
+                    age_days: animal.age_days(self.day),
                     arrived_day: animal.arrived_day,
+                    family: self.family_view(habitat, animal),
                     x: animal.position.x,
                     y: animal.position.y,
                     activity: animal.activity.key(),
@@ -3538,6 +3545,8 @@ impl GameState {
                     care_status: habitat.care_status(staffing.as_deref(), gate_reachable),
                     appeal: habitat.appeal(),
                     quarantine: habitat.quarantine,
+                    birth_control: habitat.birth_control,
+                    expecting: habitat.expecting(),
                     utilities: self.habitat_utilities_view(habitat),
                 }
             })
@@ -3954,6 +3963,10 @@ struct HabitatView {
     appeal: u32,
     /// Set aside for quarantine (#109).
     quarantine: bool,
+    /// When on, no new babies are conceived here (#110).
+    birth_control: bool,
+    /// Babies on the way here (#110); each holds a place for its birth.
+    expecting: u32,
     /// Utility priority, demand, supply and why it is short (#113).
     utilities: utility::HabitatUtilitiesView,
 }
@@ -3976,8 +3989,13 @@ struct AnimalView {
     species: String,
     name: String,
     sex: animal::Sex,
+    /// Derived from its age and species lifecycle (#110).
     life_stage: animal::LifeStage,
+    /// Whole days since it was born (#110).
+    age_days: i64,
     arrived_day: u32,
+    /// Parents, offspring, pregnancy and whether it can breed (#110).
+    family: family::FamilyView,
     x: u32,
     y: u32,
     /// The authoritative current activity's stable key, decided by zoo-core (#107).
@@ -4366,6 +4384,9 @@ impl ZooGame {
             "replace_utility" => self.replace_utility(number("concession_id")?),
             "set_habitat_quarantine" => {
                 self.set_habitat_quarantine(number("habitat_id")?, flag("enabled")?)
+            }
+            "set_habitat_birth_control" => {
+                self.set_habitat_birth_control(number("habitat_id")?, flag("enabled")?)
             }
             "quarantine_animal" => self.quarantine_animal(number("animal_id")?),
             "schedule_talk" => self.schedule_talk(
@@ -5013,6 +5034,14 @@ impl ZooGame {
         })
     }
 
+    /// Turns a habitat's birth control on or off (#110): on, no new babies are conceived there.
+    pub fn set_habitat_birth_control(&mut self, habitat_id: u32, enabled: bool) -> String {
+        let args = serde_json::json!({ "habitat_id": habitat_id, "enabled": enabled });
+        self.command("set_habitat_birth_control", args, |state| {
+            state.set_habitat_birth_control(habitat_id, enabled)
+        })
+    }
+
     /// Sets an empty habitat aside for quarantine, or returns it to ordinary use (#109).
     pub fn set_habitat_quarantine(&mut self, habitat_id: u32, enabled: bool) -> String {
         let args = serde_json::json!({ "habitat_id": habitat_id, "enabled": enabled });
@@ -5471,7 +5500,11 @@ mod tests {
                 species: "capybara".to_owned(),
                 name: "Pip".to_owned(),
                 sex: animal::Sex::Female,
-                life_stage: animal::LifeStage::Adult,
+                born_day: -8,
+                mother: None,
+                father: None,
+                pregnancy: None,
+                last_birth_day: None,
                 arrived_day: 1,
                 cosmetic_seed: 0,
                 position: Position {
@@ -5496,6 +5529,7 @@ mod tests {
                 side: FenceSide::North,
             },
             quarantine: false,
+            birth_control: false,
             utilities: utility::HabitatUtilities::default(),
             weather: conditions::Weather::Fair,
         }

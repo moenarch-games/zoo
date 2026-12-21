@@ -84,11 +84,15 @@ pub(crate) enum Sex {
     Male,
 }
 
-/// Every adopted animal arrives as an adult; juveniles arrive with breeding work later.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// Where an animal is in its life (#110), derived from its age and its species' lifecycle,
+/// never stored. Adopted animals arrive as adults; babies are born in the park.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum LifeStage {
+    Baby,
+    Juvenile,
     Adult,
+    Senior,
 }
 
 /// A bodily need the routine serves first.
@@ -210,7 +214,20 @@ pub(crate) struct Animal {
     pub species: String,
     pub name: String,
     pub sex: Sex,
-    pub life_stage: LifeStage,
+    /// The day it was born (#110); before the park's first day for an animal that arrived
+    /// grown up. Its age and life stage follow from this and its species' lifecycle.
+    pub born_day: i64,
+    /// Its parents' stable IDs when it was born in the park (#110); kept after they leave.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mother: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub father: Option<u32>,
+    /// The baby she is carrying (#110).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pregnancy: Option<crate::family::Pregnancy>,
+    /// The day she last gave birth (#110): she rests her species' `rest_days` after it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_birth_day: Option<u32>,
     pub arrived_day: u32,
     /// Varies presentation (animation phase, offset within the tile) and seeds decisions.
     pub cosmetic_seed: u32,
@@ -1002,27 +1019,49 @@ impl Habitat {
 }
 
 impl GameState {
-    /// A newly adopted adult of the habitat's species, about to choose where to walk.
+    /// A newly adopted adult of the habitat's species, about to choose where to walk: it was
+    /// born just long enough ago to have grown up today (#110).
     pub(crate) fn add_animal(&mut self, habitat_index: usize, species: &str) -> u32 {
+        let habitat = &self.habitats[habitat_index];
+        let born_day =
+            i64::from(self.day) - i64::from(habitat.lifecycle_of(species).days_to_adult());
+        let position = arrival_tile(
+            habitat.roam_area().pool(),
+            habitat.id,
+            habitat.animal_count(),
+            self.minute_of_day,
+        );
+        let id = self.spawn_animal(habitat_index, species, born_day, position, None);
+        self.emit("animal_arrived", Some(id));
+        id
+    }
+
+    /// A new animal record with the next stable ID, standing at `position`: an adopted adult,
+    /// or a baby with its `parents` (mother, father) (#110). The caller emits its event.
+    pub(crate) fn spawn_animal(
+        &mut self,
+        habitat_index: usize,
+        species: &str,
+        born_day: i64,
+        position: Position,
+        parents: Option<(u32, u32)>,
+    ) -> u32 {
         let id = self.next_animal_id;
         self.next_animal_id = self.next_animal_id.saturating_add(1);
         let seed = seed_for(id);
         let now = self.absolute_minute();
         let day = self.day;
-        let minute_of_day = self.minute_of_day;
         let habitat = &mut self.habitats[habitat_index];
-        let position = arrival_tile(
-            habitat.roam_area().pool(),
-            habitat.id,
-            habitat.animal_count(),
-            minute_of_day,
-        );
         habitat.animals.push(Animal {
             id,
             species: species.to_owned(),
             name: default_name(seed),
             sex: sex_for(seed),
-            life_stage: LifeStage::Adult,
+            born_day,
+            mother: parents.map(|(mother, _)| mother),
+            father: parents.map(|(_, father)| father),
+            pregnancy: None,
+            last_birth_day: None,
             arrived_day: day,
             cosmetic_seed: seed,
             position,
@@ -1033,7 +1072,6 @@ impl GameState {
             decisions: 0,
             health: crate::health::Health::default(),
         });
-        self.emit("animal_arrived", Some(id));
         id
     }
 
@@ -1164,7 +1202,8 @@ impl GameState {
                 }
             }
         }
-        self.resident_violation()
+        self.family_violation()
+            .or_else(|| self.resident_violation())
     }
 }
 

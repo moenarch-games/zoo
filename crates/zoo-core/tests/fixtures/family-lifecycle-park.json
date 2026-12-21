@@ -1,0 +1,3800 @@
+{
+  "content": {
+    "balance": {
+      "admission_price_cents": 1200,
+      "construction": {
+        "habitat_base_cents": 10000,
+        "habitat_tile_cents": 3000,
+        "path_tile_cents": 1000
+      },
+      "feed_batch_cents": 6000,
+      "habitat_care": {
+        "cleaning_cents": 2000,
+        "water_refill_cents": 800
+      },
+      "habitat_environment": {
+        "deep_water_tile_cents": 2500,
+        "elevation_step_cents": 600,
+        "grass_tile_cents": 200,
+        "sand_tile_cents": 400,
+        "shallow_water_tile_cents": 1500
+      },
+      "maintenance_repair_cents": 2500,
+      "medicine_batch_cents": 4000,
+      "staff": {
+        "janitor": {
+          "hire_cents": 18000,
+          "hourly_wage_cents": 900
+        },
+        "keeper": {
+          "hire_cents": 25000,
+          "hourly_wage_cents": 1200
+        },
+        "mechanic": {
+          "hire_cents": 22000,
+          "hourly_wage_cents": 1000
+        },
+        "vendor": {
+          "hourly_wage_cents": 600
+        },
+        "vet": {
+          "hire_cents": 30000,
+          "hourly_wage_cents": 1500
+        }
+      },
+      "upkeep": {
+        "habitat_hourly_cents": 250
+      }
+    },
+    "decorations": [
+      {
+        "asset": "tree-round",
+        "build_cents": 600,
+        "functional": "none",
+        "key": "tree_round",
+        "label": "Round tree",
+        "theme": "natural_savanna"
+      },
+      {
+        "asset": "tree-pine",
+        "build_cents": 600,
+        "functional": "none",
+        "key": "tree_pine",
+        "label": "Pine tree",
+        "theme": "natural_savanna"
+      },
+      {
+        "asset": "tree-acacia",
+        "build_cents": 800,
+        "functional": "none",
+        "key": "tree_acacia",
+        "label": "Acacia tree",
+        "theme": "natural_savanna"
+      },
+      {
+        "asset": "bush-round",
+        "build_cents": 300,
+        "functional": "none",
+        "key": "bush_round",
+        "label": "Berry bush",
+        "theme": "natural_savanna"
+      },
+      {
+        "asset": "grass-tuft",
+        "build_cents": 100,
+        "functional": "none",
+        "key": "grass_tuft",
+        "label": "Grass tuft",
+        "theme": "natural_savanna"
+      },
+      {
+        "asset": "rock-round",
+        "build_cents": 200,
+        "functional": "none",
+        "key": "rock_round",
+        "label": "Rock",
+        "theme": "natural_savanna"
+      },
+      {
+        "asset": "rock-boulder",
+        "build_cents": 400,
+        "functional": "none",
+        "key": "rock_boulder",
+        "label": "Boulder",
+        "theme": "natural_savanna"
+      }
+    ],
+    "facilities": [
+      {
+        "asset_ref": "food_stand",
+        "build_cost_cents": 18000,
+        "capacity": 0,
+        "footprint": {
+          "height": 1,
+          "width": 1
+        },
+        "hourly_upkeep_cents": 50,
+        "key": "food",
+        "label": "Food stand",
+        "price_cents": 500,
+        "service": "food",
+        "stand": {
+          "max_vendors": 3,
+          "queue_capacity": 6,
+          "service_minutes": 4,
+          "stock_capacity": 40,
+          "stock_unit_cost_cents": 150
+        },
+        "unlock_ref": "available"
+      },
+      {
+        "asset_ref": "drink_stand",
+        "build_cost_cents": 14000,
+        "capacity": 0,
+        "footprint": {
+          "height": 1,
+          "width": 1
+        },
+        "hourly_upkeep_cents": 50,
+        "key": "drink",
+        "label": "Drink stand",
+        "price_cents": 350,
+        "service": "drink",
+        "stand": {
+          "max_vendors": 3,
+          "queue_capacity": 6,
+          "service_minutes": 3,
+          "stock_capacity": 50,
+          "stock_unit_cost_cents": 100
+        },
+        "unlock_ref": "available"
+      },
+      {
+        "asset_ref": "toilet_block",
+        "build_cost_cents": 12000,
+        "capacity": 2,
+        "footprint": {
+          "height": 1,
+          "width": 1
+        },
+        "hourly_upkeep_cents": 60,
+        "key": "toilet",
+        "label": "Toilets",
+        "price_cents": 0,
+        "service": "toilet",
+        "unlock_ref": "available"
+      },
+      {
+        "asset_ref": "bench",
+        "build_cost_cents": 1500,
+        "capacity": 2,
+        "footprint": {
+          "height": 1,
+          "width": 1
+        },
+        "hourly_upkeep_cents": 5,
+        "key": "bench",
+        "label": "Bench",
+        "price_cents": 0,
+        "service": "bench",
+        "unlock_ref": "available"
+      },
+      {
+        "asset_ref": "litter_bin",
+        "build_cost_cents": 800,
+        "capacity": 6,
+        "footprint": {
+          "height": 1,
+          "width": 1
+        },
+        "hourly_upkeep_cents": 5,
+        "key": "bin",
+        "label": "Litter bin",
+        "price_cents": 0,
+        "service": "bin",
+        "unlock_ref": "available"
+      },
+      {
+        "asset_ref": "water_pump",
+        "build_cost_cents": 9000,
+        "capacity": 0,
+        "footprint": {
+          "height": 1,
+          "width": 1
+        },
+        "hourly_upkeep_cents": 40,
+        "key": "water_pump",
+        "label": "Water pump",
+        "price_cents": 0,
+        "service": "water_pump",
+        "unlock_ref": "available",
+        "utility": {
+          "capacity": 12,
+          "coverage_tiles": 24,
+          "kind": "water"
+        }
+      },
+      {
+        "asset_ref": "climate_plant",
+        "build_cost_cents": 16000,
+        "capacity": 0,
+        "footprint": {
+          "height": 1,
+          "width": 1
+        },
+        "hourly_upkeep_cents": 90,
+        "key": "climate_plant",
+        "label": "Climate plant",
+        "price_cents": 0,
+        "service": "climate_plant",
+        "unlock_ref": "available",
+        "utility": {
+          "capacity": 8,
+          "coverage_tiles": 24,
+          "kind": "climate"
+        }
+      },
+      {
+        "asset_ref": "education_sign",
+        "build_cost_cents": 2500,
+        "capacity": 0,
+        "footprint": {
+          "height": 1,
+          "width": 1
+        },
+        "hourly_upkeep_cents": 5,
+        "key": "sign",
+        "label": "Education sign",
+        "price_cents": 0,
+        "service": "sign",
+        "unlock_ref": "available"
+      },
+      {
+        "asset_ref": "entrance",
+        "build_cost_cents": 0,
+        "capacity": 0,
+        "footprint": {
+          "height": 1,
+          "width": 1
+        },
+        "hourly_upkeep_cents": 0,
+        "key": "entrance",
+        "label": "Entrance",
+        "price_cents": 0,
+        "service": "entrance",
+        "unlock_ref": "available"
+      },
+      {
+        "asset_ref": "animal_care_depot",
+        "build_cost_cents": 0,
+        "capacity": 0,
+        "footprint": {
+          "height": 1,
+          "width": 1
+        },
+        "hourly_upkeep_cents": 0,
+        "key": "animal_care_depot",
+        "label": "Animal-care depot",
+        "price_cents": 0,
+        "service": "animal_care_depot",
+        "unlock_ref": "available"
+      }
+    ],
+    "facts": [
+      {
+        "fact": "The capybara is the largest living rodent. It is a superb swimmer and can stay underwater for several minutes.",
+        "source_title": "Wikipedia: Capybara",
+        "source_url": "https://en.wikipedia.org/wiki/Capybara",
+        "species": "capybara"
+      },
+      {
+        "fact": "A flamingo's pink colour comes from carotenoid pigments in the plankton it eats.",
+        "source_title": "Wikipedia: Flamingo",
+        "source_url": "https://en.wikipedia.org/wiki/Flamingo",
+        "species": "flamingo"
+      },
+      {
+        "fact": "Every zebra's stripe pattern is unique to that individual.",
+        "source_title": "Wikipedia: Zebra",
+        "source_url": "https://en.wikipedia.org/wiki/Zebra",
+        "species": "zebra"
+      },
+      {
+        "fact": "Giraffes are the tallest living land animals and the largest ruminants.",
+        "source_title": "Wikipedia: Giraffe",
+        "source_url": "https://en.wikipedia.org/wiki/Giraffe",
+        "species": "giraffe"
+      },
+      {
+        "fact": "Elephants are the largest living land animals.",
+        "source_title": "Wikipedia: Elephant",
+        "source_url": "https://en.wikipedia.org/wiki/Elephant",
+        "species": "elephant"
+      },
+      {
+        "fact": "Penguins cannot fly: their wings evolved into flippers for swimming.",
+        "source_title": "Wikipedia: Penguin",
+        "source_url": "https://en.wikipedia.org/wiki/Penguin",
+        "species": "penguin"
+      }
+    ],
+    "fences": [
+      {
+        "height_cm": 120,
+        "key": "wooden_rail",
+        "label": "Wooden rail",
+        "material": "wood",
+        "segment_cents": 1500,
+        "segment_hourly_cents": 8
+      },
+      {
+        "height_cm": 250,
+        "key": "steel_mesh",
+        "label": "Steel mesh",
+        "material": "steel",
+        "segment_cents": 3000,
+        "segment_hourly_cents": 12
+      }
+    ],
+    "habitat_objects": [
+      {
+        "build_cents": 12000,
+        "capacity": 4,
+        "key": "basic_shelter",
+        "label": "Basic shelter",
+        "role": "shelter"
+      },
+      {
+        "build_cents": 22000,
+        "capacity": 8,
+        "key": "large_shelter",
+        "label": "Large shelter",
+        "role": "shelter"
+      },
+      {
+        "build_cents": 3000,
+        "capacity": 3,
+        "key": "log_pile",
+        "label": "Log pile",
+        "role": "enrichment"
+      },
+      {
+        "build_cents": 5000,
+        "capacity": 6,
+        "key": "play_boulder",
+        "label": "Play boulder",
+        "role": "enrichment"
+      }
+    ],
+    "ruleset_id": "zoo-classic-v1",
+    "species": [
+      {
+        "appeal": 95,
+        "asset_ref": "capybara",
+        "behavior": {
+          "enrichment": 2,
+          "hunger_per_hour": 8,
+          "rest": 4,
+          "social": 3,
+          "social_spacing": 1,
+          "thirst_per_hour": 12,
+          "wander": 2
+        },
+        "care": {
+          "required_keepers": 1,
+          "schedule": [
+            {
+              "category": "feeding",
+              "first_minute_of_day": 420,
+              "interval_minutes": 120,
+              "priority": 4,
+              "work_minutes": 15
+            },
+            {
+              "category": "cleaning",
+              "first_minute_of_day": 360,
+              "interval_minutes": 360,
+              "priority": 3,
+              "work_minutes": 30
+            },
+            {
+              "category": "inspection",
+              "first_minute_of_day": 600,
+              "interval_minutes": 1440,
+              "priority": 2,
+              "work_minutes": 10
+            }
+          ]
+        },
+        "habitat": {
+          "deep_water_tiles": 1,
+          "enrichment": true,
+          "ground_cover": "grass",
+          "ground_cover_percent": 50,
+          "shallow_water_tiles": 2,
+          "shelter": true
+        },
+        "hourly_upkeep_cents": 125,
+        "key": "capybara",
+        "label": "Capybara",
+        "lifecycle": {
+          "adult_days": 40,
+          "baby_days": 3,
+          "gestation_days": 4,
+          "juvenile_days": 5,
+          "rest_days": 6
+        },
+        "minimum_fence_height_cm": 90,
+        "minimum_social_group": 2,
+        "purchase_cost_cents": 25000,
+        "space_per_animal": 4,
+        "unlock_ref": "available"
+      },
+      {
+        "appeal": 80,
+        "asset_ref": "flamingo",
+        "behavior": {
+          "enrichment": 0,
+          "hunger_per_hour": 8,
+          "rest": 2,
+          "social": 4,
+          "social_spacing": 1,
+          "thirst_per_hour": 8,
+          "wander": 4
+        },
+        "care": {
+          "required_keepers": 1,
+          "schedule": [
+            {
+              "category": "feeding",
+              "first_minute_of_day": 420,
+              "interval_minutes": 120,
+              "priority": 4,
+              "work_minutes": 15
+            },
+            {
+              "category": "cleaning",
+              "first_minute_of_day": 360,
+              "interval_minutes": 360,
+              "priority": 3,
+              "work_minutes": 30
+            },
+            {
+              "category": "inspection",
+              "first_minute_of_day": 600,
+              "interval_minutes": 1440,
+              "priority": 2,
+              "work_minutes": 10
+            }
+          ]
+        },
+        "habitat": {
+          "deep_water_tiles": 0,
+          "enrichment": false,
+          "ground_cover": "sand",
+          "ground_cover_percent": 30,
+          "shallow_water_tiles": 4,
+          "shelter": true
+        },
+        "hourly_upkeep_cents": 125,
+        "key": "flamingo",
+        "label": "Flamingo",
+        "lifecycle": {
+          "adult_days": 40,
+          "baby_days": 2,
+          "gestation_days": 3,
+          "juvenile_days": 4,
+          "rest_days": 6
+        },
+        "minimum_fence_height_cm": 90,
+        "minimum_social_group": 3,
+        "purchase_cost_cents": 18000,
+        "space_per_animal": 2,
+        "unlock_ref": "available"
+      },
+      {
+        "appeal": 125,
+        "asset_ref": "zebra",
+        "behavior": {
+          "enrichment": 1,
+          "hunger_per_hour": 12,
+          "rest": 2,
+          "social": 3,
+          "social_spacing": 2,
+          "thirst_per_hour": 8,
+          "wander": 5
+        },
+        "care": {
+          "required_keepers": 1,
+          "schedule": [
+            {
+              "category": "feeding",
+              "first_minute_of_day": 420,
+              "interval_minutes": 120,
+              "priority": 4,
+              "work_minutes": 15
+            },
+            {
+              "category": "cleaning",
+              "first_minute_of_day": 360,
+              "interval_minutes": 360,
+              "priority": 3,
+              "work_minutes": 30
+            },
+            {
+              "category": "inspection",
+              "first_minute_of_day": 600,
+              "interval_minutes": 1440,
+              "priority": 2,
+              "work_minutes": 10
+            }
+          ]
+        },
+        "habitat": {
+          "deep_water_tiles": 0,
+          "enrichment": true,
+          "ground_cover": "grass",
+          "ground_cover_percent": 70,
+          "shallow_water_tiles": 0,
+          "shelter": true
+        },
+        "hourly_upkeep_cents": 125,
+        "key": "zebra",
+        "label": "Zebra",
+        "lifecycle": {
+          "adult_days": 45,
+          "baby_days": 3,
+          "gestation_days": 5,
+          "juvenile_days": 6,
+          "rest_days": 8
+        },
+        "minimum_fence_height_cm": 120,
+        "minimum_social_group": 3,
+        "purchase_cost_cents": 40000,
+        "space_per_animal": 5,
+        "unlock_ref": "available"
+      },
+      {
+        "appeal": 160,
+        "asset_ref": "giraffe",
+        "behavior": {
+          "enrichment": 2,
+          "hunger_per_hour": 12,
+          "rest": 1,
+          "social": 2,
+          "social_spacing": 2,
+          "thirst_per_hour": 4,
+          "wander": 4
+        },
+        "care": {
+          "required_keepers": 1,
+          "schedule": [
+            {
+              "category": "feeding",
+              "first_minute_of_day": 420,
+              "interval_minutes": 120,
+              "priority": 4,
+              "work_minutes": 15
+            },
+            {
+              "category": "cleaning",
+              "first_minute_of_day": 360,
+              "interval_minutes": 360,
+              "priority": 3,
+              "work_minutes": 30
+            },
+            {
+              "category": "inspection",
+              "first_minute_of_day": 600,
+              "interval_minutes": 1440,
+              "priority": 2,
+              "work_minutes": 10
+            },
+            {
+              "category": "enrichment",
+              "first_minute_of_day": 840,
+              "interval_minutes": 1440,
+              "priority": 1,
+              "work_minutes": 20
+            }
+          ]
+        },
+        "habitat": {
+          "deep_water_tiles": 0,
+          "enrichment": true,
+          "ground_cover": "grass",
+          "ground_cover_percent": 60,
+          "shallow_water_tiles": 0,
+          "shelter": true
+        },
+        "hourly_upkeep_cents": 125,
+        "key": "giraffe",
+        "label": "Giraffe",
+        "lifecycle": {
+          "adult_days": 50,
+          "baby_days": 4,
+          "gestation_days": 6,
+          "juvenile_days": 7,
+          "rest_days": 10
+        },
+        "minimum_fence_height_cm": 200,
+        "minimum_social_group": 2,
+        "purchase_cost_cents": 65000,
+        "space_per_animal": 8,
+        "unlock_ref": "available"
+      },
+      {
+        "appeal": 190,
+        "asset_ref": "elephant",
+        "behavior": {
+          "enrichment": 4,
+          "hunger_per_hour": 16,
+          "rest": 2,
+          "social": 3,
+          "social_spacing": 1,
+          "thirst_per_hour": 16,
+          "wander": 3
+        },
+        "care": {
+          "required_keepers": 2,
+          "schedule": [
+            {
+              "category": "feeding",
+              "first_minute_of_day": 420,
+              "interval_minutes": 120,
+              "priority": 5,
+              "work_minutes": 15
+            },
+            {
+              "category": "cleaning",
+              "first_minute_of_day": 360,
+              "interval_minutes": 360,
+              "priority": 3,
+              "work_minutes": 30
+            },
+            {
+              "category": "inspection",
+              "first_minute_of_day": 600,
+              "interval_minutes": 1440,
+              "priority": 2,
+              "work_minutes": 10
+            },
+            {
+              "category": "enrichment",
+              "first_minute_of_day": 840,
+              "interval_minutes": 1440,
+              "priority": 2,
+              "work_minutes": 20
+            }
+          ]
+        },
+        "habitat": {
+          "deep_water_tiles": 2,
+          "enrichment": true,
+          "ground_cover": "sand",
+          "ground_cover_percent": 30,
+          "shallow_water_tiles": 2,
+          "shelter": true
+        },
+        "hourly_upkeep_cents": 125,
+        "key": "elephant",
+        "label": "Elephant",
+        "lifecycle": {
+          "adult_days": 60,
+          "baby_days": 5,
+          "gestation_days": 8,
+          "juvenile_days": 9,
+          "rest_days": 12
+        },
+        "minimum_fence_height_cm": 200,
+        "minimum_social_group": 2,
+        "purchase_cost_cents": 90000,
+        "space_per_animal": 12,
+        "unlock_ref": "available"
+      },
+      {
+        "appeal": 110,
+        "asset_ref": "penguin",
+        "behavior": {
+          "enrichment": 2,
+          "hunger_per_hour": 8,
+          "rest": 3,
+          "social": 5,
+          "social_spacing": 1,
+          "thirst_per_hour": 4,
+          "wander": 2
+        },
+        "care": {
+          "required_keepers": 1,
+          "schedule": [
+            {
+              "category": "feeding",
+              "first_minute_of_day": 420,
+              "interval_minutes": 120,
+              "priority": 4,
+              "work_minutes": 15
+            },
+            {
+              "category": "cleaning",
+              "first_minute_of_day": 360,
+              "interval_minutes": 360,
+              "priority": 3,
+              "work_minutes": 30
+            },
+            {
+              "category": "inspection",
+              "first_minute_of_day": 600,
+              "interval_minutes": 1440,
+              "priority": 2,
+              "work_minutes": 10
+            },
+            {
+              "category": "enrichment",
+              "first_minute_of_day": 900,
+              "interval_minutes": 1440,
+              "priority": 1,
+              "work_minutes": 20
+            }
+          ]
+        },
+        "habitat": {
+          "deep_water_tiles": 4,
+          "enrichment": true,
+          "ground_cover": "sand",
+          "ground_cover_percent": 40,
+          "shallow_water_tiles": 1,
+          "shelter": true
+        },
+        "hourly_upkeep_cents": 125,
+        "key": "penguin",
+        "label": "Penguin",
+        "lifecycle": {
+          "adult_days": 35,
+          "baby_days": 2,
+          "gestation_days": 3,
+          "juvenile_days": 4,
+          "rest_days": 5
+        },
+        "minimum_fence_height_cm": 90,
+        "minimum_social_group": 4,
+        "purchase_cost_cents": 30000,
+        "space_per_animal": 3,
+        "unlock_ref": "available",
+        "utilities": {
+          "climate": 1,
+          "water": 1
+        }
+      }
+    ],
+    "species_compatibility": [
+      {
+        "compatible": true,
+        "reason": "Giraffes browse treetops and zebras graze below, so a savanna yard with a tall fence suits both",
+        "species": [
+          "giraffe",
+          "zebra"
+        ]
+      },
+      {
+        "compatible": false,
+        "reason": "Elephants can trample zebras when they share a yard",
+        "species": [
+          "elephant",
+          "zebra"
+        ]
+      }
+    ],
+    "unlocks": [
+      {
+        "available": true,
+        "key": "available"
+      }
+    ]
+  },
+  "format": "zoo-save",
+  "park": {
+    "alerts": [
+      {
+        "action": "inspect_habitat",
+        "code": "unsuitable_group",
+        "first_minute": 7200,
+        "focus": {
+          "x": 5,
+          "y": 10
+        },
+        "last_minute": 11505,
+        "message": "Habitat #1 is crowded: 6 Capybara need more room than its 25 tiles. Build a larger habitat for this group.",
+        "severity": "warning",
+        "subject": {
+          "id": 1,
+          "kind": "habitat"
+        }
+      },
+      {
+        "action": "build_toilet",
+        "code": "toilet_demand_unmet",
+        "first_minute": 11322,
+        "focus": {
+          "x": 10,
+          "y": 7
+        },
+        "last_minute": 11505,
+        "message": "1 guest needs a toilet and found none open with room. Build toilets beside a public path they can reach.",
+        "severity": "warning",
+        "subject": {
+          "kind": "paths"
+        }
+      },
+      {
+        "action": "build_path",
+        "code": "destination_isolated",
+        "first_minute": 11504,
+        "focus": {
+          "x": 11,
+          "y": 10
+        },
+        "last_minute": 11505,
+        "message": "Guests cannot see habitat #2: no path from the entrance runs beside a fence with animals in view. Connect a path along its fence.",
+        "severity": "warning",
+        "subject": {
+          "id": 2,
+          "kind": "habitat"
+        }
+      }
+    ],
+    "care_jobs": [
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 10020,
+        "habitat_id": 2,
+        "id": 181,
+        "keeper_ids": [
+          2
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 10071,
+        "state": "completed",
+        "supply": "none",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "cleaning",
+        "due_minute": 10080,
+        "habitat_id": 1,
+        "id": 182,
+        "keeper_ids": [
+          1
+        ],
+        "priority": 3,
+        "required_keepers": 1,
+        "resolved_minute": 10134,
+        "state": "completed",
+        "supply": "cleaning",
+        "work_minutes": 30
+      },
+      {
+        "animal_id": null,
+        "category": "cleaning",
+        "due_minute": 10080,
+        "habitat_id": 2,
+        "id": 183,
+        "keeper_ids": [
+          2
+        ],
+        "priority": 3,
+        "required_keepers": 1,
+        "resolved_minute": 10128,
+        "state": "completed",
+        "supply": "cleaning",
+        "work_minutes": 30
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 10140,
+        "habitat_id": 1,
+        "id": 184,
+        "keeper_ids": [
+          1
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 10194,
+        "state": "completed",
+        "supply": "feed_carried",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 10140,
+        "habitat_id": 2,
+        "id": 185,
+        "keeper_ids": [
+          2
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 10224,
+        "state": "completed",
+        "supply": "feed_carried",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 10260,
+        "habitat_id": 1,
+        "id": 186,
+        "keeper_ids": [
+          2
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 10290,
+        "state": "completed",
+        "supply": "none",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 10260,
+        "habitat_id": 2,
+        "id": 187,
+        "keeper_ids": [
+          1
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 10311,
+        "state": "completed",
+        "supply": "none",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 10380,
+        "habitat_id": 1,
+        "id": 188,
+        "keeper_ids": [
+          1
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 10413,
+        "state": "completed",
+        "supply": "feed_carried",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 10380,
+        "habitat_id": 2,
+        "id": 189,
+        "keeper_ids": [
+          2
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 10431,
+        "state": "completed",
+        "supply": "feed_carried",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "cleaning",
+        "due_minute": 10440,
+        "habitat_id": 1,
+        "id": 190,
+        "keeper_ids": [
+          1
+        ],
+        "priority": 3,
+        "required_keepers": 1,
+        "resolved_minute": 10494,
+        "state": "completed",
+        "supply": "cleaning",
+        "work_minutes": 30
+      },
+      {
+        "animal_id": null,
+        "category": "cleaning",
+        "due_minute": 10440,
+        "habitat_id": 2,
+        "id": 191,
+        "keeper_ids": [
+          2
+        ],
+        "priority": 3,
+        "required_keepers": 1,
+        "resolved_minute": 10488,
+        "state": "completed",
+        "supply": "cleaning",
+        "work_minutes": 30
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 10500,
+        "habitat_id": 1,
+        "id": 192,
+        "keeper_ids": [
+          1
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 10554,
+        "state": "completed",
+        "supply": "feed_carried",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 10500,
+        "habitat_id": 2,
+        "id": 193,
+        "keeper_ids": [
+          2
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 10530,
+        "state": "completed",
+        "supply": "none",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 10620,
+        "habitat_id": 1,
+        "id": 194,
+        "keeper_ids": [
+          1
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 10653,
+        "state": "completed",
+        "supply": "none",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 10620,
+        "habitat_id": 2,
+        "id": 195,
+        "keeper_ids": [
+          2
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 10671,
+        "state": "completed",
+        "supply": "none",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "inspection",
+        "due_minute": 10680,
+        "habitat_id": 1,
+        "id": 196,
+        "keeper_ids": [
+          1
+        ],
+        "priority": 2,
+        "required_keepers": 1,
+        "resolved_minute": 10720,
+        "state": "completed",
+        "supply": "none",
+        "work_minutes": 10
+      },
+      {
+        "animal_id": null,
+        "category": "inspection",
+        "due_minute": 10680,
+        "habitat_id": 2,
+        "id": 197,
+        "keeper_ids": [
+          2
+        ],
+        "priority": 2,
+        "required_keepers": 1,
+        "resolved_minute": 10714,
+        "state": "completed",
+        "supply": "none",
+        "work_minutes": 10
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 10740,
+        "habitat_id": 1,
+        "id": 198,
+        "keeper_ids": [
+          1
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 10788,
+        "state": "completed",
+        "supply": "feed_carried",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 10740,
+        "habitat_id": 2,
+        "id": 199,
+        "keeper_ids": [
+          2
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 10818,
+        "state": "completed",
+        "supply": "feed_carried",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "cleaning",
+        "due_minute": 10800,
+        "habitat_id": 1,
+        "id": 200,
+        "keeper_ids": [
+          1
+        ],
+        "priority": 3,
+        "required_keepers": 1,
+        "resolved_minute": 10845,
+        "state": "completed",
+        "supply": "cleaning",
+        "work_minutes": 30
+      },
+      {
+        "animal_id": null,
+        "category": "cleaning",
+        "due_minute": 10800,
+        "habitat_id": 2,
+        "id": 201,
+        "keeper_ids": [
+          2
+        ],
+        "priority": 3,
+        "required_keepers": 1,
+        "resolved_minute": 10875,
+        "state": "completed",
+        "supply": "cleaning",
+        "work_minutes": 30
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 10860,
+        "habitat_id": 1,
+        "id": 202,
+        "keeper_ids": [
+          1
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 10905,
+        "state": "completed",
+        "supply": "feed_carried",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 10860,
+        "habitat_id": 2,
+        "id": 203,
+        "keeper_ids": [
+          2
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 10917,
+        "state": "completed",
+        "supply": "none",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 10980,
+        "habitat_id": 1,
+        "id": 204,
+        "keeper_ids": [
+          1
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 11013,
+        "state": "completed",
+        "supply": "none",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 10980,
+        "habitat_id": 2,
+        "id": 205,
+        "keeper_ids": [
+          2
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 11031,
+        "state": "completed",
+        "supply": "none",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 11100,
+        "habitat_id": 1,
+        "id": 206,
+        "keeper_ids": [
+          1
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 11133,
+        "state": "completed",
+        "supply": "feed_carried",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 11100,
+        "habitat_id": 2,
+        "id": 207,
+        "keeper_ids": [
+          2
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 11151,
+        "state": "completed",
+        "supply": "feed_carried",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "cleaning",
+        "due_minute": 11160,
+        "habitat_id": 1,
+        "id": 208,
+        "keeper_ids": [
+          1
+        ],
+        "priority": 3,
+        "required_keepers": 1,
+        "resolved_minute": 11214,
+        "state": "completed",
+        "supply": "cleaning",
+        "work_minutes": 30
+      },
+      {
+        "animal_id": null,
+        "category": "cleaning",
+        "due_minute": 11160,
+        "habitat_id": 2,
+        "id": 209,
+        "keeper_ids": [
+          2
+        ],
+        "priority": 3,
+        "required_keepers": 1,
+        "resolved_minute": 11208,
+        "state": "completed",
+        "supply": "cleaning",
+        "work_minutes": 30
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 11220,
+        "habitat_id": 1,
+        "id": 210,
+        "keeper_ids": [
+          1
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 11274,
+        "state": "completed",
+        "supply": "feed_carried",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 11220,
+        "habitat_id": 2,
+        "id": 211,
+        "keeper_ids": [
+          2
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 11250,
+        "state": "completed",
+        "supply": "none",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 11340,
+        "habitat_id": 1,
+        "id": 212,
+        "keeper_ids": [
+          1
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 11373,
+        "state": "completed",
+        "supply": "feed_carried",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 11340,
+        "habitat_id": 2,
+        "id": 213,
+        "keeper_ids": [
+          2
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 11391,
+        "state": "completed",
+        "supply": "none",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 11460,
+        "habitat_id": 1,
+        "id": 214,
+        "keeper_ids": [
+          1
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": 11493,
+        "state": "completed",
+        "supply": "feed_carried",
+        "work_minutes": 15
+      },
+      {
+        "animal_id": null,
+        "category": "feeding",
+        "due_minute": 11460,
+        "habitat_id": 2,
+        "id": 215,
+        "keeper_ids": [
+          2
+        ],
+        "priority": 4,
+        "required_keepers": 1,
+        "resolved_minute": null,
+        "state": "in_progress",
+        "supply": "feed_carried",
+        "work_minutes": 15
+      }
+    ],
+    "cash_cents": 4056060,
+    "concessions": [],
+    "conditions": {
+      "definition": null,
+      "history": [],
+      "next_event_day": 1,
+      "planned_through_day": 9,
+      "rules": {
+        "events": true,
+        "weather_effects": true
+      },
+      "scheduled": null
+    },
+    "day": 8,
+    "decorations": [],
+    "depot": {
+      "x": 2,
+      "y": 6
+    },
+    "education": {
+      "achievements": [
+        {
+          "animal_ids": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "detail": "Habitat #1 (Capybara) kept Juniper (#1), Pebble (#2), Clover (#3), Indigo (#4), Quill (#5) healthy at welfare 80+ since Day 1 10:00",
+          "habitat_id": 1,
+          "kind": "thriving_exhibit",
+          "minute": 3480
+        }
+      ],
+      "attendance": [],
+      "donations": [],
+      "grants": [],
+      "recent_rehomings": [],
+      "recent_talks": [],
+      "recovered_animals": [],
+      "streaks": [
+        {
+          "habitat_id": 1,
+          "since_minute": 600
+        },
+        {
+          "habitat_id": 2,
+          "since_minute": 4380
+        }
+      ],
+      "supported_rehomings": 0,
+      "talks": [],
+      "today": {
+        "attendees": 0,
+        "donations_cents": 0,
+        "donors": 0,
+        "grants_cents": 0,
+        "guests_educated": 0,
+        "sign_lessons": 0,
+        "talk_lessons": 0,
+        "talks_canceled": 0,
+        "talks_given": 0
+      },
+      "total": {
+        "attendees": 0,
+        "donations_cents": 0,
+        "donors": 0,
+        "grants_cents": 0,
+        "guests_educated": 0,
+        "sign_lessons": 0,
+        "talk_lessons": 0,
+        "talks_canceled": 0,
+        "talks_given": 0
+      }
+    },
+    "elapsed_minutes": 10965,
+    "entrance": {
+      "x": 0,
+      "y": 7
+    },
+    "facility_service": [],
+    "feed_crates": 8,
+    "finance": {
+      "deficit_days": 0,
+      "deficit_streak_days": 0,
+      "history": [
+        {
+          "closing_cash_cents": 4489970,
+          "day": 1,
+          "ledger": {
+            "admissions_income_cents": 28800,
+            "animal_feed_expense_cents": 24000,
+            "animal_purchase_expense_cents": 125000,
+            "concession_income_cents": 0,
+            "construction_expense_cents": 252000,
+            "donation_income_cents": 0,
+            "grant_income_cents": 0,
+            "habitat_care_expense_cents": 34000,
+            "janitor_hiring_expense_cents": 0,
+            "janitor_wages_expense_cents": 0,
+            "keeper_hiring_expense_cents": 50000,
+            "keeper_wages_expense_cents": 33600,
+            "land_expense_cents": 0,
+            "loan_interest_expense_cents": 0,
+            "loan_proceeds_cents": 0,
+            "loan_repayment_cents": 0,
+            "maintenance_repair_expense_cents": 0,
+            "marketing_expense_cents": 0,
+            "mechanic_hiring_expense_cents": 0,
+            "mechanic_wages_expense_cents": 0,
+            "medicine_expense_cents": 0,
+            "park_upkeep_expense_cents": 20230,
+            "stand_stock_expense_cents": 0,
+            "utility_operation_expense_cents": 0,
+            "utility_replacement_expense_cents": 0,
+            "vendor_wages_expense_cents": 0,
+            "vet_hiring_expense_cents": 0,
+            "vet_wages_expense_cents": 0
+          },
+          "loan_balance_cents": 0,
+          "opening_cash_cents": 5000000
+        },
+        {
+          "closing_cash_cents": 4443690,
+          "day": 2,
+          "ledger": {
+            "admissions_income_cents": 54000,
+            "animal_feed_expense_cents": 0,
+            "animal_purchase_expense_cents": 0,
+            "concession_income_cents": 0,
+            "construction_expense_cents": 0,
+            "donation_income_cents": 0,
+            "grant_income_cents": 0,
+            "habitat_care_expense_cents": 8000,
+            "janitor_hiring_expense_cents": 0,
+            "janitor_wages_expense_cents": 0,
+            "keeper_hiring_expense_cents": 0,
+            "keeper_wages_expense_cents": 57600,
+            "land_expense_cents": 0,
+            "loan_interest_expense_cents": 0,
+            "loan_proceeds_cents": 0,
+            "loan_repayment_cents": 0,
+            "maintenance_repair_expense_cents": 0,
+            "marketing_expense_cents": 0,
+            "mechanic_hiring_expense_cents": 0,
+            "mechanic_wages_expense_cents": 0,
+            "medicine_expense_cents": 0,
+            "park_upkeep_expense_cents": 34680,
+            "stand_stock_expense_cents": 0,
+            "utility_operation_expense_cents": 0,
+            "utility_replacement_expense_cents": 0,
+            "vendor_wages_expense_cents": 0,
+            "vet_hiring_expense_cents": 0,
+            "vet_wages_expense_cents": 0
+          },
+          "loan_balance_cents": 0,
+          "opening_cash_cents": 4489970
+        },
+        {
+          "closing_cash_cents": 4403410,
+          "day": 3,
+          "ledger": {
+            "admissions_income_cents": 60000,
+            "animal_feed_expense_cents": 0,
+            "animal_purchase_expense_cents": 0,
+            "concession_income_cents": 0,
+            "construction_expense_cents": 0,
+            "donation_income_cents": 0,
+            "grant_income_cents": 0,
+            "habitat_care_expense_cents": 8000,
+            "janitor_hiring_expense_cents": 0,
+            "janitor_wages_expense_cents": 0,
+            "keeper_hiring_expense_cents": 0,
+            "keeper_wages_expense_cents": 57600,
+            "land_expense_cents": 0,
+            "loan_interest_expense_cents": 0,
+            "loan_proceeds_cents": 0,
+            "loan_repayment_cents": 0,
+            "maintenance_repair_expense_cents": 0,
+            "marketing_expense_cents": 0,
+            "mechanic_hiring_expense_cents": 0,
+            "mechanic_wages_expense_cents": 0,
+            "medicine_expense_cents": 0,
+            "park_upkeep_expense_cents": 34680,
+            "stand_stock_expense_cents": 0,
+            "utility_operation_expense_cents": 0,
+            "utility_replacement_expense_cents": 0,
+            "vendor_wages_expense_cents": 0,
+            "vet_hiring_expense_cents": 0,
+            "vet_wages_expense_cents": 0
+          },
+          "loan_balance_cents": 0,
+          "opening_cash_cents": 4443690
+        },
+        {
+          "closing_cash_cents": 4304980,
+          "day": 4,
+          "ledger": {
+            "admissions_income_cents": 63600,
+            "animal_feed_expense_cents": 0,
+            "animal_purchase_expense_cents": 50000,
+            "concession_income_cents": 0,
+            "construction_expense_cents": 0,
+            "donation_income_cents": 0,
+            "grant_income_cents": 0,
+            "habitat_care_expense_cents": 14000,
+            "janitor_hiring_expense_cents": 0,
+            "janitor_wages_expense_cents": 0,
+            "keeper_hiring_expense_cents": 0,
+            "keeper_wages_expense_cents": 57600,
+            "land_expense_cents": 0,
+            "loan_interest_expense_cents": 0,
+            "loan_proceeds_cents": 0,
+            "loan_repayment_cents": 0,
+            "maintenance_repair_expense_cents": 0,
+            "marketing_expense_cents": 0,
+            "mechanic_hiring_expense_cents": 0,
+            "mechanic_wages_expense_cents": 0,
+            "medicine_expense_cents": 0,
+            "park_upkeep_expense_cents": 40430,
+            "stand_stock_expense_cents": 0,
+            "utility_operation_expense_cents": 0,
+            "utility_replacement_expense_cents": 0,
+            "vendor_wages_expense_cents": 0,
+            "vet_hiring_expense_cents": 0,
+            "vet_wages_expense_cents": 0
+          },
+          "loan_balance_cents": 0,
+          "opening_cash_cents": 4403410
+        },
+        {
+          "closing_cash_cents": 4238700,
+          "day": 5,
+          "ledger": {
+            "admissions_income_cents": 54000,
+            "animal_feed_expense_cents": 6000,
+            "animal_purchase_expense_cents": 0,
+            "concession_income_cents": 0,
+            "construction_expense_cents": 0,
+            "donation_income_cents": 0,
+            "grant_income_cents": 0,
+            "habitat_care_expense_cents": 16000,
+            "janitor_hiring_expense_cents": 0,
+            "janitor_wages_expense_cents": 0,
+            "keeper_hiring_expense_cents": 0,
+            "keeper_wages_expense_cents": 57600,
+            "land_expense_cents": 0,
+            "loan_interest_expense_cents": 0,
+            "loan_proceeds_cents": 0,
+            "loan_repayment_cents": 0,
+            "maintenance_repair_expense_cents": 0,
+            "marketing_expense_cents": 0,
+            "mechanic_hiring_expense_cents": 0,
+            "mechanic_wages_expense_cents": 0,
+            "medicine_expense_cents": 0,
+            "park_upkeep_expense_cents": 40680,
+            "stand_stock_expense_cents": 0,
+            "utility_operation_expense_cents": 0,
+            "utility_replacement_expense_cents": 0,
+            "vendor_wages_expense_cents": 0,
+            "vet_hiring_expense_cents": 0,
+            "vet_wages_expense_cents": 0
+          },
+          "loan_balance_cents": 0,
+          "opening_cash_cents": 4304980
+        },
+        {
+          "closing_cash_cents": 4185020,
+          "day": 6,
+          "ledger": {
+            "admissions_income_cents": 69600,
+            "animal_feed_expense_cents": 6000,
+            "animal_purchase_expense_cents": 0,
+            "concession_income_cents": 0,
+            "construction_expense_cents": 0,
+            "donation_income_cents": 0,
+            "grant_income_cents": 0,
+            "habitat_care_expense_cents": 16000,
+            "janitor_hiring_expense_cents": 0,
+            "janitor_wages_expense_cents": 0,
+            "keeper_hiring_expense_cents": 0,
+            "keeper_wages_expense_cents": 57600,
+            "land_expense_cents": 0,
+            "loan_interest_expense_cents": 0,
+            "loan_proceeds_cents": 0,
+            "loan_repayment_cents": 0,
+            "maintenance_repair_expense_cents": 0,
+            "marketing_expense_cents": 0,
+            "mechanic_hiring_expense_cents": 0,
+            "mechanic_wages_expense_cents": 0,
+            "medicine_expense_cents": 0,
+            "park_upkeep_expense_cents": 43680,
+            "stand_stock_expense_cents": 0,
+            "utility_operation_expense_cents": 0,
+            "utility_replacement_expense_cents": 0,
+            "vendor_wages_expense_cents": 0,
+            "vet_hiring_expense_cents": 0,
+            "vet_wages_expense_cents": 0
+          },
+          "loan_balance_cents": 0,
+          "opening_cash_cents": 4238700
+        },
+        {
+          "closing_cash_cents": 4115740,
+          "day": 7,
+          "ledger": {
+            "admissions_income_cents": 54000,
+            "animal_feed_expense_cents": 6000,
+            "animal_purchase_expense_cents": 0,
+            "concession_income_cents": 0,
+            "construction_expense_cents": 0,
+            "donation_income_cents": 0,
+            "grant_income_cents": 0,
+            "habitat_care_expense_cents": 16000,
+            "janitor_hiring_expense_cents": 0,
+            "janitor_wages_expense_cents": 0,
+            "keeper_hiring_expense_cents": 0,
+            "keeper_wages_expense_cents": 57600,
+            "land_expense_cents": 0,
+            "loan_interest_expense_cents": 0,
+            "loan_proceeds_cents": 0,
+            "loan_repayment_cents": 0,
+            "maintenance_repair_expense_cents": 0,
+            "marketing_expense_cents": 0,
+            "mechanic_hiring_expense_cents": 0,
+            "mechanic_wages_expense_cents": 0,
+            "medicine_expense_cents": 0,
+            "park_upkeep_expense_cents": 43680,
+            "stand_stock_expense_cents": 0,
+            "utility_operation_expense_cents": 0,
+            "utility_replacement_expense_cents": 0,
+            "vendor_wages_expense_cents": 0,
+            "vet_hiring_expense_cents": 0,
+            "vet_wages_expense_cents": 0
+          },
+          "loan_balance_cents": 0,
+          "opening_cash_cents": 4185020
+        }
+      ],
+      "loan": {
+        "balance_cents": 0,
+        "borrowed_total_cents": 0,
+        "interest_total_cents": 0,
+        "peak_cents": 0,
+        "repaid_total_cents": 0,
+        "terms": {
+          "daily_interest_basis_points": 10,
+          "limit_cents": 2500000
+        }
+      },
+      "opening_cash_cents": 4115740
+    },
+    "finance_today": {
+      "admissions_income_cents": 63600,
+      "animal_feed_expense_cents": 6000,
+      "animal_purchase_expense_cents": 0,
+      "concession_income_cents": 0,
+      "construction_expense_cents": 0,
+      "donation_income_cents": 0,
+      "grant_income_cents": 0,
+      "habitat_care_expense_cents": 16000,
+      "janitor_hiring_expense_cents": 0,
+      "janitor_wages_expense_cents": 0,
+      "keeper_hiring_expense_cents": 0,
+      "keeper_wages_expense_cents": 57600,
+      "land_expense_cents": 0,
+      "loan_interest_expense_cents": 0,
+      "loan_proceeds_cents": 0,
+      "loan_repayment_cents": 0,
+      "maintenance_repair_expense_cents": 0,
+      "marketing_expense_cents": 0,
+      "mechanic_hiring_expense_cents": 0,
+      "mechanic_wages_expense_cents": 0,
+      "medicine_expense_cents": 0,
+      "park_upkeep_expense_cents": 43680,
+      "stand_stock_expense_cents": 0,
+      "utility_operation_expense_cents": 0,
+      "utility_replacement_expense_cents": 0,
+      "vendor_wages_expense_cents": 0,
+      "vet_hiring_expense_cents": 0,
+      "vet_wages_expense_cents": 0
+    },
+    "groups": [
+      {
+        "admitted": 1,
+        "favorite_species": "capybara",
+        "id": 165,
+        "members": [
+          373
+        ],
+        "plan": "Habitat #2 (Capybara): our favourite species, 6 tiles away, room at the fence",
+        "profile": "enthusiast",
+        "waiting_minutes": 0
+      }
+    ],
+    "guests": [
+      {
+        "arrival_steps": 0,
+        "bladder": 80,
+        "bought_drink": false,
+        "bought_food": false,
+        "cash_cents": 1600,
+        "cleanliness_concern": false,
+        "crowd_minutes": 0,
+        "energy": 73,
+        "exit": null,
+        "group_id": 165,
+        "happiness": 96,
+        "hunger": 41,
+        "id": 373,
+        "lessons": [],
+        "minutes_in_park": 70,
+        "next_need_check": 11515,
+        "route": [
+          {
+            "x": 5,
+            "y": 7
+          },
+          {
+            "x": 6,
+            "y": 7
+          },
+          {
+            "x": 7,
+            "y": 7
+          },
+          {
+            "x": 8,
+            "y": 7
+          },
+          {
+            "x": 9,
+            "y": 7
+          },
+          {
+            "x": 10,
+            "y": 7
+          }
+        ],
+        "route_index": 5,
+        "state": "walking_to_habitat",
+        "target_habitat": 2,
+        "thirst": 51,
+        "unmet_need": "toilet",
+        "value_perception": 75,
+        "viewing_minutes": 0,
+        "visit": null,
+        "visited_habitats": [
+          1
+        ],
+        "x": 10,
+        "y": 7
+      }
+    ],
+    "habitats": [
+      {
+        "animals": [
+          {
+            "activity": {
+              "goal": {
+                "kind": "food"
+              },
+              "kind": "heading",
+              "target": {
+                "x": 5,
+                "y": 10
+              }
+            },
+            "arrived_day": 1,
+            "born_day": -7,
+            "cosmetic_seed": 3220922670,
+            "decisions": 560,
+            "energy": 98,
+            "health": {
+              "illness": null,
+              "quarantine_home": null,
+              "risk": {
+                "sniffles": 0,
+                "upset_tummy": 0
+              }
+            },
+            "hunger": 46,
+            "id": 1,
+            "name": "Juniper",
+            "position": {
+              "x": 5,
+              "y": 10
+            },
+            "sex": "male",
+            "species": "capybara",
+            "thirst": 6
+          },
+          {
+            "activity": {
+              "kind": "resting",
+              "until_minute": 11508
+            },
+            "arrived_day": 1,
+            "born_day": -7,
+            "cosmetic_seed": 87230898,
+            "decisions": 582,
+            "energy": 100,
+            "health": {
+              "illness": null,
+              "quarantine_home": null,
+              "risk": {
+                "sniffles": 0,
+                "upset_tummy": 0
+              }
+            },
+            "hunger": 2,
+            "id": 2,
+            "name": "Pebble",
+            "position": {
+              "x": 5,
+              "y": 10
+            },
+            "sex": "male",
+            "species": "capybara",
+            "thirst": 12
+          },
+          {
+            "activity": {
+              "goal": {
+                "kind": "shelter",
+                "object": 1
+              },
+              "kind": "heading",
+              "target": {
+                "x": 7,
+                "y": 12
+              }
+            },
+            "arrived_day": 1,
+            "born_day": -7,
+            "cosmetic_seed": 2243798901,
+            "decisions": 577,
+            "energy": 97,
+            "health": {
+              "illness": null,
+              "quarantine_home": null,
+              "risk": {
+                "sniffles": 0,
+                "upset_tummy": 0
+              }
+            },
+            "hunger": 16,
+            "id": 3,
+            "name": "Clover",
+            "position": {
+              "x": 7,
+              "y": 12
+            },
+            "sex": "male",
+            "species": "capybara",
+            "thirst": 6
+          },
+          {
+            "activity": {
+              "kind": "socialising",
+              "partner": 2,
+              "until_minute": 11524
+            },
+            "arrived_day": 1,
+            "born_day": -7,
+            "cosmetic_seed": 1219936624,
+            "decisions": 577,
+            "energy": 100,
+            "health": {
+              "illness": null,
+              "quarantine_home": null,
+              "risk": {
+                "sniffles": 0,
+                "upset_tummy": 0
+              }
+            },
+            "hunger": 6,
+            "id": 4,
+            "name": "Indigo",
+            "position": {
+              "x": 5,
+              "y": 10
+            },
+            "sex": "male",
+            "species": "capybara",
+            "thirst": 18
+          },
+          {
+            "activity": {
+              "goal": {
+                "kind": "shelter",
+                "object": 1
+              },
+              "kind": "heading",
+              "target": {
+                "x": 7,
+                "y": 12
+              }
+            },
+            "arrived_day": 1,
+            "born_day": -7,
+            "cosmetic_seed": 3763853496,
+            "decisions": 585,
+            "energy": 100,
+            "health": {
+              "illness": null,
+              "quarantine_home": null,
+              "risk": {
+                "sniffles": 0,
+                "upset_tummy": 0
+              }
+            },
+            "hunger": 12,
+            "id": 5,
+            "last_birth_day": 6,
+            "name": "Quill",
+            "position": {
+              "x": 7,
+              "y": 12
+            },
+            "sex": "female",
+            "species": "capybara",
+            "thirst": 27
+          },
+          {
+            "activity": {
+              "kind": "playing",
+              "object": 2,
+              "until_minute": 11512
+            },
+            "arrived_day": 6,
+            "born_day": 6,
+            "cosmetic_seed": 256814533,
+            "decisions": 226,
+            "energy": 96,
+            "father": 1,
+            "health": {
+              "illness": null,
+              "quarantine_home": null,
+              "risk": {
+                "sniffles": 0,
+                "upset_tummy": 0
+              }
+            },
+            "hunger": 24,
+            "id": 8,
+            "mother": 5,
+            "name": "Willow",
+            "position": {
+              "x": 6,
+              "y": 12
+            },
+            "sex": "female",
+            "species": "capybara",
+            "thirst": 42
+          }
+        ],
+        "birth_control": false,
+        "care_schedule": {
+          "required_keepers": 1,
+          "tasks": [
+            {
+              "category": "feeding",
+              "customized": false,
+              "first_minute_of_day": 420,
+              "interval_minutes": 120,
+              "next_due_minute": 11580,
+              "priority": 4,
+              "work_minutes": 15
+            },
+            {
+              "category": "cleaning",
+              "customized": false,
+              "first_minute_of_day": 360,
+              "interval_minutes": 360,
+              "next_due_minute": 11520,
+              "priority": 3,
+              "work_minutes": 30
+            },
+            {
+              "category": "inspection",
+              "customized": false,
+              "first_minute_of_day": 600,
+              "interval_minutes": 1440,
+              "next_due_minute": 12120,
+              "priority": 2,
+              "work_minutes": 10
+            }
+          ]
+        },
+        "cleanliness": 40,
+        "environment": {
+          "objects": [
+            {
+              "definition": {
+                "build_cents": 12000,
+                "capacity": 4,
+                "key": "basic_shelter",
+                "label": "Basic shelter",
+                "role": "shelter"
+              },
+              "id": 1,
+              "position": {
+                "x": 7,
+                "y": 12
+              }
+            },
+            {
+              "definition": {
+                "build_cents": 3000,
+                "capacity": 3,
+                "key": "log_pile",
+                "label": "Log pile",
+                "role": "enrichment"
+              },
+              "id": 2,
+              "position": {
+                "x": 6,
+                "y": 12
+              }
+            }
+          ],
+          "terrain": [
+            {
+              "height": 0,
+              "surface": "shallow_water",
+              "x": 3,
+              "y": 11
+            },
+            {
+              "height": 0,
+              "surface": "shallow_water",
+              "x": 3,
+              "y": 12
+            },
+            {
+              "height": 0,
+              "surface": "deep_water",
+              "x": 4,
+              "y": 12
+            }
+          ]
+        },
+        "fence": {
+          "height_cm": 120,
+          "key": "wooden_rail",
+          "label": "Wooden rail",
+          "material": "wood",
+          "segment_cents": 1500,
+          "segment_hourly_cents": 8
+        },
+        "food": 100,
+        "id": 1,
+        "quarantine": false,
+        "residents": [
+          {
+            "species": {
+              "appeal": 95,
+              "asset_ref": "capybara",
+              "behavior": {
+                "enrichment": 2,
+                "hunger_per_hour": 8,
+                "rest": 4,
+                "social": 3,
+                "social_spacing": 1,
+                "thirst_per_hour": 12,
+                "wander": 2
+              },
+              "care": {
+                "required_keepers": 1,
+                "schedule": [
+                  {
+                    "category": "feeding",
+                    "first_minute_of_day": 420,
+                    "interval_minutes": 120,
+                    "priority": 4,
+                    "work_minutes": 15
+                  },
+                  {
+                    "category": "cleaning",
+                    "first_minute_of_day": 360,
+                    "interval_minutes": 360,
+                    "priority": 3,
+                    "work_minutes": 30
+                  },
+                  {
+                    "category": "inspection",
+                    "first_minute_of_day": 600,
+                    "interval_minutes": 1440,
+                    "priority": 2,
+                    "work_minutes": 10
+                  }
+                ]
+              },
+              "habitat": {
+                "deep_water_tiles": 1,
+                "enrichment": true,
+                "ground_cover": "grass",
+                "ground_cover_percent": 50,
+                "shallow_water_tiles": 2,
+                "shelter": true
+              },
+              "hourly_upkeep_cents": 125,
+              "key": "capybara",
+              "label": "Capybara",
+              "lifecycle": {
+                "adult_days": 40,
+                "baby_days": 3,
+                "gestation_days": 4,
+                "juvenile_days": 5,
+                "rest_days": 6
+              },
+              "minimum_fence_height_cm": 90,
+              "minimum_social_group": 2,
+              "purchase_cost_cents": 25000,
+              "space_per_animal": 4,
+              "unlock_ref": "available"
+            },
+            "welfare": 88
+          }
+        ],
+        "service_gate": {
+          "side": "north",
+          "x": 3,
+          "y": 8
+        },
+        "tiles": [
+          {
+            "x": 3,
+            "y": 8
+          },
+          {
+            "x": 4,
+            "y": 8
+          },
+          {
+            "x": 5,
+            "y": 8
+          },
+          {
+            "x": 6,
+            "y": 8
+          },
+          {
+            "x": 7,
+            "y": 8
+          },
+          {
+            "x": 3,
+            "y": 9
+          },
+          {
+            "x": 4,
+            "y": 9
+          },
+          {
+            "x": 5,
+            "y": 9
+          },
+          {
+            "x": 6,
+            "y": 9
+          },
+          {
+            "x": 7,
+            "y": 9
+          },
+          {
+            "x": 3,
+            "y": 10
+          },
+          {
+            "x": 4,
+            "y": 10
+          },
+          {
+            "x": 5,
+            "y": 10
+          },
+          {
+            "x": 6,
+            "y": 10
+          },
+          {
+            "x": 7,
+            "y": 10
+          },
+          {
+            "x": 3,
+            "y": 11
+          },
+          {
+            "x": 4,
+            "y": 11
+          },
+          {
+            "x": 5,
+            "y": 11
+          },
+          {
+            "x": 6,
+            "y": 11
+          },
+          {
+            "x": 7,
+            "y": 11
+          },
+          {
+            "x": 3,
+            "y": 12
+          },
+          {
+            "x": 4,
+            "y": 12
+          },
+          {
+            "x": 5,
+            "y": 12
+          },
+          {
+            "x": 6,
+            "y": 12
+          },
+          {
+            "x": 7,
+            "y": 12
+          }
+        ],
+        "utilities": {
+          "climate": {
+            "demand": 0,
+            "draws": [],
+            "rank": 0,
+            "reachable": [],
+            "reason": null,
+            "shortage_minutes": 0,
+            "supplied": 0
+          },
+          "priority": "normal",
+          "water": {
+            "demand": 0,
+            "draws": [],
+            "rank": 0,
+            "reachable": [],
+            "reason": null,
+            "shortage_minutes": 0,
+            "supplied": 0
+          }
+        },
+        "water": 95
+      },
+      {
+        "animals": [
+          {
+            "activity": {
+              "goal": {
+                "kind": "shelter",
+                "object": 3
+              },
+              "kind": "heading",
+              "target": {
+                "x": 13,
+                "y": 12
+              }
+            },
+            "arrived_day": 4,
+            "born_day": -4,
+            "cosmetic_seed": 4036935761,
+            "decisions": 366,
+            "energy": 98,
+            "health": {
+              "illness": null,
+              "quarantine_home": null,
+              "risk": {
+                "sniffles": 0,
+                "upset_tummy": 0
+              }
+            },
+            "hunger": 12,
+            "id": 6,
+            "name": "Olive",
+            "position": {
+              "x": 13,
+              "y": 11
+            },
+            "sex": "male",
+            "species": "capybara",
+            "thirst": 9
+          },
+          {
+            "activity": {
+              "kind": "resting",
+              "until_minute": 11518
+            },
+            "arrived_day": 4,
+            "born_day": -4,
+            "cosmetic_seed": 411722668,
+            "decisions": 368,
+            "energy": 77,
+            "health": {
+              "illness": null,
+              "quarantine_home": null,
+              "risk": {
+                "sniffles": 0,
+                "upset_tummy": 0
+              }
+            },
+            "hunger": 14,
+            "id": 7,
+            "name": "Ember",
+            "position": {
+              "x": 11,
+              "y": 12
+            },
+            "pregnancy": {
+              "conceived_day": 5,
+              "due_day": 9,
+              "father": 6
+            },
+            "sex": "female",
+            "species": "capybara",
+            "thirst": 3
+          }
+        ],
+        "birth_control": false,
+        "care_schedule": {
+          "required_keepers": 1,
+          "tasks": [
+            {
+              "category": "feeding",
+              "customized": false,
+              "first_minute_of_day": 420,
+              "interval_minutes": 120,
+              "next_due_minute": 11580,
+              "priority": 4,
+              "work_minutes": 15
+            },
+            {
+              "category": "cleaning",
+              "customized": false,
+              "first_minute_of_day": 360,
+              "interval_minutes": 360,
+              "next_due_minute": 11520,
+              "priority": 3,
+              "work_minutes": 30
+            },
+            {
+              "category": "inspection",
+              "customized": false,
+              "first_minute_of_day": 600,
+              "interval_minutes": 1440,
+              "next_due_minute": 12120,
+              "priority": 2,
+              "work_minutes": 10
+            }
+          ]
+        },
+        "cleanliness": 80,
+        "environment": {
+          "objects": [
+            {
+              "definition": {
+                "build_cents": 12000,
+                "capacity": 4,
+                "key": "basic_shelter",
+                "label": "Basic shelter",
+                "role": "shelter"
+              },
+              "id": 3,
+              "position": {
+                "x": 13,
+                "y": 12
+              }
+            },
+            {
+              "definition": {
+                "build_cents": 3000,
+                "capacity": 3,
+                "key": "log_pile",
+                "label": "Log pile",
+                "role": "enrichment"
+              },
+              "id": 4,
+              "position": {
+                "x": 12,
+                "y": 12
+              }
+            }
+          ],
+          "terrain": [
+            {
+              "height": 0,
+              "surface": "shallow_water",
+              "x": 9,
+              "y": 11
+            },
+            {
+              "height": 0,
+              "surface": "shallow_water",
+              "x": 9,
+              "y": 12
+            },
+            {
+              "height": 0,
+              "surface": "deep_water",
+              "x": 10,
+              "y": 12
+            }
+          ]
+        },
+        "fence": {
+          "height_cm": 120,
+          "key": "wooden_rail",
+          "label": "Wooden rail",
+          "material": "wood",
+          "segment_cents": 1500,
+          "segment_hourly_cents": 8
+        },
+        "food": 78,
+        "id": 2,
+        "quarantine": false,
+        "residents": [
+          {
+            "species": {
+              "appeal": 95,
+              "asset_ref": "capybara",
+              "behavior": {
+                "enrichment": 2,
+                "hunger_per_hour": 8,
+                "rest": 4,
+                "social": 3,
+                "social_spacing": 1,
+                "thirst_per_hour": 12,
+                "wander": 2
+              },
+              "care": {
+                "required_keepers": 1,
+                "schedule": [
+                  {
+                    "category": "feeding",
+                    "first_minute_of_day": 420,
+                    "interval_minutes": 120,
+                    "priority": 4,
+                    "work_minutes": 15
+                  },
+                  {
+                    "category": "cleaning",
+                    "first_minute_of_day": 360,
+                    "interval_minutes": 360,
+                    "priority": 3,
+                    "work_minutes": 30
+                  },
+                  {
+                    "category": "inspection",
+                    "first_minute_of_day": 600,
+                    "interval_minutes": 1440,
+                    "priority": 2,
+                    "work_minutes": 10
+                  }
+                ]
+              },
+              "habitat": {
+                "deep_water_tiles": 1,
+                "enrichment": true,
+                "ground_cover": "grass",
+                "ground_cover_percent": 50,
+                "shallow_water_tiles": 2,
+                "shelter": true
+              },
+              "hourly_upkeep_cents": 125,
+              "key": "capybara",
+              "label": "Capybara",
+              "lifecycle": {
+                "adult_days": 40,
+                "baby_days": 3,
+                "gestation_days": 4,
+                "juvenile_days": 5,
+                "rest_days": 6
+              },
+              "minimum_fence_height_cm": 90,
+              "minimum_social_group": 2,
+              "purchase_cost_cents": 25000,
+              "space_per_animal": 4,
+              "unlock_ref": "available"
+            },
+            "welfare": 98
+          }
+        ],
+        "service_gate": {
+          "side": "north",
+          "x": 9,
+          "y": 8
+        },
+        "tiles": [
+          {
+            "x": 9,
+            "y": 8
+          },
+          {
+            "x": 10,
+            "y": 8
+          },
+          {
+            "x": 11,
+            "y": 8
+          },
+          {
+            "x": 12,
+            "y": 8
+          },
+          {
+            "x": 13,
+            "y": 8
+          },
+          {
+            "x": 9,
+            "y": 9
+          },
+          {
+            "x": 10,
+            "y": 9
+          },
+          {
+            "x": 11,
+            "y": 9
+          },
+          {
+            "x": 12,
+            "y": 9
+          },
+          {
+            "x": 13,
+            "y": 9
+          },
+          {
+            "x": 9,
+            "y": 10
+          },
+          {
+            "x": 10,
+            "y": 10
+          },
+          {
+            "x": 11,
+            "y": 10
+          },
+          {
+            "x": 12,
+            "y": 10
+          },
+          {
+            "x": 13,
+            "y": 10
+          },
+          {
+            "x": 9,
+            "y": 11
+          },
+          {
+            "x": 10,
+            "y": 11
+          },
+          {
+            "x": 11,
+            "y": 11
+          },
+          {
+            "x": 12,
+            "y": 11
+          },
+          {
+            "x": 13,
+            "y": 11
+          },
+          {
+            "x": 9,
+            "y": 12
+          },
+          {
+            "x": 10,
+            "y": 12
+          },
+          {
+            "x": 11,
+            "y": 12
+          },
+          {
+            "x": 12,
+            "y": 12
+          },
+          {
+            "x": 13,
+            "y": 12
+          }
+        ],
+        "utilities": {
+          "climate": {
+            "demand": 0,
+            "draws": [],
+            "rank": 0,
+            "reachable": [],
+            "reason": null,
+            "shortage_minutes": 0,
+            "supplied": 0
+          },
+          "priority": "normal",
+          "water": {
+            "demand": 0,
+            "draws": [],
+            "rank": 0,
+            "reachable": [],
+            "reason": null,
+            "shortage_minutes": 0,
+            "supplied": 0
+          }
+        },
+        "water": 100
+      }
+    ],
+    "height": 14,
+    "janitors": [],
+    "keepers": [
+      {
+        "activity": "to_depot",
+        "carrying_feed": false,
+        "carrying_medicine": false,
+        "deliveries_completed": 42,
+        "duty": {
+          "blocked_minutes": 0,
+          "busy_minutes": 751,
+          "duty_minutes": 1426,
+          "on_break": false
+        },
+        "exit": {
+          "x": 3,
+          "y": 7
+        },
+        "id": 1,
+        "role": "keeper",
+        "schedule": {
+          "categories": [
+            "feeding",
+            "cleaning",
+            "inspection",
+            "enrichment"
+          ],
+          "shift_end_minute": 1440,
+          "shift_start_minute": 0
+        },
+        "x": 3,
+        "y": 7,
+        "zone_id": 1
+      },
+      {
+        "activity": {
+          "working": {
+            "job_id": 215,
+            "remaining_minutes": 6
+          }
+        },
+        "carrying_feed": true,
+        "carrying_medicine": false,
+        "deliveries_completed": 29,
+        "duty": {
+          "blocked_minutes": 0,
+          "busy_minutes": 830,
+          "duty_minutes": 1426,
+          "on_break": false
+        },
+        "exit": {
+          "x": 9,
+          "y": 7
+        },
+        "id": 2,
+        "role": "keeper",
+        "schedule": {
+          "categories": [
+            "feeding",
+            "cleaning",
+            "inspection",
+            "enrichment"
+          ],
+          "shift_end_minute": 1440,
+          "shift_start_minute": 0
+        },
+        "x": 11,
+        "y": 10,
+        "zone_id": 1
+      }
+    ],
+    "land": [],
+    "litter": [],
+    "maintenance": [],
+    "mechanics": [],
+    "medicine_kits": 0,
+    "minute_of_day": 1425,
+    "movement_accumulator": 0,
+    "next_animal_id": 9,
+    "next_care_job_id": 216,
+    "next_concession_id": 1,
+    "next_decoration_id": 1,
+    "next_facility_service_id": 1,
+    "next_group_id": 166,
+    "next_guest_id": 374,
+    "next_habitat_id": 3,
+    "next_habitat_object_id": 5,
+    "next_litter_id": 1,
+    "next_maintenance_id": 1,
+    "next_staff_id": 3,
+    "next_work_zone_id": 2,
+    "objectives": [
+      {
+        "done": true,
+        "focus": {
+          "x": 8,
+          "y": 4
+        },
+        "goal": {
+          "at_least": 1,
+          "kind": "habitats"
+        },
+        "hint": "Choose Draw habitat and drag a rectangle on clear grass with one side along a path, so guests can see in. Bigger habitats hold more animals; the price follows area and fence length. Undo refunds it today.",
+        "id": "build-habitat",
+        "title": "Fence a habitat",
+        "tool": "habitat"
+      },
+      {
+        "done": true,
+        "focus": {
+          "x": 6,
+          "y": 7
+        },
+        "goal": {
+          "kind": "gates_reachable"
+        },
+        "hint": "Keepers walk from the depot along paths and enter through the habitat's service gate, the marked gap in the fence. Move the gate to a fence side along a connected path, or extend the path to the tile just outside it.",
+        "id": "connect-gate",
+        "title": "Connect the service gate to the path",
+        "tool": "gate"
+      },
+      {
+        "done": true,
+        "focus": {
+          "x": 8,
+          "y": 6
+        },
+        "goal": {
+          "at_least": 1,
+          "kind": "zoned_habitats"
+        },
+        "hint": "A habitat belongs to the work zone that contains its service gate, not its fence. Choose Zones and drag a rectangle around the gate.",
+        "id": "zone-gate",
+        "title": "Put the service gate in a work zone",
+        "tool": "zone"
+      },
+      {
+        "done": true,
+        "focus": {
+          "x": 2,
+          "y": 6
+        },
+        "goal": {
+          "at_least": 1,
+          "kind": "staffed_habitats"
+        },
+        "hint": "Habitats create care work; keepers accept it. Only keepers assigned to a zone take its habitats' jobs. Hire a keeper at the depot, then assign them in the zone inspector.",
+        "id": "staff-zone",
+        "title": "Hire a keeper and assign them to the zone",
+        "tool": "depot"
+      },
+      {
+        "done": true,
+        "focus": {
+          "x": 2,
+          "y": 6
+        },
+        "goal": {
+          "at_least": 1,
+          "kind": "feed_crates"
+        },
+        "hint": "Feeding jobs take crates from the depot. Without feed, animals go hungry however many keepers you hire. Buy feed crates in the depot inspector.",
+        "id": "buy-feed",
+        "title": "Stock feed at the depot",
+        "tool": "depot"
+      },
+      {
+        "done": true,
+        "focus": {
+          "x": 8,
+          "y": 3
+        },
+        "goal": {
+          "at_least": 1,
+          "kind": "suitable_groups"
+        },
+        "hint": "Open the habitat and adopt animals of one species until the social and space scores both read 100: enough to keep each other company, not so many they crowd.",
+        "id": "adopt-group",
+        "title": "Adopt a suitable social group",
+        "tool": "habitat_inspector"
+      },
+      {
+        "done": true,
+        "focus": {
+          "x": 8,
+          "y": 3
+        },
+        "goal": {
+          "at_least": 1,
+          "kind": "sheltered_habitats"
+        },
+        "hint": "Animals without shelter lose welfare. Add basic shelter in the habitat inspector.",
+        "id": "add-shelter",
+        "title": "Add a shelter",
+        "tool": "habitat_inspector"
+      },
+      {
+        "done": true,
+        "focus": {
+          "x": 8,
+          "y": 3
+        },
+        "goal": {
+          "at_least": 1,
+          "kind": "care_jobs"
+        },
+        "hint": "Adopting copied the species' care routine into the habitat. Its Care list shows each task's time, interval and when it is next due; each due time becomes one job for the zone's keepers.",
+        "id": "see-care-work",
+        "title": "See the habitat create care work",
+        "tool": "habitat_inspector"
+      },
+      {
+        "done": false,
+        "focus": {
+          "x": 8,
+          "y": 3
+        },
+        "goal": {
+          "at_least": 1,
+          "kind": "customized_care_tasks"
+        },
+        "hint": "Priorities decide which job goes first when keepers are short and work piles up. Raise or lower one task's priority in the habitat's Care list.",
+        "id": "edit-schedule",
+        "title": "Change one care task's priority",
+        "tool": "habitat_inspector"
+      },
+      {
+        "done": true,
+        "focus": {
+          "x": 4,
+          "y": 7
+        },
+        "goal": {
+          "at_least": 3,
+          "kind": "guests"
+        },
+        "hint": "Guests arrive along paths that pass a stocked habitat's fence and pay admission at the gate. Each viewing spot holds only a few guests, so a crowded fence turns guests away. Let time run.",
+        "id": "first-guests",
+        "title": "Welcome your first guests",
+        "tool": "speed"
+      },
+      {
+        "done": false,
+        "focus": {
+          "x": 5,
+          "y": 8
+        },
+        "goal": {
+          "at_least": 1,
+          "kind": "concessions"
+        },
+        "hint": "Hungry and thirsty guests grow unhappy and leave. A stand beside the path sells to them. Cash rises with admissions and sales and falls with wages, feed and upkeep.",
+        "id": "open-stand",
+        "title": "Open a food or drink stand",
+        "tool": "concession"
+      },
+      {
+        "done": true,
+        "focus": {
+          "x": 8,
+          "y": 3
+        },
+        "goal": {
+          "at_least": 1,
+          "kind": "care_jobs_completed"
+        },
+        "hint": "A due job waits until a keeper in the zone who accepts its care category and is on shift walks in through the gate. The Care list says why a job is still waiting.",
+        "id": "care-done",
+        "title": "Watch a keeper finish a care job",
+        "tool": "habitat_inspector"
+      },
+      {
+        "done": true,
+        "focus": {
+          "x": 8,
+          "y": 3
+        },
+        "goal": {
+          "at_least": 70,
+          "kind": "welfare"
+        },
+        "hint": "Welfare follows social group and space, counted twice, plus food, water, cleanliness and shelter. Keepers restore food, water and cleanliness on schedule; fix the lowest part shown in the inspector.",
+        "id": "healthy-welfare",
+        "title": "Raise every habitat's welfare to 70",
+        "tool": "habitat_inspector"
+      }
+    ],
+    "pricing": {
+      "admission_cents": 1200,
+      "campaign": null,
+      "campaigns_run": 0,
+      "open": true,
+      "recent": [
+        {
+          "arrival": 140,
+          "minute": 10164,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "family",
+          "size": 3,
+          "value_cents": 2955,
+          "willing_cents": 2000
+        },
+        {
+          "arrival": 141,
+          "minute": 10188,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "enthusiast",
+          "size": 1,
+          "value_cents": 1760,
+          "willing_cents": 2640
+        },
+        {
+          "arrival": 142,
+          "minute": 10236,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "stroller",
+          "size": 2,
+          "value_cents": 1795,
+          "willing_cents": 2000
+        },
+        {
+          "arrival": 143,
+          "minute": 10284,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "enthusiast",
+          "size": 1,
+          "value_cents": 1750,
+          "willing_cents": 2400
+        },
+        {
+          "arrival": 144,
+          "minute": 10332,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "enthusiast",
+          "size": 2,
+          "value_cents": 1750,
+          "willing_cents": 2747
+        },
+        {
+          "arrival": 145,
+          "minute": 10380,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "stroller",
+          "size": 2,
+          "value_cents": 2935,
+          "willing_cents": 2400
+        },
+        {
+          "arrival": 146,
+          "minute": 10476,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "family",
+          "size": 4,
+          "value_cents": 2925,
+          "willing_cents": 2000
+        },
+        {
+          "arrival": 147,
+          "minute": 10500,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "enthusiast",
+          "size": 1,
+          "value_cents": 1765,
+          "willing_cents": 2400
+        },
+        {
+          "arrival": 148,
+          "minute": 10596,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "enthusiast",
+          "size": 2,
+          "value_cents": 1755,
+          "willing_cents": 2316
+        },
+        {
+          "arrival": 149,
+          "minute": 10692,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "family",
+          "size": 4,
+          "value_cents": 2940,
+          "willing_cents": 2000
+        },
+        {
+          "arrival": 150,
+          "minute": 10716,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "enthusiast",
+          "size": 1,
+          "value_cents": 2935,
+          "willing_cents": 2400
+        },
+        {
+          "arrival": 151,
+          "minute": 10764,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "enthusiast",
+          "size": 2,
+          "value_cents": 2925,
+          "willing_cents": 2000
+        },
+        {
+          "arrival": 152,
+          "minute": 10836,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "family",
+          "size": 3,
+          "value_cents": 1735,
+          "willing_cents": 2116
+        },
+        {
+          "arrival": 153,
+          "minute": 10932,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "stroller",
+          "size": 2,
+          "value_cents": 1760,
+          "willing_cents": 2400
+        },
+        {
+          "arrival": 154,
+          "minute": 10980,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "enthusiast",
+          "size": 2,
+          "value_cents": 2950,
+          "willing_cents": 2000
+        },
+        {
+          "arrival": 155,
+          "minute": 11076,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "family",
+          "size": 4,
+          "value_cents": 2935,
+          "willing_cents": 2400
+        },
+        {
+          "arrival": 156,
+          "minute": 11124,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "stroller",
+          "size": 2,
+          "value_cents": 1740,
+          "willing_cents": 1966
+        },
+        {
+          "arrival": 157,
+          "minute": 11196,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "family",
+          "size": 3,
+          "value_cents": 1735,
+          "willing_cents": 1769
+        },
+        {
+          "arrival": 158,
+          "minute": 11220,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "enthusiast",
+          "size": 1,
+          "value_cents": 1765,
+          "willing_cents": 2000
+        },
+        {
+          "arrival": 159,
+          "minute": 11268,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "stroller",
+          "size": 2,
+          "value_cents": 1760,
+          "willing_cents": 2000
+        },
+        {
+          "arrival": 160,
+          "minute": 11292,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "enthusiast",
+          "size": 1,
+          "value_cents": 1760,
+          "willing_cents": 2400
+        },
+        {
+          "arrival": 161,
+          "minute": 11364,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "family",
+          "size": 3,
+          "value_cents": 1750,
+          "willing_cents": 1820
+        },
+        {
+          "arrival": 162,
+          "minute": 11412,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "stroller",
+          "size": 2,
+          "value_cents": 2940,
+          "willing_cents": 3200
+        },
+        {
+          "arrival": 163,
+          "minute": 11436,
+          "outcome": "admitted",
+          "price_cents": 1200,
+          "profile": "enthusiast",
+          "size": 1,
+          "value_cents": 2935,
+          "willing_cents": 2800
+        }
+      ],
+      "today": {
+        "admission_cents": 63600,
+        "groups_admitted": 25,
+        "groups_at_gate": 25,
+        "people_admitted": 53,
+        "people_at_gate": 53,
+        "turned_away_closed": 0,
+        "turned_away_over_budget": 0,
+        "turned_away_too_expensive": 0
+      },
+      "total": {
+        "admission_cents": 447600,
+        "groups_admitted": 163,
+        "groups_at_gate": 163,
+        "people_admitted": 373,
+        "people_at_gate": 373,
+        "turned_away_closed": 0,
+        "turned_away_over_budget": 0,
+        "turned_away_too_expensive": 0
+      }
+    },
+    "scenario": {
+      "digest": "fnv1a64:e9e97c9902aadd9f",
+      "id": "first-zoo",
+      "opening_focus": {
+        "x": 4,
+        "y": 7
+      },
+      "seed": 1,
+      "title": "Your first zoo"
+    },
+    "spawn_accumulator": 69,
+    "tiles": [
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "animal_care_depot",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "entrance",
+      {
+        "path": "public"
+      },
+      {
+        "path": "public"
+      },
+      {
+        "path": "public"
+      },
+      {
+        "path": "public"
+      },
+      {
+        "path": "public"
+      },
+      {
+        "path": "public"
+      },
+      {
+        "path": "public"
+      },
+      {
+        "path": "public"
+      },
+      {
+        "path": "public"
+      },
+      {
+        "path": "public"
+      },
+      {
+        "path": "public"
+      },
+      {
+        "path": "public"
+      },
+      {
+        "path": "public"
+      },
+      {
+        "path": "public"
+      },
+      {
+        "path": "public"
+      },
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      {
+        "habitat": 1
+      },
+      {
+        "habitat": 1
+      },
+      {
+        "habitat": 1
+      },
+      {
+        "habitat": 1
+      },
+      {
+        "habitat": 1
+      },
+      "grass",
+      {
+        "habitat": 2
+      },
+      {
+        "habitat": 2
+      },
+      {
+        "habitat": 2
+      },
+      {
+        "habitat": 2
+      },
+      {
+        "habitat": 2
+      },
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      {
+        "habitat": 1
+      },
+      {
+        "habitat": 1
+      },
+      {
+        "habitat": 1
+      },
+      {
+        "habitat": 1
+      },
+      {
+        "habitat": 1
+      },
+      "grass",
+      {
+        "habitat": 2
+      },
+      {
+        "habitat": 2
+      },
+      {
+        "habitat": 2
+      },
+      {
+        "habitat": 2
+      },
+      {
+        "habitat": 2
+      },
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      {
+        "habitat": 1
+      },
+      {
+        "habitat": 1
+      },
+      {
+        "habitat": 1
+      },
+      {
+        "habitat": 1
+      },
+      {
+        "habitat": 1
+      },
+      "grass",
+      {
+        "habitat": 2
+      },
+      {
+        "habitat": 2
+      },
+      {
+        "habitat": 2
+      },
+      {
+        "habitat": 2
+      },
+      {
+        "habitat": 2
+      },
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      {
+        "habitat": 1
+      },
+      {
+        "habitat": 1
+      },
+      {
+        "habitat": 1
+      },
+      {
+        "habitat": 1
+      },
+      {
+        "habitat": 1
+      },
+      "grass",
+      {
+        "habitat": 2
+      },
+      {
+        "habitat": 2
+      },
+      {
+        "habitat": 2
+      },
+      {
+        "habitat": 2
+      },
+      {
+        "habitat": 2
+      },
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      {
+        "habitat": 1
+      },
+      {
+        "habitat": 1
+      },
+      {
+        "habitat": 1
+      },
+      {
+        "habitat": 1
+      },
+      {
+        "habitat": 1
+      },
+      "grass",
+      {
+        "habitat": 2
+      },
+      {
+        "habitat": 2
+      },
+      {
+        "habitat": 2
+      },
+      {
+        "habitat": 2
+      },
+      {
+        "habitat": 2
+      },
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass",
+      "grass"
+    ],
+    "tutorial": {
+      "status": "active"
+    },
+    "unlocks": {
+      "facilities": null,
+      "species": null
+    },
+    "upkeep_accumulator": 45,
+    "visits": {
+      "groups_arrived": 163,
+      "recent": [
+        {
+          "detail": "Guest #365 needs a toilet and the park could not help.",
+          "group_id": 161,
+          "guest_id": 365,
+          "minute": 11400,
+          "reason": "needs_unmet"
+        },
+        {
+          "detail": "Guest #366 needs a toilet and the park could not help.",
+          "group_id": 161,
+          "guest_id": 366,
+          "minute": 11403,
+          "reason": "needs_unmet"
+        },
+        {
+          "detail": "Guest #367 needs a toilet and the park could not help.",
+          "group_id": 162,
+          "guest_id": 367,
+          "minute": 11433,
+          "reason": "needs_unmet"
+        },
+        {
+          "detail": "Saw 1 of the 3 habitats hoped for; no other engaging habitat is within 40 tiles.",
+          "group_id": 164,
+          "guest_id": 371,
+          "minute": 11475,
+          "reason": "no_reachable_attraction"
+        },
+        {
+          "detail": "Saw 1 of the 3 habitats hoped for; no other engaging habitat is within 40 tiles.",
+          "group_id": 164,
+          "guest_id": 372,
+          "minute": 11478,
+          "reason": "no_reachable_attraction"
+        },
+        {
+          "detail": "Guest #368 needs a toilet and the park could not help.",
+          "group_id": 163,
+          "guest_id": 368,
+          "minute": 11499,
+          "reason": "needs_unmet"
+        },
+        {
+          "detail": "Guest #369 needs a toilet and the park could not help.",
+          "group_id": 163,
+          "guest_id": 369,
+          "minute": 11502,
+          "reason": "needs_unmet"
+        },
+        {
+          "detail": "Guest #370 needs a toilet and the park could not help.",
+          "group_id": 163,
+          "guest_id": 370,
+          "minute": 11505,
+          "reason": "needs_unmet"
+        }
+      ],
+      "today": {
+        "needs_unmet": 26,
+        "no_reachable_attraction": 33,
+        "poor_value": 0,
+        "satisfied": 0,
+        "too_crowded": 0
+      },
+      "total": {
+        "needs_unmet": 112,
+        "no_reachable_attraction": 260,
+        "poor_value": 0,
+        "satisfied": 0,
+        "too_crowded": 0
+      }
+    },
+    "width": 20,
+    "work_zones": [
+      {
+        "height": 14,
+        "id": 1,
+        "width": 20,
+        "x": 0,
+        "y": 0
+      }
+    ]
+  },
+  "schema_version": 26
+}

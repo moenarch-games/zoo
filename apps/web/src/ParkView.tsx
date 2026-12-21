@@ -500,7 +500,7 @@ export default function ParkView(props: Props) {
             const heights = animalHeights
             const project = createWorldProjector(camera, viewport)
             const visibility: AnimalVisibility = (pose) => {
-              const height = (heights.get(pose.species) ?? 1) * ANIMAL_SCALE
+              const height = (heights.get(pose.species) ?? 1) * ANIMAL_SCALE * pose.scale
               const base = project([pose.x, pose.lift, pose.z])
               const top = project([pose.x, pose.lift + height, pose.z])
               const inside = (point: typeof base) =>

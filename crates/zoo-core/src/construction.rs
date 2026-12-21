@@ -953,6 +953,7 @@ impl GameState {
             care_schedule: None,
             service_gate,
             quarantine: false,
+            birth_control: false,
             utilities: super::utility::HabitatUtilities::default(),
             weather: self.effective_weather(),
         });
