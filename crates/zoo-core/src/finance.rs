@@ -807,13 +807,28 @@ impl GameState {
 
     /// A day of recurring charges at what the park has now, by ledger line.
     fn commitments(&self) -> Vec<Line> {
+        use crate::staff::StaffRole;
         let (charges, _) = self.recurring_hourly_charges();
         charges
             .iter()
+            .map(|&(category, cents)| {
+                // Wages follow each worker's shift rather than the current hour (#105).
+                let role = match category {
+                    ExpenseCategory::KeeperWages => Some(StaffRole::Keeper),
+                    ExpenseCategory::VetWages => Some(StaffRole::Vet),
+                    ExpenseCategory::JanitorWages => Some(StaffRole::Janitor),
+                    ExpenseCategory::MechanicWages => Some(StaffRole::Mechanic),
+                    _ => None,
+                };
+                let daily = role.map_or(cents.saturating_mul(24), |role| {
+                    self.projected_daily_wages_cents(role)
+                });
+                (category, daily)
+            })
             .filter(|(_, cents)| *cents > 0)
             .map(|(category, cents)| Line {
                 line: category.ledger_line(),
-                cents: cents.saturating_mul(24),
+                cents,
             })
             .collect()
     }

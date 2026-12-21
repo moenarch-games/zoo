@@ -1612,6 +1612,12 @@
         "carrying_feed": false,
         "carrying_medicine": false,
         "deliveries_completed": 12,
+        "duty": {
+          "blocked_minutes": 0,
+          "busy_minutes": 150,
+          "duty_minutes": 586,
+          "on_break": false
+        },
         "exit": null,
         "id": 1,
         "role": "keeper",
@@ -1645,11 +1651,9 @@
     "next_guest_id": 61,
     "next_habitat_id": 3,
     "next_habitat_object_id": 1,
-    "next_janitor_id": 1,
-    "next_keeper_id": 2,
     "next_litter_id": 1,
     "next_maintenance_id": 1,
-    "next_mechanic_id": 1,
+    "next_staff_id": 2,
     "next_work_zone_id": 2,
     "objectives": [
       {
@@ -2578,5 +2582,5 @@
       }
     ]
   },
-  "schema_version": 23
+  "schema_version": 24
 }

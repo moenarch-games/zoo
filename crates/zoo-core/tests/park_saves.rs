@@ -26,6 +26,7 @@ const FIXTURE_V20: &str = "tests/fixtures/save-v20.json";
 const FIXTURE_V21: &str = "tests/fixtures/save-v21.json";
 const FIXTURE_V22: &str = "tests/fixtures/save-v22.json";
 const FIXTURE_V23: &str = "tests/fixtures/save-v23.json";
+const FIXTURE_V24: &str = "tests/fixtures/save-v24.json";
 
 /// Undoes the schema 9 catalog change (#97) on a catalog document: the basic shelter's price
 /// becomes the flat shelter price again and environment content disappears.
@@ -99,6 +100,7 @@ fn content_without_education(content: &mut Value) {
 /// Undoes the schema 22 → 23 migration (#100) on a document saved straight after loading: the
 /// park loses its empty decoration list and the catalog the built-in decorations it gained.
 fn decorations_removed(value: &mut Value) {
+    staff_unified_removed(value);
     let park = value["park"].as_object_mut().unwrap();
     assert_eq!(park.remove("decorations").unwrap(), serde_json::json!([]));
     assert_eq!(park.remove("next_decoration_id").unwrap(), 1);
@@ -109,6 +111,57 @@ fn decorations_removed(value: &mut Value) {
         built_in["decorations"]
     );
     value["schema_version"] = 22.into();
+}
+
+/// Undoes the schema 23 → 24 migration (#105) on a document saved straight after loading.
+/// Older parks never dismissed anyone, so their janitors and mechanics were numbered 1..n per
+/// role: they get those IDs back, their claims follow them, the shared counter splits into the
+/// three per-role counters, and every worker loses its all-day shift and empty duty record.
+fn staff_unified_removed(value: &mut Value) {
+    let park = value["park"].as_object_mut().unwrap();
+    let next_staff = park.remove("next_staff_id").unwrap().as_u64().unwrap();
+    let duty = serde_json::json!({
+        "on_break": false,
+        "duty_minutes": 0,
+        "busy_minutes": 0,
+        "blocked_minutes": 0,
+    });
+    let shift = serde_json::json!({ "start_minute": 0, "end_minute": 1440 });
+    for keeper in park["keepers"].as_array_mut().unwrap() {
+        assert_eq!(
+            keeper.as_object_mut().unwrap().remove("duty").unwrap(),
+            duty
+        );
+    }
+    let mut restore = |list: &str| {
+        let mut map = std::collections::HashMap::new();
+        for (index, worker) in park[list].as_array_mut().unwrap().iter_mut().enumerate() {
+            let worker = worker.as_object_mut().unwrap();
+            assert_eq!(worker.remove("duty").unwrap(), duty);
+            assert_eq!(worker.remove("shift").unwrap(), shift);
+            map.insert(worker["id"].as_u64().unwrap(), index as u64 + 1);
+            worker.insert("id".to_owned(), (index as u64 + 1).into());
+        }
+        map
+    };
+    let janitors = restore("janitors");
+    let mechanics = restore("mechanics");
+    for (list, field, map) in [
+        ("litter", "assigned_janitor_id", &janitors),
+        ("facility_service", "assigned_janitor_id", &janitors),
+        ("maintenance", "assigned_mechanic_id", &mechanics),
+    ] {
+        for task in park[list].as_array_mut().unwrap() {
+            if let Some(id) = task[field].as_u64() {
+                task[field] = map[&id].into();
+            }
+        }
+    }
+    let (j, m) = (janitors.len() as u64, mechanics.len() as u64);
+    park.insert("next_keeper_id".to_owned(), (next_staff - j - m).into());
+    park.insert("next_janitor_id".to_owned(), (j + 1).into());
+    park.insert("next_mechanic_id".to_owned(), (m + 1).into());
+    value["schema_version"] = 23.into();
 }
 
 /// Undoes the schema 21 → 22 migration (#118) on a document saved straight after loading: the
@@ -809,7 +862,14 @@ fn continue_run(game: &mut ZooGame) {
         game.tick(29);
     }
     ok(game.hire_keeper());
-    ok(game.assign_keeper_zone(3, 1));
+    let keeper = json(&game.snapshot_json())["animal_care_depot"]["keepers"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()["id"]
+        .as_u64()
+        .unwrap() as u32;
+    ok(game.assign_keeper_zone(keeper, 1));
     ok(game.place_concession(10, 6, "food".to_owned()));
     for _ in 0..20 {
         game.tick(31);
@@ -909,7 +969,11 @@ fn rejected_saves_leave_the_current_park_untouched() {
         ),
         (
             "invalid_park",
-            mutate(&|v| v["park"]["next_keeper_id"] = 1.into()),
+            mutate(&|v| v["park"]["next_staff_id"] = 1.into()),
+        ),
+        (
+            "invalid_park",
+            mutate(&|v| v["park"]["janitors"][0]["id"] = v["park"]["keepers"][0]["id"].clone()),
         ),
     ];
     for (code, document) in cases {
@@ -1681,7 +1745,55 @@ fn current_fixture_park() -> ZooGame {
         })
         .expect("a grass tile takes a decoration");
     ok(game.place_decoration("tree_acacia".to_owned(), x, y, 1, -1, 3));
+    let janitor = json(&game.snapshot_json())["animal_care_depot"]["janitors"][0]["id"]
+        .as_u64()
+        .unwrap() as u32;
+    ok(game.set_staff_shift(janitor, 6 * 60, 22 * 60));
+    ok(game.hire_mechanic());
+    let mechanic = json(&game.snapshot_json())["animal_care_depot"]["mechanics"][0]["id"]
+        .as_u64()
+        .unwrap() as u32;
+    ok(game.set_staff_break(mechanic, true));
     game
+}
+
+/// Schema 23 parks numbered each role from one (#105): janitors and mechanics move after the
+/// keepers and vets, their claims follow them, and the park keeps working with one staff ID per
+/// worker and nobody's shift or wages changed.
+#[test]
+fn the_schema_v23_fixture_migrates_to_one_staff_id_per_worker() {
+    let fixture = std::fs::read_to_string(FIXTURE_V23).unwrap();
+    let original = json(&fixture);
+    let mut game = ZooGame::new();
+    ok(game.load_save(&fixture));
+    let mut saved = json(&game.save_json());
+    let mut unchanged = saved.clone();
+    staff_unified_removed(&mut unchanged);
+    assert_eq!(unchanged, original, "migration changes nothing else");
+    let park = &saved["park"];
+    let ids: Vec<u64> = ["keepers", "janitors", "mechanics"]
+        .iter()
+        .flat_map(|list| park[*list].as_array().unwrap().iter())
+        .map(|worker| worker["id"].as_u64().unwrap())
+        .collect();
+    assert_eq!(
+        ids,
+        [1, 2, 3],
+        "keepers keep their IDs; the janitor follows"
+    );
+    assert_eq!(park["next_staff_id"], 4);
+    let roster = json(&game.snapshot_json())["staff"]["roster"].clone();
+    assert_eq!(roster.as_array().unwrap().len(), 3);
+    // The second load of the migrated document is a fixed point.
+    let mut again = ZooGame::new();
+    ok(again.load_save(&game.save_json()));
+    assert_eq!(json(&again.save_json()), saved);
+    game.tick(120);
+    saved = json(&game.save_json());
+    assert_eq!(
+        saved["park"]["next_staff_id"], 4,
+        "no identity is minted by playing"
+    );
 }
 
 #[test]
@@ -1689,12 +1801,12 @@ fn the_current_schema_fixture_still_loads_unchanged() {
     if std::env::var_os("ZOO_WRITE_SAVE_FIXTURE").is_some() {
         let value = json(&current_fixture_park().save_json());
         std::fs::write(
-            FIXTURE_V23,
+            FIXTURE_V24,
             serde_json::to_string_pretty(&value).unwrap() + "\n",
         )
         .unwrap();
     }
-    let fixture = std::fs::read_to_string(FIXTURE_V23).unwrap();
+    let fixture = std::fs::read_to_string(FIXTURE_V24).unwrap();
     let saved = json(&fixture);
     let decoration = &saved["park"]["decorations"][0];
     assert_eq!(

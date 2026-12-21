@@ -189,7 +189,7 @@ const CARE_PHASE_LABELS: Record<CarePhase, string> = {
 }
 
 /** A janitor's current job: path litter or a toilet/bin service task (#101). */
-function janitorAssignment(target: Janitor["target"]) {
+export function janitorAssignment(target: Janitor["target"]) {
   if (target === null) {
     return "Idle"
   }
@@ -535,17 +535,6 @@ export function DataTable<Row>({
   )
 }
 
-type StaffRow = {
-  key: string
-  role: "Keeper" | "Vet" | "Janitor" | "Mechanic"
-  id: number
-  status: string
-  assignment: string
-  work: number
-  at: Point
-  target: JumpTarget
-}
-
 type TaskRow = {
   key: string
   task: string
@@ -565,6 +554,7 @@ export function ManagementWorkspace({
   onJump,
   onAction,
   actionLabel,
+  staff,
   prices,
   finances,
   education,
@@ -577,6 +567,8 @@ export function ManagementWorkspace({
   onJump: (target: JumpTarget, focus: Point) => void
   onAction: (alert: Alert) => void
   actionLabel: (alert: Alert) => string | null
+  /** The mixed-role staff roster (#105), composed by the app with its commands. */
+  staff: ReactNode
   /** The pricing panel (#106), composed by the app with its commands. */
   prices: ReactNode
   /** The finances panel (#115), composed by the app around the ledger table. */
@@ -595,41 +587,6 @@ export function ManagementWorkspace({
     y: habitat.y + Math.floor(habitat.height / 2),
   })
   const depot = snapshot.animal_care_depot
-  const staff: StaffRow[] = [
-    ...depot.keepers.map((keeper) => ({
-      key: `keeper:${keeper.id}`,
-      role: keeper.role === "vet" ? ("Vet" as const) : ("Keeper" as const),
-      id: keeper.id,
-      status: keeper.status,
-      assignment: keeperAssignment(keeper),
-      work: keeper.deliveries_completed,
-      at: keeper,
-      target: { kind: "keeper" as const, id: keeper.id },
-    })),
-    ...depot.janitors.map((janitor) => ({
-      key: `janitor:${janitor.id}`,
-      role: "Janitor" as const,
-      id: janitor.id,
-      status: janitor.status,
-      assignment: janitorAssignment(janitor.target),
-      work: janitor.tasks_completed,
-      at: janitor,
-      target: { kind: "depot" as const },
-    })),
-    ...depot.mechanics.map((mechanic) => ({
-      key: `mechanic:${mechanic.id}`,
-      role: "Mechanic" as const,
-      id: mechanic.id,
-      status: mechanic.status,
-      assignment:
-        mechanic.target_maintenance_id === null
-          ? "Idle"
-          : `Repair #${mechanic.target_maintenance_id}`,
-      work: mechanic.repairs_completed,
-      at: mechanic,
-      target: { kind: "depot" as const },
-    })),
-  ]
   const tasks: TaskRow[] = [
     ...snapshot.habitats.flatMap((habitat) =>
       habitat.care_jobs
@@ -806,19 +763,7 @@ export function ManagementWorkspace({
         )}
         {tab === "staff" && (
           <>
-            <DataTable
-              label="Staff"
-              rows={staff}
-              rowKey={(row) => row.key}
-              onRow={(row) => onJump(row.target, row.at)}
-              empty="No staff yet: hire keepers, janitors and mechanics at the depot."
-              columns={[
-                { key: "role", label: "Role", value: (row) => `${row.role} #${row.id}` },
-                { key: "assignment", label: "Assigned", value: (row) => row.assignment },
-                { key: "status", label: "Doing", value: (row) => row.status },
-                { key: "work", label: "Done", value: (row) => row.work, numeric: true },
-              ]}
-            />
+            {staff}
             <h3>Open tasks</h3>
             <CareBacklogSummary backlog={depot.care_backlog} />
             <DataTable
@@ -1038,7 +983,7 @@ function CareBacklogSummary({
 }
 
 /** Where a keeper works: its zone; vets work the whole park (#109). */
-function keeperAssignment(keeper: Keeper): string {
+export function keeperAssignment(keeper: Keeper): string {
   if (keeper.role === "vet") {
     return "Whole park"
   }

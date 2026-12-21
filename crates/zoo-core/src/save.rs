@@ -67,6 +67,7 @@ const MIGRATIONS: &[Migration] = &[
     v20_add_education,
     v21_add_conditions,
     v22_add_decorations,
+    v23_unify_staff,
 ];
 /// Derived, never hand-written: two PRs that each add a migration both append after the same
 /// last entry of [`MIGRATIONS`], so git refuses to merge them silently.
@@ -302,6 +303,94 @@ fn v22_add_decorations(mut value: Value) -> Result<Value, SaveError> {
 /// Schema 22 (#118) adds the park calendar's conditions. An older park keeps the fair weather it
 /// always had (no weather stream, so no events either) with both rules on; nothing was
 /// announced and every day up to tomorrow counts as already considered.
+/// Schema 24 (#105) gives every worker one park-wide staff ID. Keepers and vets keep their IDs;
+/// janitors, then mechanics, are renumbered after them in list order, and the litter, facility
+/// service and maintenance claims follow their worker. The three per-role counters become one
+/// `next_staff_id`. Janitors and mechanics gain an all-day shift, and every worker an empty
+/// duty record, so wages and scheduling are unchanged.
+fn v23_unify_staff(mut value: Value) -> Result<Value, SaveError> {
+    let invalid = |message: &str| SaveError::new("invalid_save", message.to_owned());
+    let park = value
+        .get_mut("park")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| invalid("park: missing or not an object"))?;
+    let counter = |park: &mut serde_json::Map<String, Value>, key: &str| {
+        park.remove(key)
+            .and_then(|value| value.as_u64())
+            .and_then(|value| u32::try_from(value).ok())
+            .ok_or_else(|| invalid(&format!("park/{key}: missing or not a number")))
+    };
+    let next_keeper = counter(park, "next_keeper_id")?;
+    counter(park, "next_janitor_id")?;
+    counter(park, "next_mechanic_id")?;
+    let duty = json!({
+        "on_break": false,
+        "duty_minutes": 0,
+        "busy_minutes": 0,
+        "blocked_minutes": 0,
+    });
+    let shift = json!({ "start_minute": 0, "end_minute": MINUTES_PER_DAY });
+    let mut next = next_keeper;
+    for keeper in park
+        .get_mut("keepers")
+        .and_then(Value::as_array_mut)
+        .ok_or_else(|| invalid("park/keepers: missing or not an array"))?
+    {
+        let keeper = keeper
+            .as_object_mut()
+            .ok_or_else(|| invalid("park/keepers: entry is not an object"))?;
+        let id = keeper.get("id").and_then(Value::as_u64).unwrap_or(0);
+        next = next.max(u32::try_from(id.saturating_add(1)).unwrap_or(u32::MAX));
+        keeper.insert("duty".to_owned(), duty.clone());
+    }
+    let mut renumber = |park: &mut serde_json::Map<String, Value>,
+                        list: &str|
+     -> Result<std::collections::HashMap<u64, u32>, SaveError> {
+        let mut map = std::collections::HashMap::new();
+        for worker in park
+            .get_mut(list)
+            .and_then(Value::as_array_mut)
+            .ok_or_else(|| invalid(&format!("park/{list}: missing or not an array")))?
+        {
+            let worker = worker
+                .as_object_mut()
+                .ok_or_else(|| invalid(&format!("park/{list}: entry is not an object")))?;
+            let old = worker
+                .get("id")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| invalid(&format!("park/{list}: id missing")))?;
+            map.insert(old, next);
+            worker.insert("id".to_owned(), json!(next));
+            worker.insert("shift".to_owned(), shift.clone());
+            worker.insert("duty".to_owned(), duty.clone());
+            next = next.saturating_add(1);
+        }
+        Ok(map)
+    };
+    let janitors = renumber(park, "janitors")?;
+    let mechanics = renumber(park, "mechanics")?;
+    let reassign = |park: &mut serde_json::Map<String, Value>,
+                    list: &str,
+                    field: &str,
+                    map: &std::collections::HashMap<u64, u32>| {
+        for task in park
+            .get_mut(list)
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            if let Some(old) = task.get(field).and_then(Value::as_u64) {
+                task[field] = map.get(&old).map_or(Value::Null, |id| json!(id));
+            }
+        }
+    };
+    reassign(park, "litter", "assigned_janitor_id", &janitors);
+    reassign(park, "facility_service", "assigned_janitor_id", &janitors);
+    reassign(park, "maintenance", "assigned_mechanic_id", &mechanics);
+    park.insert("next_staff_id".to_owned(), json!(next));
+    Ok(value)
+}
+
 fn v21_add_conditions(mut value: Value) -> Result<Value, SaveError> {
     let invalid = |message: &str| SaveError::new("invalid_save", message.to_owned());
     let park = value

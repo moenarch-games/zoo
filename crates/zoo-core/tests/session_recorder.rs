@@ -445,8 +445,8 @@ fn event_ring_keeps_latest_five_hundred_with_stable_entity_ids() {
     assert_eq!(bundle["entities"]["habitats"], json!([1]));
     assert_eq!(bundle["entities"]["concessions"], json!([1, 2]));
     assert_eq!(bundle["entities"]["keepers"], json!([1]));
-    assert_eq!(bundle["entities"]["janitors"], json!([1]));
-    assert_eq!(bundle["entities"]["mechanics"], json!([1]));
+    assert_eq!(bundle["entities"]["janitors"], json!([2]));
+    assert_eq!(bundle["entities"]["mechanics"], json!([3]));
 }
 
 #[test]

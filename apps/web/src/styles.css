@@ -2072,6 +2072,124 @@ button[data-plan-toggle].active {
   margin: 0;
 }
 
+/* #105: the mixed-role staff roster, its shift coverage and per-worker controls. */
+.staff-roster {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  font-size: 12px;
+}
+
+.role-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.staff-roster button,
+.staff-roster select {
+  min-height: 32px;
+  padding: 3px 10px;
+  border: 1px solid #776f52;
+  border-radius: 4px;
+  background: #f7f2df;
+  color: #26372f;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.staff-roster button[aria-pressed="true"],
+.staff-roster button.primary {
+  background: #1e5548;
+  border-color: #123c34;
+  color: #f7f2df;
+}
+
+.staff-roster button.danger {
+  background: #8c2f1f;
+  border-color: #5e1d12;
+  color: #f7f2df;
+}
+
+.staff-roster button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.staff-coverage {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.staff-coverage-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+}
+
+.staff-hours {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: 1px;
+  margin-top: 2px;
+}
+
+.staff-hours span {
+  height: 8px;
+  background: #1e5548;
+}
+
+.staff-hours span.gap {
+  background: #c2bb94;
+}
+
+.staff-coverage-warning {
+  margin: 2px 0 0;
+  color: #8c2f1f;
+  font-weight: 700;
+}
+
+.staff-wages,
+.staff-note {
+  margin: 0;
+  color: #55665d;
+}
+
+.staff-row-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.staff-row-controls input {
+  width: 22px;
+  height: 22px;
+}
+
+.staff-bulk,
+.staff-shift-form,
+.staff-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px;
+}
+
+.staff-bulk label,
+.staff-shift-form label {
+  display: grid;
+  gap: 2px;
+}
+
+.staff-editor {
+  display: grid;
+  gap: 6px;
+}
+
 /* #106: prices, the park gate, observed demand and marketing. */
 .pricing-panel {
   display: grid;

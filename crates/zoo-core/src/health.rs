@@ -451,8 +451,7 @@ impl GameState {
         ) {
             return ActionResult::error(message);
         }
-        let id = self.next_keeper_id;
-        self.next_keeper_id = self.next_keeper_id.saturating_add(1);
+        let id = self.allocate_staff_id();
         self.keepers.push(Keeper {
             id,
             role: CareRole::Vet,
@@ -465,6 +464,7 @@ impl GameState {
             exit: None,
             carrying_feed: false,
             carrying_medicine: false,
+            duty: crate::staff::StaffDuty::default(),
         });
         ActionResult::ok(format!("Vet #{id} hired at the animal-care depot"))
     }

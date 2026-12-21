@@ -66,12 +66,13 @@ fn living() -> ZooGame {
     game
 }
 
-/// The starter park with a second keeper in its zone, so one is free for a talk while the other
+/// The starter park with a second keeper (#4: the scenario hired keeper #1, janitor #2 and
+/// mechanic #3) in its zone, so one is free for a talk while the other
 /// cares for the animals.
 fn staffed() -> ZooGame {
     let mut game = living();
     ok(game.hire_keeper());
-    ok(game.assign_keeper_zone(2, 1));
+    ok(game.assign_keeper_zone(4, 1));
     game
 }
 
@@ -349,7 +350,7 @@ fn absent_staff_full_places_interruptions_and_cancellation_release_reservations(
     });
     ok(interrupted.create_work_zone(20, 0, 27, 3));
     ok(interrupted.assign_keeper_zone(1, 2));
-    ok(interrupted.assign_keeper_zone(2, 2));
+    ok(interrupted.assign_keeper_zone(4, 2));
     run_until(&mut interrupted, 120, |game| {
         !talk(game, 1)["last"].is_null()
     });

@@ -20,6 +20,7 @@ mod save;
 mod scenario;
 mod session;
 mod shape;
+mod staff;
 mod stand;
 mod tutorial;
 mod utility;
@@ -288,6 +289,8 @@ struct Keeper {
     /// A medicine kit collected from the depot by a vet, for its treatment or being walked
     /// back (#109).
     carrying_medicine: bool,
+    /// Break state and today's duty counters (#105).
+    duty: staff::StaffDuty,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -298,6 +301,9 @@ struct Janitor {
     y: u32,
     target: Option<JanitorTarget>,
     tasks_completed: u32,
+    /// Daily shift, break state and today's duty counters (#105).
+    shift: staff::StaffShift,
+    duty: staff::StaffDuty,
 }
 
 /// The one cleanup job a janitor is walking to (#101).
@@ -327,6 +333,9 @@ struct Mechanic {
     y: u32,
     target_maintenance_id: Option<u32>,
     repairs_completed: u32,
+    /// Daily shift, break state and today's duty counters (#105).
+    shift: staff::StaffShift,
+    duty: staff::StaffDuty,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -957,10 +966,9 @@ struct GameState {
     minute_of_day: u32,
     next_habitat_id: u32,
     next_concession_id: u32,
-    next_keeper_id: u32,
-    next_janitor_id: u32,
+    /// Keepers, vets, janitors and mechanics share one ID namespace (#105); never reused.
+    next_staff_id: u32,
     next_litter_id: u32,
-    next_mechanic_id: u32,
     next_maintenance_id: u32,
     next_facility_service_id: u32,
     next_guest_id: u32,
@@ -1082,10 +1090,8 @@ impl GameState {
             minute_of_day: 9 * 60,
             next_habitat_id: 1,
             next_concession_id: 1,
-            next_keeper_id: 1,
-            next_janitor_id: 1,
+            next_staff_id: 1,
             next_litter_id: 1,
-            next_mechanic_id: 1,
             next_maintenance_id: 1,
             next_facility_service_id: 1,
             next_guest_id: 1,
@@ -1202,8 +1208,7 @@ impl GameState {
         ) {
             return ActionResult::error(message);
         }
-        let id = self.next_keeper_id;
-        self.next_keeper_id = self.next_keeper_id.saturating_add(1);
+        let id = self.allocate_staff_id();
         self.keepers.push(Keeper {
             id,
             role: care::CareRole::Keeper,
@@ -1216,6 +1221,7 @@ impl GameState {
             exit: None,
             carrying_feed: false,
             carrying_medicine: false,
+            duty: staff::StaffDuty::default(),
         });
         ActionResult::ok(format!("Keeper #{id} hired at the animal-care depot"))
     }
@@ -1248,14 +1254,15 @@ impl GameState {
         ) {
             return ActionResult::error(message);
         }
-        let id = self.next_janitor_id;
-        self.next_janitor_id = self.next_janitor_id.saturating_add(1);
+        let id = self.allocate_staff_id();
         self.janitors.push(Janitor {
             id,
             x: spawn.x,
             y: spawn.y,
             target: None,
             tasks_completed: 0,
+            shift: staff::StaffShift::default(),
+            duty: staff::StaffDuty::default(),
         });
         ActionResult::ok(format!(
             "Janitor #{id} hired at the central operations depot"
@@ -1274,14 +1281,15 @@ impl GameState {
         ) {
             return ActionResult::error(message);
         }
-        let id = self.next_mechanic_id;
-        self.next_mechanic_id = self.next_mechanic_id.saturating_add(1);
+        let id = self.allocate_staff_id();
         self.mechanics.push(Mechanic {
             id,
             x: spawn.x,
             y: spawn.y,
             target_maintenance_id: None,
             repairs_completed: 0,
+            shift: staff::StaffShift::default(),
+            duty: staff::StaffDuty::default(),
         });
         ActionResult::ok(format!(
             "Mechanic #{id} hired at the central operations depot"
@@ -1374,6 +1382,7 @@ impl GameState {
                 self.visits.today = visit::ExitCounts::default();
                 self.pricing.today = pricing::GateCounts::default();
                 self.education.today = education::Counts::default();
+                self.start_staff_day();
                 for stand in &mut self.concessions {
                     stand.sales_today = 0;
                     if let Some(ops) = stand.stand.as_mut() {
@@ -1416,6 +1425,8 @@ impl GameState {
             {
                 self.advance_concession_maintenance();
             }
+            // Workers whose shift ended or who went on a break hand their jobs back (#105).
+            self.hand_off_off_duty_staff();
             self.advance_care_jobs();
 
             if self
@@ -1442,6 +1453,7 @@ impl GameState {
             self.advance_viewing();
             self.advance_education();
             self.advance_groups();
+            self.record_staff_duty();
             self.update_alerts();
         }
     }
@@ -1512,23 +1524,24 @@ impl GameState {
             ordered(
                 "keeper",
                 self.keepers.iter().map(|k| k.id),
-                self.next_keeper_id,
+                self.next_staff_id,
             )
         })
         .or_else(|| {
             ordered(
                 "janitor",
                 self.janitors.iter().map(|j| j.id),
-                self.next_janitor_id,
+                self.next_staff_id,
             )
         })
         .or_else(|| {
             ordered(
                 "mechanic",
                 self.mechanics.iter().map(|m| m.id),
-                self.next_mechanic_id,
+                self.next_staff_id,
             )
         })
+        .or_else(|| self.staff_violation())
         .or_else(|| {
             ordered(
                 "care job",
@@ -1982,7 +1995,9 @@ impl GameState {
     /// service share one queue, litter first within a minute, then by ID.
     fn assign_janitor_tasks(&mut self) {
         for janitor_index in 0..self.janitors.len() {
-            if self.janitors[janitor_index].target.is_some() {
+            if self.janitors[janitor_index].target.is_some()
+                || !self.janitors[janitor_index].on_duty(self.minute_of_day)
+            {
                 continue;
             }
             let janitor_position = Position {
@@ -2069,6 +2084,7 @@ impl GameState {
                 continue;
             };
             let Some(route) = self.path_between(Mover::Staff, current, goal) else {
+                self.janitors[janitor_index].duty.note_blocked();
                 continue;
             };
             if route.len() <= 1 {
@@ -2248,13 +2264,20 @@ impl GameState {
                 continue;
             }
             self.note_route_invalidated();
-            let mechanic_id = self.mechanics[mechanic_index].id;
-            self.mechanics[mechanic_index].target_maintenance_id = None;
-            if let Some(task) = self.maintenance.iter_mut().find(|task| task.id == task_id)
-                && task.assigned_mechanic_id == Some(mechanic_id)
-            {
-                task.assigned_mechanic_id = None;
-            }
+            self.drop_mechanic_target(mechanic_index);
+        }
+    }
+
+    /// Clears a mechanic's repair and the repair's claim on that mechanic.
+    fn drop_mechanic_target(&mut self, mechanic_index: usize) {
+        let mechanic_id = self.mechanics[mechanic_index].id;
+        let Some(task_id) = self.mechanics[mechanic_index].target_maintenance_id.take() else {
+            return;
+        };
+        if let Some(task) = self.maintenance.iter_mut().find(|task| task.id == task_id)
+            && task.assigned_mechanic_id == Some(mechanic_id)
+        {
+            task.assigned_mechanic_id = None;
         }
     }
 
@@ -2263,6 +2286,7 @@ impl GameState {
             if self.mechanics[mechanic_index]
                 .target_maintenance_id
                 .is_some()
+                || !self.mechanics[mechanic_index].on_duty(self.minute_of_day)
             {
                 continue;
             }
@@ -2362,6 +2386,7 @@ impl GameState {
                 continue;
             };
             let Some(route) = self.path_between(Mover::Staff, current, target) else {
+                self.mechanics[mechanic_index].duty.note_blocked();
                 continue;
             };
             if route.len() <= 1 {
@@ -2412,17 +2437,13 @@ impl GameState {
             .fold(0_i64, |total, stand| {
                 total.saturating_add(stand.definition.hourly_upkeep_cents)
             });
-        let vets = self.vet_count();
-        let keeper_wages = times(
-            self.keepers.len() - vets,
-            balance.staff.keeper.hourly_wage_cents,
-        );
-        let vet_wages = times(vets, balance.staff.vet.hourly_wage_cents);
-        let janitor_wages = times(self.janitors.len(), balance.staff.janitor.hourly_wage_cents);
-        let mechanic_wages = times(
-            self.mechanics.len(),
-            balance.staff.mechanic.hourly_wage_cents,
-        );
+        // Workers are paid for each hourly charge inside their shift (#105).
+        let wages =
+            |role: staff::StaffRole| times(self.paid_workers(role), self.hourly_wage_cents(role));
+        let keeper_wages = wages(staff::StaffRole::Keeper);
+        let vet_wages = wages(staff::StaffRole::Vet);
+        let janitor_wages = wages(staff::StaffRole::Janitor);
+        let mechanic_wages = wages(staff::StaffRole::Mechanic);
         let stand_wages = self.vendor_wages();
         let vendor_wages = stand_wages
             .iter()
@@ -3081,6 +3102,11 @@ impl GameState {
     }
 
     fn janitor_status(&self, janitor: &Janitor) -> String {
+        if let Some(status) =
+            staff::off_duty_status(janitor.shift, janitor.duty, self.minute_of_day)
+        {
+            return status;
+        }
         let now = self.absolute_minute();
         match janitor.target {
             Some(JanitorTarget::Litter(litter_id)) => {
@@ -3188,6 +3214,11 @@ impl GameState {
     }
 
     fn mechanic_status(&self, mechanic: &Mechanic) -> String {
+        if let Some(status) =
+            staff::off_duty_status(mechanic.shift, mechanic.duty, self.minute_of_day)
+        {
+            return status;
+        }
         if let Some(task_id) = mechanic.target_maintenance_id
             && let Some(task) = self.maintenance.iter().find(|task| task.id == task_id)
         {
@@ -3563,6 +3594,7 @@ impl GameState {
             habitats,
             concessions,
             animal_care_depot: self.animal_care_depot_view(),
+            staff: self.staff_roster_view(),
             animals: self.animal_views(),
             guests,
             litter: self
@@ -3981,6 +4013,8 @@ struct Snapshot {
     tiles: Vec<TileView>,
     habitats: Vec<HabitatView>,
     concessions: Vec<ConcessionView>,
+    /// The mixed-role roster, shift coverage and projected wages (#105).
+    staff: staff::StaffRosterView,
     animal_care_depot: AnimalCareDepotView,
     animals: Vec<AnimalView>,
     guests: Vec<GuestView>,
@@ -4342,6 +4376,23 @@ impl ZooGame {
             "assign_keeper_zone" => {
                 self.assign_keeper_zone(number("keeper_id")?, number("zone_id")?)
             }
+            "assign_staff_zone" => {
+                let ids = args["staff_ids"]
+                    .as_array()
+                    .ok_or_else(|| format!("{kind}: missing staff_ids"))?
+                    .iter()
+                    .map(|value| value.as_u64().and_then(|value| u32::try_from(value).ok()))
+                    .collect::<Option<Vec<u32>>>()
+                    .ok_or_else(|| format!("{kind}: staff_ids must be staff IDs"))?;
+                self.assign_staff_zone(ids, number("zone_id")?)
+            }
+            "set_staff_shift" => self.set_staff_shift(
+                number("staff_id")?,
+                number("start_minute")?,
+                number("end_minute")?,
+            ),
+            "set_staff_break" => self.set_staff_break(number("staff_id")?, flag("on_break")?),
+            "dismiss_staff" => self.dismiss_staff(number("staff_id")?),
             "skip_tutorial" => self.skip_tutorial(),
             "restart_tutorial" => self.restart_tutorial(),
             "inject_fault" => self.inject_fault(&text("kind")?),
@@ -5260,6 +5311,40 @@ impl ZooGame {
         self.command("assign_keeper_zone", args, |state| {
             state.assign_keeper_zone(keeper_id, zone_id)
         })
+    }
+
+    /// Moves several keepers into one work zone at once (#105).
+    pub fn assign_staff_zone(&mut self, staff_ids: Vec<u32>, zone_id: u32) -> String {
+        let args = serde_json::json!({ "staff_ids": staff_ids, "zone_id": zone_id });
+        self.command("assign_staff_zone", args, |state| {
+            state.assign_staff_zone(&staff_ids, zone_id)
+        })
+    }
+
+    /// Sets a keeper's, janitor's or mechanic's daily shift in minutes of the day (#105).
+    pub fn set_staff_shift(&mut self, staff_id: u32, start_minute: u32, end_minute: u32) -> String {
+        let args = serde_json::json!({
+            "staff_id": staff_id,
+            "start_minute": start_minute,
+            "end_minute": end_minute,
+        });
+        self.command("set_staff_shift", args, |state| {
+            state.set_staff_shift(staff_id, start_minute, end_minute)
+        })
+    }
+
+    /// Sends a worker on a break or back on duty (#105).
+    pub fn set_staff_break(&mut self, staff_id: u32, on_break: bool) -> String {
+        let args = serde_json::json!({ "staff_id": staff_id, "on_break": on_break });
+        self.command("set_staff_break", args, |state| {
+            state.set_staff_break(staff_id, on_break)
+        })
+    }
+
+    /// Dismisses a worker; its job is handed back first (#105).
+    pub fn dismiss_staff(&mut self, staff_id: u32) -> String {
+        let args = serde_json::json!({ "staff_id": staff_id });
+        self.command("dismiss_staff", args, |state| state.dismiss_staff(staff_id))
     }
 
     /// Hides the keeper-training checklist; it never changes park state.
@@ -7373,6 +7458,9 @@ mod tests {
     }
     mod circulation {
         include!("circulation_tests.rs");
+    }
+    mod staff_roster {
+        include!("staff_tests.rs");
     }
     mod visits {
         include!("visit_tests.rs");
