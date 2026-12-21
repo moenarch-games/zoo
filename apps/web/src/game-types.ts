@@ -193,8 +193,12 @@ export type Habitat = Point & {
   social_score: number
   space_score: number
   welfare_status: string
+  /** Food portions at the feeding station; only animals eating use them up (#107). */
   food: number
+  /** Trough water, used when no reachable water tile is free (#107). */
   water: number
+  /** Where animals eat, the trough stands and they wait when nothing is reachable (#107). */
+  feeding_station: Point
   cleanliness: number
   /** Terrain, elevation, shelters and enrichment, and what the layout offers (#97). */
   environment: HabitatEnvironment
@@ -330,7 +334,22 @@ export type ArrivalPreview = {
   source: HabitatEffect | null
 }
 
-export type AnimalActivity = "walking" | "resting"
+/** zoo-core's stable activity keys (#96, #107). */
+export type AnimalActivity =
+  | "walking"
+  | "resting"
+  | "going_to_eat"
+  | "going_to_drink"
+  | "going_to_shelter"
+  | "going_to_play"
+  | "joining_companion"
+  | "seeking_food"
+  | "seeking_water"
+  | "eating"
+  | "drinking"
+  | "sheltering"
+  | "playing"
+  | "socialising"
 
 /** One individual animal (#96); every field is authoritative zoo-core state. */
 export type Animal = Point & {
@@ -342,9 +361,17 @@ export type Animal = Point & {
   life_stage: "adult"
   arrived_day: number
   activity: AnimalActivity
+  /** What it is doing and why, worded by zoo-core. */
+  activity_detail: string
+  /** Whether it is walking this step (strolling or heading to a reserved place). */
+  moving: boolean
   /** Where a walking animal is heading. */
   target: Point | null
   energy: number
+  /** 0–100 (#107): it goes to eat at 40. */
+  hunger: number
+  /** 0–100 (#107): it goes to drink at 40. */
+  thirst: number
   /** Its species' welfare in its habitat (#108). */
   welfare: number
   /** Presentation-only variation: tile offset and animation phase. */

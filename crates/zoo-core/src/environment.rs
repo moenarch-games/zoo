@@ -118,7 +118,7 @@ impl Environment {
     }
 }
 
-fn neighbours(tile: Position) -> impl Iterator<Item = Position> {
+pub(crate) fn neighbours(tile: Position) -> impl Iterator<Item = Position> {
     [(0i64, -1i64), (1, 0), (0, 1), (-1, 0)]
         .into_iter()
         .filter_map(move |(dx, dy)| {
@@ -541,7 +541,8 @@ impl Habitat {
 
     /// The welfare parts of one resident species (#108). Its social group counts only its own
     /// animals; usable land, shelter and enrichment are shared with every resident that needs
-    /// them; feed, water and cleanliness are the habitat's one pool; ground cover and water are
+    /// them; food and water score its own animals' hunger and thirst (#107), while the feed
+    /// stock, trough and cleanliness are one pool; ground cover and water are
     /// judged against this species' own requirements.
     pub(crate) fn species_parts(
         &self,
@@ -549,6 +550,9 @@ impl Habitat {
         assessment: &Assessment,
     ) -> Vec<Contribution> {
         let animals = self.animal_count();
+        // Food and water are the animals' own hunger and thirst (#107).
+        let food = self.food_part_of(&species.key);
+        let water = self.water_part_of(&species.key);
         let mut parts = vec![
             part(
                 "social",
@@ -573,20 +577,8 @@ impl Habitat {
                     self.required_space()
                 ),
             ),
-            part(
-                "food",
-                "Food",
-                1,
-                self.food_score(),
-                format!("Feed level {}", self.food),
-            ),
-            part(
-                "water",
-                "Drinking water",
-                1,
-                self.water_score(),
-                format!("Trough level {}", self.water),
-            ),
+            part("food", "Food", 1, food.0, food.1),
+            part("water", "Drinking water", 1, water.0, water.1),
             part(
                 "cleanliness",
                 "Cleanliness",

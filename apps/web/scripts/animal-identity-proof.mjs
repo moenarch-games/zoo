@@ -252,11 +252,11 @@ export async function runAnimalIdentityAcceptance(context) {
   assert(await clickButton("1×"), "#141: play control missing")
   await waitFor(
     "a walking animal",
-    `JSON.parse(window.__zooSimulation.snapshotJson()).animals.some((a) => a.activity === 'walking' && window.__zooParkView.animalPoint(a.id)?.visible)`,
+    `JSON.parse(window.__zooSimulation.snapshotJson()).animals.some((a) => a.moving && window.__zooParkView.animalPoint(a.id)?.visible)`,
     200,
   )
   const walker = await evaluate(
-    `JSON.parse(window.__zooSimulation.snapshotJson()).animals.find((a) => a.activity === 'walking' && window.__zooParkView.animalPoint(a.id)?.visible).id`,
+    `JSON.parse(window.__zooSimulation.snapshotJson()).animals.find((a) => a.moving && window.__zooParkView.animalPoint(a.id)?.visible).id`,
   )
   // Picked while paused so the click cannot miss a moving animal, then followed while it walks.
   assert(await clickButton("Ⅱ"), "#141: pause control missing")

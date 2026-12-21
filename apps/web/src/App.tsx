@@ -36,6 +36,7 @@ import type {
   BudgetEvaluation,
   Alert,
   Animal,
+  AnimalActivity,
   AlertAction,
   ArrivalPreview,
   CareCategory,
@@ -1659,7 +1660,7 @@ export default function App() {
     const picked = snapshot?.animals.find((animal) => animal.id === animalId)
     setAnimalName(picked?.name ?? "")
     if (picked) {
-      inform(`${picked.name} selected · ${picked.activity}`)
+      inform(`${picked.name} selected · ${picked.activity_detail}`)
     }
   }
 
@@ -3540,7 +3541,7 @@ export default function App() {
                                 #{animal.id} ·{" "}
                                 {selectedHabitat.residents.length > 1 &&
                                   `${speciesLabel(animal.species, snapshot.species_catalog)} · `}
-                                {animal.activity}
+                                {ANIMAL_ACTIVITY_LABELS[animal.activity]}
                               </small>
                             </button>
                           </li>
@@ -4627,6 +4628,24 @@ function ObjectiveChecklist({
   )
 }
 
+/** Short words for zoo-core's activity keys (#107); the inspector shows zoo-core's own detail. */
+const ANIMAL_ACTIVITY_LABELS: Record<AnimalActivity, string> = {
+  walking: "Walking",
+  resting: "Resting",
+  going_to_eat: "Going to eat",
+  going_to_drink: "Going to drink",
+  going_to_shelter: "Going to shelter",
+  going_to_play: "Going to play",
+  joining_companion: "Joining a companion",
+  seeking_food: "Looking for food",
+  seeking_water: "Looking for water",
+  eating: "Eating",
+  drinking: "Drinking",
+  sheltering: "Sheltering",
+  playing: "Playing",
+  socialising: "Socialising",
+}
+
 /**
  * The compact watch label of a followed animal (#141): zoo-core's name and current activity, a
  * deliberate route to the inspector and an explicit way to stop following (also Escape or a pan).
@@ -4644,7 +4663,7 @@ function AnimalWatch({
   onDetails: () => void
   onStop: () => void
 }) {
-  const activity = animal.activity === "walking" ? "Walking" : "Resting"
+  const activity = ANIMAL_ACTIVITY_LABELS[animal.activity]
   return (
     <div
       className="animal-watch bevel"
@@ -4701,10 +4720,7 @@ function AnimalInspector({
   /** Moving or rehoming the animal (#108). */
   children: ReactNode
 }) {
-  let activity = "Resting"
-  if (animal.activity === "walking") {
-    activity = animal.target ? `Walking to (${animal.target.x}, ${animal.target.y})` : "Walking"
-  }
+  const activity = animal.activity_detail
   // The animal's own species group in its habitat (#108).
   const group = habitat?.residents.find((resident) => resident.species === animal.species)
   return (
@@ -4765,11 +4781,13 @@ function AnimalInspector({
         </dl>
         <h3>Own needs</h3>
         <NeedBar label="Energy" value={animal.energy} />
+        <NeedBar label="Hunger" value={animal.hunger} badWhenHigh />
+        <NeedBar label="Thirst" value={animal.thirst} badWhenHigh />
         {habitat && (
           <>
             <h3>Shared with habitat #{habitat.id}</h3>
-            <NeedBar label="Food" value={habitat.food} />
-            <NeedBar label="Water" value={habitat.water} />
+            <NeedBar label="Feed stock" value={habitat.food} />
+            <NeedBar label="Trough" value={habitat.water} />
             <NeedBar label="Cleanliness" value={habitat.cleanliness} />
             <NeedBar label="Social fit" value={group?.social_score ?? habitat.social_score} />
             <NeedBar label="Space fit" value={habitat.space_score} />

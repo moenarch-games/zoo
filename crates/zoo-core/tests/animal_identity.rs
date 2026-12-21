@@ -66,6 +66,8 @@ fn trajectory(game: &mut ZooGame, id: u64) -> Vec<Value> {
     seen
 }
 
+/// Housemates change what an animal chooses (#107: shared places, companions), but never its
+/// identity or seed; animals of another habitat never change its movement at all.
 #[test]
 fn other_animals_never_change_an_animals_identity_seed_or_movement() {
     let mut alone = meadow();
@@ -85,7 +87,19 @@ fn other_animals_never_change_an_animals_identity_seed_or_movement() {
         .map(|a| a["id"].as_u64().unwrap())
         .collect();
     assert_eq!(ids, [1, 2, 3]);
-    assert_eq!(trajectory(&mut alone, 1), trajectory(&mut crowded, 1));
+    let identity =
+        |animal: Value| serde_json::json!([animal["name"], animal["sex"], animal["cosmetic_seed"]]);
+    assert_eq!(identity(animal(&alone, 1)), identity(animal(&crowded, 1)));
+
+    let mut neighbours = meadow();
+    ok(neighbours.adopt(1, "capybara".to_owned()));
+    for x in 11..=16 {
+        neighbours.place_path(x, 7);
+    }
+    ok(neighbours.place_habitat_rect(12, 8, 16, 12));
+    ok(neighbours.adopt(2, "capybara".to_owned()));
+    ok(neighbours.adopt(2, "capybara".to_owned()));
+    assert_eq!(trajectory(&mut alone, 1), trajectory(&mut neighbours, 1));
 }
 
 #[test]
@@ -119,9 +133,14 @@ fn animals_walk_and_rest_only_inside_a_non_rectangular_habitat() {
             assert!(animal["energy"].as_u64().unwrap() <= 100);
         }
     }
-    assert_eq!(
-        activities,
-        HashSet::from(["walking".to_owned(), "resting".to_owned()])
+    // A bare enclosure without water or furniture: wander, rest, socialise, and eat and drink
+    // at the feeding station's trough (#107).
+    for expected in ["walking", "resting", "eating", "drinking"] {
+        assert!(activities.contains(expected), "{expected}: {activities:?}");
+    }
+    assert!(
+        !activities.contains("sheltering") && !activities.contains("playing"),
+        "nothing to shelter in or play with: {activities:?}"
     );
     assert!(moved.len() > 4, "animals move between tiles");
 }

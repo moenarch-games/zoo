@@ -27,6 +27,7 @@ const FIXTURE_V21: &str = "tests/fixtures/save-v21.json";
 const FIXTURE_V22: &str = "tests/fixtures/save-v22.json";
 const FIXTURE_V23: &str = "tests/fixtures/save-v23.json";
 const FIXTURE_V24: &str = "tests/fixtures/save-v24.json";
+const FIXTURE_V25: &str = "tests/fixtures/save-v25.json";
 
 /// Undoes the schema 9 catalog change (#97) on a catalog document: the basic shelter's price
 /// becomes the flat shelter price again and environment content disappears.
@@ -88,6 +89,13 @@ fn content_without_utilities(content: &mut Value) {
     }
 }
 
+/// The catalog without species behaviour profiles (#107).
+fn content_without_behavior(content: &mut Value) {
+    for species in content["species"].as_array_mut().unwrap() {
+        species.as_object_mut().unwrap().remove("behavior");
+    }
+}
+
 /// The catalog without the education sign or sourced facts (#116).
 fn content_without_education(content: &mut Value) {
     content["facilities"]
@@ -113,11 +121,45 @@ fn decorations_removed(value: &mut Value) {
     value["schema_version"] = 22.into();
 }
 
+/// Undoes the schema 24 → 25 migration (#107) on a document saved straight after loading: every
+/// species definition loses the built-in behaviour profile of its key and every animal its
+/// (still zero) hunger and thirst.
+fn animal_routines_removed(value: &mut Value) {
+    let built_in: Value = serde_json::from_str(include_str!("../content/catalog.json")).unwrap();
+    let profile = |key: &Value| {
+        built_in["species"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|species| &species["key"] == key)
+            .unwrap()["behavior"]
+            .clone()
+    };
+    for species in value["content"]["species"].as_array_mut().unwrap() {
+        let removed = species.as_object_mut().unwrap().remove("behavior").unwrap();
+        assert_eq!(removed, profile(&species["key"]));
+    }
+    for habitat in value["park"]["habitats"].as_array_mut().unwrap() {
+        for resident in habitat["residents"].as_array_mut().unwrap() {
+            let species = &mut resident["species"];
+            let removed = species.as_object_mut().unwrap().remove("behavior").unwrap();
+            assert_eq!(removed, profile(&species["key"]));
+        }
+        for animal in habitat["animals"].as_array_mut().unwrap() {
+            let animal = animal.as_object_mut().unwrap();
+            assert_eq!(animal.remove("hunger").unwrap(), 0);
+            assert_eq!(animal.remove("thirst").unwrap(), 0);
+        }
+    }
+    value["schema_version"] = 24.into();
+}
+
 /// Undoes the schema 23 → 24 migration (#105) on a document saved straight after loading.
 /// Older parks never dismissed anyone, so their janitors and mechanics were numbered 1..n per
 /// role: they get those IDs back, their claims follow them, the shared counter splits into the
 /// three per-role counters, and every worker loses its all-day shift and empty duty record.
 fn staff_unified_removed(value: &mut Value) {
+    animal_routines_removed(value);
     let park = value["park"].as_object_mut().unwrap();
     let next_staff = park.remove("next_staff_id").unwrap().as_u64().unwrap();
     let duty = serde_json::json!({
@@ -735,6 +777,7 @@ fn fences_from_content(value: &mut Value) {
     content_without_health(&mut built_in);
     content_without_utilities(&mut built_in);
     content_without_education(&mut built_in);
+    content_without_behavior(&mut built_in);
     built_in.as_object_mut().unwrap().remove("decorations");
     let wooden = built_in["fences"][0].clone();
     assert_eq!(wooden["key"], "wooden_rail");
@@ -1796,18 +1839,56 @@ fn the_schema_v23_fixture_migrates_to_one_staff_id_per_worker() {
     );
 }
 
+/// Schema 24 animals had no needs or routine (#107): their species gain the built-in profiles,
+/// the animals start sated and watered, and the park plays on with autonomous routines.
+#[test]
+fn the_schema_v24_fixture_migrates_to_animal_routines() {
+    let fixture = std::fs::read_to_string(FIXTURE_V24).unwrap();
+    let original = json(&fixture);
+    let mut game = ZooGame::new();
+    ok(game.load_save(&fixture));
+    let saved = json(&game.save_json());
+    let mut unchanged = saved.clone();
+    animal_routines_removed(&mut unchanged);
+    assert_eq!(unchanged, original, "migration changes nothing else");
+    let mut again = ZooGame::new();
+    ok(again.load_save(&game.save_json()));
+    assert_eq!(json(&again.save_json()), saved, "a fixed point");
+    game.tick(6 * 60);
+    let animals = json(&game.snapshot_json())["animals"].clone();
+    assert!(
+        animals
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|animal| animal["hunger"].as_u64() > Some(0)),
+        "migrated animals get hungry"
+    );
+}
+
 #[test]
 fn the_current_schema_fixture_still_loads_unchanged() {
     if std::env::var_os("ZOO_WRITE_SAVE_FIXTURE").is_some() {
         let value = json(&current_fixture_park().save_json());
         std::fs::write(
-            FIXTURE_V24,
+            FIXTURE_V25,
             serde_json::to_string_pretty(&value).unwrap() + "\n",
         )
         .unwrap();
     }
-    let fixture = std::fs::read_to_string(FIXTURE_V24).unwrap();
+    let fixture = std::fs::read_to_string(FIXTURE_V25).unwrap();
     let saved = json(&fixture);
+    assert!(
+        saved["park"]["habitats"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|habitat| habitat["animals"].as_array().unwrap())
+            .any(
+                |animal| animal["hunger"].as_u64() > Some(0) && animal["thirst"].as_u64() > Some(0)
+            ),
+        "the fixture holds animals with needs (#107)"
+    );
     let decoration = &saved["park"]["decorations"][0];
     assert_eq!(
         decoration["key"], "tree_acacia",

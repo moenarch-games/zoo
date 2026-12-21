@@ -441,7 +441,8 @@ fn eventful_day(reload_at: Option<u32>) -> String {
         crates.check(&game);
     }
     assert!(
-        crates.consumed.len() >= 4,
+        // Animals eat the stock down at their own pace (#107), so a day needs fewer crates.
+        crates.consumed.len() >= 2,
         "{} feedings",
         crates.consumed.len()
     );

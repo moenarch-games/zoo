@@ -68,6 +68,7 @@ const MIGRATIONS: &[Migration] = &[
     v21_add_conditions,
     v22_add_decorations,
     v23_unify_staff,
+    v24_add_animal_routines,
 ];
 /// Derived, never hand-written: two PRs that each add a migration both append after the same
 /// last entry of [`MIGRATIONS`], so git refuses to merge them silently.
@@ -270,6 +271,72 @@ fn v17_add_animal_health(mut value: Value) -> Result<Value, SaveError> {
             "medicine_expense_cents",
         ] {
             ledger.insert(field.to_owned(), json!(0));
+        }
+    }
+    Ok(value)
+}
+
+/// Schema 25 (#107) gives animals a daily routine. Every species definition, in the embedded
+/// catalog and in each habitat's owned resident copies, gains the built-in behaviour profile of
+/// its key (a species the built-in catalog does not know gains the plainest valid routine), and
+/// every animal starts sated and watered. Walking and resting animals keep their activity.
+fn v24_add_animal_routines(mut value: Value) -> Result<Value, SaveError> {
+    let invalid = |message: &str| SaveError::new("invalid_save", message.to_owned());
+    let built_in = Catalog::parse(content::DEFAULT_DOCUMENT).expect("valid built-in catalog");
+    let profile = |species: &mut Value, at: &str| -> Result<(), SaveError> {
+        let species = species
+            .as_object_mut()
+            .ok_or_else(|| invalid(&format!("{at}: entry is not an object")))?;
+        let key = species
+            .get("key")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let behavior = built_in
+            .species
+            .iter()
+            .find(|known| known.key == key)
+            .map_or(content::BehaviorProfile::PLAIN, |known| known.behavior);
+        species.insert(
+            "behavior".to_owned(),
+            serde_json::to_value(behavior).expect("behavior serialization"),
+        );
+        Ok(())
+    };
+    for species in value
+        .pointer_mut("/content/species")
+        .and_then(Value::as_array_mut)
+        .ok_or_else(|| invalid("content/species: missing or not an array"))?
+    {
+        profile(species, "content/species")?;
+    }
+    for habitat in value
+        .pointer_mut("/park/habitats")
+        .and_then(Value::as_array_mut)
+        .ok_or_else(|| invalid("park/habitats: missing or not an array"))?
+    {
+        let habitat = habitat
+            .as_object_mut()
+            .ok_or_else(|| invalid("park/habitats: entry is not an object"))?;
+        for resident in habitat
+            .get_mut("residents")
+            .and_then(Value::as_array_mut)
+            .ok_or_else(|| invalid("park/habitats/residents: missing or not an array"))?
+        {
+            let species = resident
+                .get_mut("species")
+                .ok_or_else(|| invalid("park/habitats/residents: species missing"))?;
+            profile(species, "park/habitats/residents/species")?;
+        }
+        for animal in habitat
+            .get_mut("animals")
+            .and_then(Value::as_array_mut)
+            .ok_or_else(|| invalid("park/habitats/animals: missing or not an array"))?
+        {
+            let animal = animal
+                .as_object_mut()
+                .ok_or_else(|| invalid("park/habitats/animals: entry is not an object"))?;
+            animal.insert("hunger".to_owned(), json!(0));
+            animal.insert("thirst".to_owned(), json!(0));
         }
     }
     Ok(value)
@@ -1446,6 +1513,8 @@ fn v6_to_v7(mut value: Value) -> Result<Value, SaveError> {
                     ),
                     activity: animal::Activity::Resting { until_minute: now },
                     energy: 100,
+                    hunger: 0,
+                    thirst: 0,
                     decisions: 0,
                     health: crate::health::Health::default(),
                 });
@@ -1454,10 +1523,13 @@ fn v6_to_v7(mut value: Value) -> Result<Value, SaveError> {
         }
         let mut animals =
             serde_json::to_value(animals).expect("animal serialization is infallible");
-        // Schema 7 animals had no health record; schema 18 adds it (#109).
+        // Schema 7 animals had no health record or needs; schemas 18 (#109) and 25 (#107)
+        // add them.
         for animal in animals.as_array_mut().into_iter().flatten() {
             if let Some(animal) = animal.as_object_mut() {
                 animal.remove("health");
+                animal.remove("hunger");
+                animal.remove("thirst");
             }
         }
         habitat.insert("animals".to_owned(), animals);
