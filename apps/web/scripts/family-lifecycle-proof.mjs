@@ -67,13 +67,23 @@ export async function runFamilyLifecycleAcceptance(context) {
     `[...document.querySelectorAll('.library-slots > li')].some((item) => item.dataset.slot === ${JSON.stringify(name)})`,
     60,
   )
-  await evaluate(`(() => {
-    const item = [...document.querySelectorAll('.library-slots > li')].find((entry) => entry.dataset.slot === ${JSON.stringify(name)})
-    ;[...(item?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'Load')?.click()
-  })()`)
-  await sleep(200)
-  await evaluate(`[...document.querySelectorAll('${MENU} button')].find((b) => b.textContent === 'Discard changes')?.click()`)
-  await waitFor("the park", `(document.querySelector('.message')?.textContent ?? '').startsWith('Park loaded')`, 100)
+  // Load the imported slot (confirming the discard of the open park) until the family park is the
+  // one zoo-core runs: a click made while the library is still re-rendering can be lost.
+  const opened = `(() => { const view = JSON.parse(window.__zooSimulation.snapshotJson() ?? 'null'); return view?.animals?.some((a) => a.id === 7 && a.family?.pregnancy) ?? false })()`
+  for (let attempt = 0; attempt < 20 && !(await evaluate(opened)); attempt += 1) {
+    if (!(await evaluate(`Boolean(document.querySelector('${MENU}'))`))) {
+      await clickButton("Park menu")
+      await sleep(150)
+    }
+    await evaluate(`(() => {
+      const item = [...document.querySelectorAll('.library-slots > li')].find((entry) => entry.dataset.slot === ${JSON.stringify(name)})
+      ;[...(item?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'Load')?.click()
+    })()`)
+    await sleep(200)
+    await evaluate(`[...document.querySelectorAll('${MENU} button')].find((b) => b.textContent === 'Discard changes')?.click()`)
+    await sleep(300)
+  }
+  await waitFor("the family park", opened, 50)
   await waitFor("the renderer", `Boolean(window.__zooParkView?.ready && window.__zooParkView.camera())`, 200)
   assert(await clickButton("Ⅱ"), "#110: pause control missing")
   await frame()
