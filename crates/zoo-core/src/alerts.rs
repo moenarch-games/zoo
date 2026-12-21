@@ -76,6 +76,9 @@ pub(crate) enum AlertCode {
     FenceBreached,
     /// An animal outside every habitat, with what its recapture waits for (#111).
     AnimalLoose,
+    /// An animal in the holding pen, back from the road, that neither its origin nor its
+    /// destination could take (#110c).
+    AnimalHeld,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -757,6 +760,7 @@ impl GameState {
         self.detect_finance_alerts(&mut raise);
         self.detect_heat_alerts(&mut raise);
         self.detect_containment_alerts(&mut raise);
+        self.detect_transport_alerts(&mut raise);
 
         // Hired staff all off duty while their work waits (#105).
         for (role, message) in self.uncovered_roles() {

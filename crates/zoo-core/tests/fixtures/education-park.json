@@ -2790,6 +2790,7 @@
       "grass",
       "grass"
     ],
+    "transports": [],
     "tutorial": {
       "status": "off"
     },
@@ -2827,5 +2828,5 @@
       }
     ]
   },
-  "schema_version": 28
+  "schema_version": 29
 }

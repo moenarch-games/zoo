@@ -31,6 +31,7 @@ const FIXTURE_V25: &str = "tests/fixtures/save-v25.json";
 const FIXTURE_V26: &str = "tests/fixtures/save-v26.json";
 const FIXTURE_V27: &str = "tests/fixtures/save-v27.json";
 const FIXTURE_V28: &str = "tests/fixtures/save-v28.json";
+const FIXTURE_V29: &str = "tests/fixtures/save-v29.json";
 
 /// Undoes the schema 9 catalog change (#97) on a catalog document: the basic shelter's price
 /// becomes the flat shelter price again and environment content disappears.
@@ -153,9 +154,18 @@ fn catalog_price_market() -> Value {
     })
 }
 
+/// Undoes the schema 28 → 29 migration (#110c) on a document saved straight after loading: the
+/// park loses its empty transport list.
+fn transports_removed(value: &mut Value) {
+    let park = value["park"].as_object_mut().unwrap();
+    assert_eq!(park.remove("transports").unwrap(), serde_json::json!([]));
+    value["schema_version"] = 28.into();
+}
+
 /// Undoes the schema 27 → 28 migration (#110b) on a document saved straight after loading: the
 /// park loses its catalog-price animal market and every ledger its zero rehoming income.
 fn market_removed(value: &mut Value) {
+    transports_removed(value);
     let park = value["park"].as_object_mut().unwrap();
     assert_eq!(park.remove("market").unwrap(), catalog_price_market());
     let remove_line = |ledger: &mut Value| {
@@ -2134,17 +2144,38 @@ fn the_schema_v27_fixture_migrates_to_an_explicit_catalog_price_market() {
     assert_eq!(snapshot["market"]["rehoming_proceeds_percent"], 0);
 }
 
+/// Schema 28 parks moved animals instantly (#110c): none is on the road or held, so every park
+/// gains an empty transport list and nothing else changes.
+#[test]
+fn the_schema_v28_fixture_migrates_with_no_animal_on_the_road() {
+    let fixture = std::fs::read_to_string(FIXTURE_V28).unwrap();
+    let original = json(&fixture);
+    let mut game = ZooGame::new();
+    ok(game.load_save(&fixture));
+    let saved = json(&game.save_json());
+    let mut unchanged = saved.clone();
+    transports_removed(&mut unchanged);
+    assert_eq!(unchanged, original, "migration changes nothing else");
+    let mut again = ZooGame::new();
+    ok(again.load_save(&game.save_json()));
+    assert_eq!(json(&again.save_json()), saved, "a fixed point");
+    assert_eq!(
+        json(&game.snapshot_json())["transports"],
+        serde_json::json!([])
+    );
+}
+
 #[test]
 fn the_current_schema_fixture_still_loads_unchanged() {
     if std::env::var_os("ZOO_WRITE_SAVE_FIXTURE").is_some() {
         let value = json(&current_fixture_park().save_json());
         std::fs::write(
-            FIXTURE_V28,
+            FIXTURE_V29,
             serde_json::to_string_pretty(&value).unwrap() + "\n",
         )
         .unwrap();
     }
-    let fixture = std::fs::read_to_string(FIXTURE_V28).unwrap();
+    let fixture = std::fs::read_to_string(FIXTURE_V29).unwrap();
     let saved = json(&fixture);
     assert!(
         saved["park"]["habitats"]

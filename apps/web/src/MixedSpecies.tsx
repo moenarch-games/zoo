@@ -6,6 +6,7 @@ import { useState } from "react"
 import type {
   Animal,
   AnimalMarket,
+  AnimalTransport,
   ArrivalPreview,
   Habitat,
   SpeciesKey,
@@ -275,6 +276,71 @@ export function AnimalMoves({
           <button onClick={() => setConfirming(true)}>Send to partner zoo</button>
         )}
       </div>
+    </section>
+  )
+}
+
+function transportStatus(transport: AnimalTransport) {
+  switch (transport.state) {
+    case "en_route":
+      return `to habitat #${transport.destination_habitat_id} · ${transport.minutes_remaining} min`
+    case "returning":
+      return `back to habitat #${transport.origin_habitat_id} · ${transport.minutes_remaining} min`
+    case "holding":
+      return "in the holding pen"
+  }
+}
+
+/**
+ * Animals travelling to or from this habitat, and every animal waiting in the holding pen
+ * (#110c). zoo-core owns the trip, its timer and every arrival check; a held animal can be
+ * brought here or sent to a partner zoo.
+ */
+export function AnimalTransports({
+  transports,
+  habitatId,
+  onBringHere,
+  onRehome,
+}: {
+  transports: AnimalTransport[]
+  habitatId: number
+  onBringHere: (animalId: number) => void
+  onRehome: (animalId: number) => void
+}) {
+  const shown = transports.filter(
+    (transport) =>
+      transport.state === "holding" ||
+      transport.origin_habitat_id === habitatId ||
+      transport.destination_habitat_id === habitatId,
+  )
+  if (shown.length === 0) {
+    return null
+  }
+  return (
+    <section className="animal-transports" aria-label="Animals in transit">
+      <h3>In transit</h3>
+      <ul>
+        {shown.map((transport) => (
+          <li key={transport.animal_id} data-state={transport.state}>
+            <span>
+              <b>
+                {transport.name} (#{transport.animal_id})
+              </b>{" "}
+              {transport.label} {transportStatus(transport)}
+            </span>
+            {transport.progress_percent !== null && (
+              <progress max={100} value={transport.progress_percent} />
+            )}
+            {transport.reason && <small className="arrival-warning">! {transport.reason}</small>}
+            {transport.state === "holding" && (
+              <span className="animal-actions">
+                <button onClick={() => onBringHere(transport.animal_id)}>Bring here</button>
+                <button onClick={() => onRehome(transport.animal_id)}>Send to partner zoo</button>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

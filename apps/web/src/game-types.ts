@@ -823,6 +823,25 @@ export type AnimalReservation = {
   price_cents: number
 }
 
+/**
+ * One animal away from every habitat (#110c): travelling to its destination, returning to its
+ * origin because the destination could no longer take it, or held until a habitat can.
+ */
+export type AnimalTransport = {
+  animal_id: number
+  name: string
+  species: SpeciesKey
+  label: string
+  origin_habitat_id: number
+  destination_habitat_id: number
+  state: "en_route" | "returning" | "holding"
+  /** Absent while held. */
+  minutes_remaining: number | null
+  progress_percent: number | null
+  /** Why it is returning or held. */
+  reason: string | null
+}
+
 /** An optional challenge rule: prices, stock, reservations and rehoming proceeds (#110b). */
 export type AnimalMarket = {
   rehoming_proceeds_percent: number
@@ -1121,6 +1140,8 @@ export type Snapshot = {
    * that adopt from the free, welcoming catalog.
    */
   market?: AnimalMarket
+  /** Animals on the road between habitats or waiting in the holding pen (#110c). */
+  transports: AnimalTransport[]
   summary: DailySummary
   /** Purchasable parcels, ownership and restrictions (#99). */
   land: LandState

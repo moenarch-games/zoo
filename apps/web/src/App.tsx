@@ -89,7 +89,7 @@ import {
   OverlayLegend,
   type WorkspaceTab,
 } from "./ManagementWorkspace"
-import { AdoptionOffers, AnimalMoves, ResidentGroups } from "./MixedSpecies"
+import { AdoptionOffers, AnimalMoves, AnimalTransports, ResidentGroups } from "./MixedSpecies"
 import type { SceneOverlay } from "./park-scene"
 import {
   background,
@@ -2177,6 +2177,21 @@ export default function App() {
     }
   }
 
+  /** Sends a held animal from the holding pen into a habitat, or to a partner zoo (#110c). */
+  const bringHeldAnimal = (animalId: number, habitatId: number) => {
+    const game = gameRef.current
+    if (game) {
+      perform(() => game.transfer_animal(animalId, habitatId))
+    }
+  }
+
+  const rehomeHeldAnimal = (animalId: number) => {
+    const game = gameRef.current
+    if (game) {
+      perform(() => game.rehome_animal(animalId))
+    }
+  }
+
   const quarantineAnimal = () => {
     const game = gameRef.current
     if (!game || selectedAnimalId === null) {
@@ -3958,6 +3973,13 @@ export default function App() {
                     <small>Give animals a protected resting area</small>
                   </span>
                 </button>
+
+                <AnimalTransports
+                  transports={snapshot.transports}
+                  habitatId={selectedHabitat.id}
+                  onBringHere={(animalId) => bringHeldAnimal(animalId, selectedHabitat.id)}
+                  onRehome={rehomeHeldAnimal}
+                />
 
                 <h3>Adopt animal</h3>
                 {selectedHabitat.zone_keeper_count === 0 && (

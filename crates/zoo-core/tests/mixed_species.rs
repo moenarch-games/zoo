@@ -487,7 +487,14 @@ fn transfers_keep_identity_and_update_both_habitats() {
             .any(|warning| warning.as_str().unwrap().contains("1 Giraffe stay behind")),
         "{preview}"
     );
+    let carried = resident(&game, 2, "giraffe").unwrap()["welfare"].clone();
     ok(game.transfer_animal(giraffe as u32, 1));
+    // The giraffe travels (#110c): it is in no habitat until it arrives.
+    assert_eq!(view(&game)["transports"][0]["animal_id"], giraffe);
+    assert_eq!(habitat(&game, 2)["animals"], 1);
+    while !view(&game)["transports"].as_array().unwrap().is_empty() {
+        game.tick(1);
+    }
     let after = view(&game)["animals"]
         .as_array()
         .unwrap()
@@ -502,11 +509,8 @@ fn transfers_keep_identity_and_update_both_habitats() {
     assert_eq!(after["name"], "Tallulah");
     assert_eq!(habitat(&game, 1)["species"], json!(["zebra", "giraffe"]));
     assert_eq!(habitat(&game, 2)["animals"], 1);
-    // The transferred giraffe brings its group's welfare into the new habitat.
-    assert_eq!(
-        resident(&game, 1, "giraffe").unwrap()["welfare"],
-        resident(&game, 2, "giraffe").unwrap()["welfare"]
-    );
+    // The transferred giraffe brings the welfare its group had when it left.
+    assert_eq!(resident(&game, 1, "giraffe").unwrap()["welfare"], carried);
     rejected(game.transfer_animal(giraffe as u32, 1));
 }
 

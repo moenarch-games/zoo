@@ -362,11 +362,22 @@ impl GameState {
     }
 
     fn relative_view(&self, id: u32) -> RelativeView {
-        let found = self.locate_animal(id).map(|(index, at)| {
-            let habitat = &self.habitats[index];
-            let animal = &habitat.animals[at];
-            (animal.name.clone(), habitat.stage_of(animal, self.day))
-        });
+        let found = self
+            .locate_animal(id)
+            .map(|(index, at)| {
+                let habitat = &self.habitats[index];
+                let animal = &habitat.animals[at];
+                (animal.name.clone(), habitat.stage_of(animal, self.day))
+            })
+            .or_else(|| {
+                // A relative on the road or in the holding pen is still in the park (#110c).
+                self.transport_of(id).map(|transport| {
+                    let animal = &transport.animal;
+                    let stage =
+                        LifeStage::at(animal.age_days(self.day), transport.species().lifecycle);
+                    (animal.name.clone(), stage)
+                })
+            });
         RelativeView {
             id,
             name: found.as_ref().map(|(name, _)| name.clone()),
