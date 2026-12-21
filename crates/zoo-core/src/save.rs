@@ -74,6 +74,7 @@ const MIGRATIONS: &[Migration] = &[
     v27_add_animal_market,
     v28_add_transports,
     v29_add_ruleset,
+    v30_add_life_rules,
 ];
 /// Derived, never hand-written: two PRs that each add a migration both append after the same
 /// last entry of [`MIGRATIONS`], so git refuses to merge them silently.
@@ -428,6 +429,22 @@ fn v24_add_animal_routines(mut value: Value) -> Result<Value, SaveError> {
             animal.insert("thirst".to_owned(), json!(0));
         }
     }
+    Ok(value)
+}
+
+/// Schema 31 (#110d) saves the park's life rules and memorials. Older parks aged and bred and
+/// never let an animal pass, so they keep exactly that: the default rules and no memorials.
+/// Animals' paused aging days are omitted while zero, so no animal record changes.
+fn v30_add_life_rules(mut value: Value) -> Result<Value, SaveError> {
+    let park = value
+        .get_mut("park")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| SaveError::new("invalid_save", "park: missing or not an object"))?;
+    park.insert(
+        "life_rules".to_owned(),
+        serde_json::to_value(super::life::LifeRules::default()).expect("life rules serialization"),
+    );
+    park.insert("memorials".to_owned(), json!([]));
     Ok(value)
 }
 
@@ -1743,6 +1760,7 @@ fn v6_to_v7(mut value: Value) -> Result<Value, SaveError> {
                     father: None,
                     pregnancy: None,
                     last_birth_day: None,
+                    paused_age_days: 0,
                     arrived_day: 1,
                     cosmetic_seed: seed,
                     position: animal::arrival_tile(

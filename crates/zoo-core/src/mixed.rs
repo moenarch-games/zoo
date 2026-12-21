@@ -279,6 +279,7 @@ fn with_arrivals(habitat: &Habitat, species: &Species, count: u32) -> Habitat {
             father: None,
             pregnancy: None,
             last_birth_day: None,
+            paused_age_days: 0,
             arrived_day: 0,
             cosmetic_seed: 0,
             position,

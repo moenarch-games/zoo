@@ -3,7 +3,8 @@
 //! Every animal records the day it was born; its age and life stage (baby → juvenile → adult →
 //! senior) follow from that and its species' authored [`LifecycleProfile`], so there is no
 //! stored stage to drift. An adopted animal was born just long enough before it arrived to be
-//! an adult. Seniors live on (Q2=A): nothing here ever removes an animal.
+//! an adult. Seniors live on (Q2=A): nothing here ever removes an animal; only the opt-in
+//! natural passing of `life.rs` (#110d) does. The park's life rules can pause aging and breeding.
 //!
 //! Breeding is on by default (Q3=A). At dawn, every adult female that can breed conceives with
 //! the lowest-ID adult male of her species in her habitat that can: both healthy, their
@@ -41,12 +42,14 @@ pub(crate) struct Pregnancy {
     pub due_day: u32,
 }
 
-/// Another animal of the family; `name` and `life_stage` are absent once it left the park.
+/// Another animal of the family; `name` and `life_stage` are absent once it left the park. One
+/// that passed away keeps its `name` from its memorial (#110d) and is `remembered`.
 #[derive(Serialize)]
 pub(crate) struct RelativeView {
     id: u32,
     name: Option<String>,
     life_stage: Option<LifeStage>,
+    remembered: bool,
 }
 
 #[derive(Serialize)]
@@ -95,8 +98,9 @@ impl LifeStage {
 }
 
 impl Animal {
+    /// Days it has lived, not counting days the park paused aging (#110d).
     pub(crate) fn age_days(&self, today: u32) -> i64 {
-        i64::from(today) - self.born_day
+        i64::from(today) - self.born_day - i64::from(self.paused_age_days)
     }
 }
 
@@ -214,17 +218,24 @@ impl GameState {
                 self.give_birth(index, mother);
             }
             let habitat = &self.habitats[index];
+            // With aging paused (#110d) nobody's age moved since yesterday.
+            let aging = self.life_rules.aging;
             let grown: Vec<u32> = habitat
                 .animals
                 .iter()
                 .filter(|animal| {
-                    habitat.stage_of(animal, today)
-                        != habitat.stage_of(animal, today.saturating_sub(1))
+                    aging
+                        && habitat.stage_of(animal, today)
+                            != habitat.stage_of(animal, today.saturating_sub(1))
                 })
                 .map(|animal| animal.id)
                 .collect();
             for id in grown {
                 self.emit("animal_grew", Some(id));
+            }
+            if !self.life_rules.breeding {
+                // The park's life rules pause breeding (#110d); due babies are still born.
+                continue;
             }
             let females: Vec<u32> = self.habitats[index]
                 .animals
@@ -324,11 +335,16 @@ impl GameState {
             ),
             LifeStage::Senior => (None, 0),
         };
-        let blocker = habitat.breeding_blocker(animal, today);
+        let blocker = habitat.breeding_blocker(animal, today).or_else(|| {
+            (!self.life_rules.breeding).then(|| "Breeding is paused in this park".to_owned())
+        });
+        // Paused aging (#110d): nobody grows up until it resumes.
+        let next_stage = next_stage.filter(|_| self.life_rules.aging);
+        let paused = i64::from(animal.paused_age_days);
         FamilyView {
             born_day: animal.born_day,
             next_stage,
-            next_stage_day: next_stage.map(|_| animal.born_day + i64::from(after)),
+            next_stage_day: next_stage.map(|_| animal.born_day + paused + i64::from(after)),
             mother: animal.mother.map(|id| self.relative_view(id)),
             father: animal.father.map(|id| self.relative_view(id)),
             offspring: self
@@ -378,10 +394,15 @@ impl GameState {
                     (animal.name.clone(), stage)
                 })
             });
+        let memorial = found.is_none().then(|| self.memorial_of(id)).flatten();
         RelativeView {
             id,
-            name: found.as_ref().map(|(name, _)| name.clone()),
+            name: found
+                .as_ref()
+                .map(|(name, _)| name.clone())
+                .or_else(|| memorial.map(|memorial| memorial.name.clone())),
             life_stage: found.map(|(_, stage)| stage),
+            remembered: memorial.is_some(),
         }
     }
 

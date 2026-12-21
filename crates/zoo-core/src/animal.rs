@@ -49,6 +49,10 @@ use std::collections::{HashMap, HashSet};
 
 /// How often animals take one movement/activity step.
 pub(crate) const STEP_INTERVAL_MINUTES: u32 = 2;
+/// A senior walks one tile every this many steps (#110d).
+const SENIOR_PACE: u64 = 2;
+/// A senior chooses a rest this many times as often as its species' routine says (#110d).
+const SENIOR_REST_FACTOR: u32 = 2;
 pub(crate) const MAX_NAME_CHARS: usize = 24;
 const MAX_ENERGY: u32 = 100;
 /// Below this an arriving animal takes a long rest instead of a short pause.
@@ -228,6 +232,9 @@ pub(crate) struct Animal {
     /// The day she last gave birth (#110): she rests her species' `rest_days` after it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_birth_day: Option<u32>,
+    /// Dawns that passed while the park paused aging (#110d): they do not count to its age.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub paused_age_days: u32,
     pub arrived_day: u32,
     /// Varies presentation (animation phase, offset within the tile) and seeds decisions.
     pub cosmetic_seed: u32,
@@ -243,6 +250,11 @@ pub(crate) struct Animal {
     pub decisions: u32,
     /// Risk, illness, treatment and quarantine (#109).
     pub health: crate::health::Health,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_zero(value: &u32) -> bool {
+    *value == 0
 }
 
 /// A stateless 32-bit mix (lowbias32): the same inputs always give the same output.
@@ -387,6 +399,8 @@ pub(crate) struct Surroundings {
     water_spots: Vec<Position>,
     objects: Vec<UsableObject>,
     behaviors: HashMap<String, BehaviorProfile>,
+    /// The seniors living here today (#110d): they walk at half pace and rest more.
+    seniors: HashSet<u32>,
 }
 
 /// Another animal of the same habitat, as it stands this step.
@@ -493,7 +507,7 @@ impl Habitat {
             .collect()
     }
 
-    pub(crate) fn surroundings(&self) -> Surroundings {
+    pub(crate) fn surroundings(&self, today: u32) -> Surroundings {
         let area = self.roam_area();
         let objects = self
             .environment
@@ -516,6 +530,12 @@ impl Habitat {
                 .residents
                 .iter()
                 .map(|resident| (resident.species.key.clone(), resident.species.behavior))
+                .collect(),
+            seniors: self
+                .animals
+                .iter()
+                .filter(|animal| self.stage_of(animal, today) == LifeStage::Senior)
+                .map(|animal| animal.id)
                 .collect(),
         }
     }
@@ -558,7 +578,7 @@ impl Animal {
                         };
                     }
                 } else {
-                    self.walk_towards(world, target);
+                    self.walk_towards(world, target, now);
                 }
             }
             Activity::Heading { goal, target } => {
@@ -651,7 +671,13 @@ impl Animal {
         };
     }
 
-    fn walk_towards(&mut self, world: &Surroundings, target: Position) {
+    fn walk_towards(&mut self, world: &Surroundings, target: Position, now: u64) {
+        // A senior ambles (#110d): it takes a tile every other step.
+        if world.seniors.contains(&self.id)
+            && !(now / u64::from(STEP_INTERVAL_MINUTES)).is_multiple_of(SENIOR_PACE)
+        {
+            return;
+        }
         self.position = world.area.step_towards(self.position, target);
         self.energy = self.energy.saturating_sub(WALK_ENERGY_COST);
     }
@@ -702,7 +728,7 @@ impl Animal {
                     target,
                 };
             }
-            self.walk_towards(world, target);
+            self.walk_towards(world, target, now);
             return;
         }
         let roll = u64::from(mix(self.cosmetic_seed, self.decisions.wrapping_add(3000)) % 4);
@@ -846,7 +872,14 @@ impl Animal {
             .min_by_key(|peer| (distance(self.position, peer.position), peer.id));
         let options = [
             (behavior.wander, true),
-            (behavior.rest, true),
+            (
+                if world.seniors.contains(&self.id) {
+                    behavior.rest.saturating_mul(SENIOR_REST_FACTOR)
+                } else {
+                    behavior.rest
+                },
+                true,
+            ),
             (behavior.enrichment, toy.is_some()),
             (behavior.social, companion.is_some()),
         ];
@@ -1062,6 +1095,7 @@ impl GameState {
             father: parents.map(|(_, father)| father),
             pregnancy: None,
             last_birth_day: None,
+            paused_age_days: 0,
             arrived_day: day,
             cosmetic_seed: seed,
             position,
@@ -1112,12 +1146,13 @@ impl GameState {
     /// activities (and so their reservations), including choices made earlier this step.
     pub(crate) fn advance_animals(&mut self) {
         let now = self.absolute_minute();
+        let day = self.day;
         let mut events = Vec::new();
         for habitat in &mut self.habitats {
             if habitat.animals.is_empty() {
                 continue;
             }
-            let world = habitat.surroundings();
+            let world = habitat.surroundings(day);
             let Habitat {
                 animals,
                 food,

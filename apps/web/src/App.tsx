@@ -80,6 +80,7 @@ import {
   type PlanItem,
   PlanPanel,
 } from "./LandPanel"
+import { LifePanel } from "./LifePanel"
 import {
   AlertList,
   DailySummaryView,
@@ -2986,6 +2987,15 @@ export default function App() {
                 }
                 display={display}
                 onDisplay={changeDisplay}
+              />
+            }
+            life={
+              <LifePanel
+                life={snapshot.life}
+                speciesLabel={(key) =>
+                  snapshot.species_catalog.find((offer) => offer.key === key)?.label ?? key
+                }
+                onRule={(rule, enabled) => sendPricing((game) => game.set_life_rule(rule, enabled))}
               />
             }
           />

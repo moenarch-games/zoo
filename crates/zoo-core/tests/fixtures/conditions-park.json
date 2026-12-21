@@ -4041,6 +4041,11 @@
       }
     ],
     "land": [],
+    "life_rules": {
+      "aging": true,
+      "breeding": true,
+      "natural_passing": false
+    },
     "litter": [],
     "maintenance": [],
     "market": null,
@@ -4065,6 +4070,7 @@
       }
     ],
     "medicine_kits": 0,
+    "memorials": [],
     "minute_of_day": 1200,
     "movement_accumulator": 0,
     "next_animal_id": 8,
@@ -5202,5 +5208,5 @@
       }
     ]
   },
-  "schema_version": 30
+  "schema_version": 31
 }

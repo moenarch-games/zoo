@@ -16,6 +16,7 @@ mod finance;
 mod gate;
 mod health;
 mod land;
+mod life;
 mod mixed;
 mod overlay;
 mod pricing;
@@ -1086,6 +1087,10 @@ struct GameState {
     /// Animals on the road between habitats or waiting in the holding pen (#110c); each lives
     /// only here until it moves in.
     transports: Vec<transport::Transport>,
+    /// Aging, breeding and the opt-in natural passing (#110d).
+    life_rules: life::LifeRules,
+    /// Animals that passed away under natural passing, in the order they passed (#110d).
+    memorials: Vec<life::Memorial>,
     /// Bounded construction undo/redo; session state, never saved (#92).
     #[serde(skip)]
     construction: construction::History,
@@ -1202,6 +1207,8 @@ impl GameState {
             containment: None,
             market: None,
             transports: Vec::new(),
+            life_rules: life::LifeRules::default(),
+            memorials: Vec::new(),
             construction: construction::History::default(),
             work: WorkCounters::default(),
         };
@@ -1468,8 +1475,11 @@ impl GameState {
                 self.pricing.today = pricing::GateCounts::default();
                 self.education.today = education::Counts::default();
                 self.start_staff_day();
-                // Births, growing up and conceptions happen at dawn (#110).
+                // Births, growing up and conceptions happen at dawn (#110), after paused aging
+                // holds ages still and before natural passing, when enabled (#110d).
+                self.pause_aging();
                 self.advance_families();
+                self.advance_natural_passing();
                 for stand in &mut self.concessions {
                     stand.sales_today = 0;
                     if let Some(ops) = stand.stand.as_mut() {
@@ -1595,6 +1605,9 @@ impl GameState {
             return Some(violation);
         }
         if let Some(violation) = self.transport_violation() {
+            return Some(violation);
+        }
+        if let Some(violation) = self.memorial_violation() {
             return Some(violation);
         }
         fn ordered(name: &str, ids: impl Iterator<Item = u32>, next: u32) -> Option<String> {
@@ -3793,6 +3806,7 @@ impl GameState {
             containment: self.containment_view(),
             market: self.market_view(),
             transports: self.transports_view(),
+            life: self.life_view(),
             summary: self.daily_summary(),
             land: self.land_view(),
             visits: self.visits_view(),
@@ -4204,6 +4218,8 @@ struct Snapshot {
     market: Option<acquisition::MarketView>,
     /// Animals between habitats or held (#110c), in dispatch order.
     transports: Vec<transport::TransportView>,
+    /// Life rules, seniors and memorials (#110d).
+    life: life::LifeView,
     summary: overlay::DailySummary,
     /// Parcels, ownership, prices and restrictions (#99).
     land: land::LandView,
@@ -4467,6 +4483,7 @@ impl ZooGame {
             "set_habitat_birth_control" => {
                 self.set_habitat_birth_control(number("habitat_id")?, flag("enabled")?)
             }
+            "set_life_rule" => self.set_life_rule(text("rule")?, flag("enabled")?),
             "quarantine_animal" => self.quarantine_animal(number("animal_id")?),
             "set_incident_return_habitat" => {
                 self.set_incident_return_habitat(number("incident_id")?, number("habitat_id")?)
@@ -5126,6 +5143,15 @@ impl ZooGame {
         })
     }
 
+    /// Switches one of the park's life rules (#110d): `aging`, `breeding` or the opt-in
+    /// `natural_passing`. Ordinary parks only; a challenge's life rules are fixed.
+    pub fn set_life_rule(&mut self, rule: String, enabled: bool) -> String {
+        let args = serde_json::json!({ "rule": rule, "enabled": enabled });
+        self.command("set_life_rule", args, |state| {
+            state.set_life_rule(&rule, enabled)
+        })
+    }
+
     /// Holds `count` stocked animals of one species for the park in an animal-market park
     /// (#110b); they are paid for when they arrive.
     pub fn reserve_animals(&mut self, species: String, count: u32) -> String {
@@ -5614,6 +5640,7 @@ mod tests {
                 father: None,
                 pregnancy: None,
                 last_birth_day: None,
+                paused_age_days: 0,
                 arrived_day: 1,
                 cosmetic_seed: 0,
                 position: Position {
