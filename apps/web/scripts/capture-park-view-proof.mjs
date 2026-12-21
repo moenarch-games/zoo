@@ -5,6 +5,7 @@ import {runConstructionAcceptance} from "./construction-proof.mjs"
 import {runAnimalIdentityAcceptance} from "./animal-identity-proof.mjs"
 import {runAnimatedAnimalsAcceptance} from "./animated-animals-proof.mjs"
 import {runHabitatDesignAcceptance} from "./habitat-design-proof.mjs"
+import {runDecorationsAcceptance} from "./decorations-proof.mjs"
 import {runCirculationAcceptance} from "./circulation-proof.mjs"
 import {runLandExpansionAcceptance} from "./land-expansion-proof.mjs"
 import {runGuestComfortAcceptance} from "./guest-comfort-proof.mjs"
@@ -531,6 +532,9 @@ try {
 
   // #97 habitat design: build a suitable habitat, see a bad edit refused, recover, phone tap.
   await runHabitatDesignAcceptance({cdp, evaluate, assert, sleep, previewUrl, tile, clickButton, mouse, key, frame, screenshot})
+
+  // #100 decorations: place, refuse, select, duplicate, delete, undo, blueprint, phone tap.
+  await runDecorationsAcceptance({cdp, evaluate, assert, sleep, previewUrl, tile, clickButton, mouse, key, frame, screenshot})
 
   // #98 circulation: public loop, wider brush, staff-only route, break and repair, phone tap.
   await runCirculationAcceptance({cdp, evaluate, assert, sleep, previewUrl, tile, clickButton, mouse, key, frame, screenshot})

@@ -23,7 +23,8 @@
 use super::{
     ActionResult, Concession, ConcessionKind, ExpenseCategory, FenceSegment, GameState, Habitat,
     HabitatOrientation, JanitorTarget, Mover, PathAccess, PlacementEvaluation, Position, TileKind,
-    content, content::FenceType, gate::gate_access_message, normalized_rect, shape, stand,
+    content, content::FenceType, decoration, gate::gate_access_message, normalized_rect, shape,
+    stand,
 };
 use serde::Serialize;
 use std::collections::HashSet;
@@ -64,7 +65,7 @@ struct Transaction {
 }
 
 #[derive(Clone, Debug)]
-enum Change {
+pub(crate) enum Change {
     /// New path on former grass plus path of the other class reclassified to `access`.
     BuildPaths {
         built: Vec<Position>,
@@ -94,11 +95,15 @@ enum Change {
     RemovePath(Position, PathAccess),
     RemoveConcession(Box<Concession>),
     RemoveHabitat(Box<Habitat>),
+    /// Decorations, or a blueprint's paths, decorations and habitat objects (#100).
+    PlaceItems(decoration::Items),
+    /// Deleted decorations (#100).
+    RemoveDecorations(decoration::Items),
 }
 
 /// A habitat's fence before a reshape, restored exactly by undo.
 #[derive(Clone, Debug)]
-struct Enclosure {
+pub(crate) struct Enclosure {
     tiles: Vec<Position>,
     gate: FenceSegment,
 }
@@ -131,7 +136,7 @@ pub(crate) struct Affected {
 }
 
 impl ConstructionPreview {
-    fn rejected(
+    pub(crate) fn rejected(
         action: &'static str,
         message: impl Into<String>,
         tiles: Vec<Position>,
@@ -153,7 +158,7 @@ impl ConstructionPreview {
 
     /// A footprint that reaches onto land the park has not bought (#99).
     /// `cost_cents` is what the action would cost once the land is bought, for planning.
-    fn outside_land(
+    pub(crate) fn outside_land(
         action: &'static str,
         block: super::land::LandBlock,
         tiles: Vec<Position>,
@@ -166,14 +171,14 @@ impl ConstructionPreview {
         }
     }
 
-    fn unchanged(action: &'static str, message: impl Into<String>) -> Self {
+    pub(crate) fn unchanged(action: &'static str, message: impl Into<String>) -> Self {
         Self {
             ok: true,
             ..Self::rejected(action, message, Vec::new(), Vec::new())
         }
     }
 
-    fn planned(
+    pub(crate) fn planned(
         action: &'static str,
         message: impl Into<String>,
         cost_cents: i64,
@@ -231,7 +236,7 @@ struct PathPlan {
     access: PathAccess,
 }
 
-fn plural(count: usize) -> &'static str {
+pub(crate) fn plural(count: usize) -> &'static str {
     if count == 1 { "" } else { "s" }
 }
 
@@ -384,7 +389,7 @@ impl GameState {
         }
     }
 
-    fn record_construction(&mut self, label: String, cost_cents: i64, change: Change) {
+    pub(crate) fn record_construction(&mut self, label: String, cost_cents: i64, change: Change) {
         self.construction.record(Transaction {
             label,
             cost_cents,
@@ -393,7 +398,7 @@ impl GameState {
     }
 
     /// The catalog price of `count` new path tiles.
-    fn path_tiles_cost(&self, count: usize) -> i64 {
+    pub(crate) fn path_tiles_cost(&self, count: usize) -> i64 {
         self.catalog
             .balance
             .construction
@@ -402,7 +407,7 @@ impl GameState {
     }
 
     /// Who stands on a path tile and would be stranded by removing it.
-    fn path_occupant(&self, tile: Position) -> Option<&'static str> {
+    pub(crate) fn path_occupant(&self, tile: Position) -> Option<&'static str> {
         if self.guests.iter().any(|g| g.x == tile.x && g.y == tile.y) {
             return Some("A guest is standing on that path tile");
         }
@@ -533,6 +538,9 @@ impl GameState {
                         && self.guests.iter().any(|g| g.x == tile.x && g.y == tile.y))
                     .then_some("A guest is standing on that path tile")
                 }
+                Some(TileKind::Grass) if self.decoration_at(tile).is_some() => {
+                    Some("A decoration blocks the path; delete it first")
+                }
                 Some(TileKind::Grass) => {
                     built.push(tile);
                     None
@@ -652,7 +660,7 @@ impl GameState {
         ActionResult::ok(format!("Path built · {}", preview.message))
     }
 
-    fn lay_paths(&mut self, tiles: &[Position], access: PathAccess) {
+    pub(crate) fn lay_paths(&mut self, tiles: &[Position], access: PathAccess) {
         if tiles.is_empty() {
             return;
         }
@@ -729,7 +737,11 @@ impl GameState {
             Some(TileKind::AnimalCareDepot) => {
                 return reject("The central animal-care depot occupies that tile".to_owned());
             }
-            Some(TileKind::Grass) => {}
+            Some(TileKind::Grass) => {
+                if let Some(problem) = self.decoration_blocks(Position { x, y }) {
+                    return reject(problem);
+                }
+            }
         }
         let position = Position { x, y };
         if let Some(habitat_id) = self.service_gate_owner(position) {
@@ -1523,6 +1535,9 @@ impl GameState {
                 if self.tile(tile.x, tile.y) != Some(TileKind::Grass) {
                     return Err("something else now stands on that tile".to_owned());
                 }
+                if let Some(problem) = self.decoration_blocks(*tile) {
+                    return Err(problem.to_lowercase());
+                }
             }
             Change::RemoveConcession(stand) => {
                 let position = Position {
@@ -1531,6 +1546,9 @@ impl GameState {
                 };
                 if self.tile(stand.x, stand.y) != Some(TileKind::Grass) {
                     return Err("something else now stands on that tile".to_owned());
+                }
+                if let Some(problem) = self.decoration_blocks(position) {
+                    return Err(problem.to_lowercase());
                 }
                 if let Some(habitat_id) = self.service_gate_owner(position) {
                     return Err(gate_access_message(habitat_id));
@@ -1551,6 +1569,12 @@ impl GameState {
                 if !self.gate_segment_usable(habitat.service_gate) {
                     return Err("its service gate would open onto a building".to_owned());
                 }
+                if let Some((problem, _)) = self.habitat_decoration_conflict(habitat) {
+                    return Err(problem.to_lowercase());
+                }
+            }
+            Change::PlaceItems(_) | Change::RemoveDecorations(_) => {
+                self.check_undo_items(&transaction.change)?;
             }
         }
         self.check_refund(transaction.cost_cents)
@@ -1584,6 +1608,9 @@ impl GameState {
             Change::RemovePath(tile, access) => self.lay_paths(&[*tile], *access),
             Change::RemoveConcession(stand) => self.restore_concession(stand.as_ref().clone()),
             Change::RemoveHabitat(habitat) => self.restore_habitat(habitat.as_ref().clone()),
+            Change::PlaceItems(_) | Change::RemoveDecorations(_) => {
+                self.undo_items(&transaction.change);
+            }
         }
         self.refund_construction(transaction.cost_cents);
     }
@@ -1598,6 +1625,7 @@ impl GameState {
                 if built
                     .iter()
                     .any(|tile| self.tile(tile.x, tile.y) != Some(TileKind::Grass))
+                    || built.iter().any(|tile| self.decoration_at(*tile).is_some())
                 {
                     return Err("those tiles are no longer clear grass".to_owned());
                 }
@@ -1679,6 +1707,9 @@ impl GameState {
                 )?;
                 0
             }
+            Change::PlaceItems(_) | Change::RemoveDecorations(_) => {
+                self.check_redo_items(&transaction.change)?
+            }
         };
         if cost != transaction.cost_cents {
             return Err(format!(
@@ -1740,6 +1771,9 @@ impl GameState {
             }
             Change::RemoveHabitat(habitat) => {
                 self.remove_habitat(habitat.id);
+            }
+            Change::PlaceItems(_) | Change::RemoveDecorations(_) => {
+                self.redo_items(&transaction.change);
             }
         }
         Ok(())

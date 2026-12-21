@@ -18,6 +18,7 @@ import {
   storeDisplaySettings,
   type DisplaySettings,
 } from "./ConditionsPanel"
+import { DecoratePanel, INITIAL_DECORATE_STATE, type DecorateState } from "./DecoratePanel"
 import { diagnostics, faultInjectionEnabled, installDiagnosticsHook } from "./diagnostics"
 import { EducationPanel, type EducationCommands } from "./EducationPanel"
 import {
@@ -39,6 +40,8 @@ import type {
   ArrivalPreview,
   CareCategory,
   CareTask,
+  BlueprintCapture,
+  BlueprintSummary,
   ConstructionPreview,
   ConstructionStep,
   EnvironmentPreview,
@@ -243,6 +246,8 @@ function toolHint(tool: Tool, snapshot: Snapshot | null) {
       return "Drag corner to corner to draw a work zone · tap a zone to select it · zones may not overlap."
     case "terrain":
       return "Drag inside the selected habitat to paint ground or water or set a height; tap to place a furnishing · Rust previews cost and welfare · Esc cancels."
+    case "decorate":
+      return "Place: tap a tile to place the chosen piece (nudge and rotate it first) · Select: tap decorations or drag a rectangle, then duplicate, delete or save the area as a blueprint · Blueprint: rotate, then tap the north-west corner tile · Ctrl+Z undoes."
     case "land":
       return "Tap a parcel to compare its price, space and access · select several to buy them together · Clear cancels the selection."
     case "select":
@@ -335,6 +340,8 @@ export default function App() {
   const [tool, setTool] = useState<Tool>("select")
   // What the terrain tool applies inside the selected habitat (#97).
   const [brush, setBrush] = useState<HabitatBrush>({ kind: "surface", surface: "sand" })
+  // What the Decorate tool places, selects or stamps (#100).
+  const [decorate, setDecorate] = useState<DecorateState>(INITIAL_DECORATE_STATE)
   const [speed, setSpeed] = useState<Speed>(1)
   // The checklist starts collapsed to one line on phones so the map stays tappable.
   const [tutorialOpen, setTutorialOpen] = useState(
@@ -868,6 +875,27 @@ export default function App() {
     return text === undefined ? null : (JSON.parse(text) as PlacementEvaluation)
   }, [callGame, fenceCorners, outline, outlineMode, selectedHabitatId, snapshot, tool])
 
+  // Decorate (#100): the piece falls back to the catalog's first; the selection keeps only
+  // decorations that still exist after undo, delete or a load.
+  const decoratePieces = snapshot?.decoration_catalog.pieces
+  const decoratePiece = decoratePieces?.some((piece) => piece.key === decorate.piece)
+    ? decorate.piece
+    : (decoratePieces?.[0]?.key ?? "")
+  const decorations = snapshot?.decorations
+  const decorateSelection = useMemo(
+    () =>
+      decorate.selection.filter((id) => decorations?.some((decoration) => decoration.id === id)),
+    [decorate.selection, decorations],
+  )
+  const decorateState = useMemo<DecorateState>(
+    () => ({ ...decorate, piece: decoratePiece, selection: decorateSelection }),
+    [decorate, decoratePiece, decorateSelection],
+  )
+  const updateDecorate = useCallback(
+    (update: Partial<DecorateState>) => setDecorate((current) => ({ ...current, ...update })),
+    [],
+  )
+
   // Path strokes, facilities and demolition preview through the same Rust plan the commit runs.
   const constructionPreview = useMemo(() => {
     const game = gameRef.current
@@ -893,10 +921,30 @@ export default function App() {
       text = callGame(() => game.evaluate_concession(hoveredTile.x, hoveredTile.y, tool.slice(9)))
     } else if (tool === "bulldoze" && hoveredTile) {
       text = callGame(() => game.evaluate_demolition(hoveredTile.x, hoveredTile.y))
+    } else if (tool === "decorate" && hoveredTile && decorate.mode === "place" && decoratePiece) {
+      text = callGame(() =>
+        game.evaluate_decoration(
+          decoratePiece,
+          hoveredTile.x,
+          hoveredTile.y,
+          decorate.offsetX,
+          decorate.offsetY,
+          decorate.rotation,
+        ),
+      )
+    } else if (tool === "decorate" && hoveredTile && decorate.mode === "blueprint") {
+      const document = decorate.summary?.ok ? decorate.blueprint : null
+      if (document) {
+        text = callGame(() =>
+          game.evaluate_blueprint(document, hoveredTile.x, hoveredTile.y, decorate.quarters),
+        )
+      }
     }
     return text === undefined ? null : (JSON.parse(text) as ConstructionPreview)
   }, [
     callGame,
+    decorate,
+    decoratePiece,
     fenceEnd,
     fenceStart,
     hoveredTile,
@@ -1108,6 +1156,12 @@ export default function App() {
 
   const zonesVisible = tool === "zone" || selectedZoneId !== null
 
+  // The rectangle being dragged in Decorate Select mode, else the last selected area.
+  let decorateAreaOverlay: SceneOverlay["decorateArea"] = null
+  if (tool === "decorate" && decorate.mode === "select") {
+    decorateAreaOverlay = fenceStart && fenceEnd ? { a: fenceStart, b: fenceEnd } : decorate.area
+  }
+
   const overlay = useMemo<SceneOverlay>(
     () => ({
       tool,
@@ -1133,8 +1187,12 @@ export default function App() {
         tiles: entry.tiles,
         ok: entry.ok,
       })),
+      selectedDecorationIds: tool === "decorate" ? decorateSelection : [],
+      decorateArea: decorateAreaOverlay,
     }),
     [
+      decorateAreaOverlay,
+      decorateSelection,
       landSelection,
       planEvaluations,
       snapshot,
@@ -1214,7 +1272,7 @@ export default function App() {
     } else if ((tool === "path" && !plazaMode) || tool === "terrain") {
       strokeRef.current = []
       extendStroke(tile)
-    } else if (tool === "habitat" || tool === "zone" || plazaMode) {
+    } else if (tool === "habitat" || tool === "zone" || tool === "decorate" || plazaMode) {
       fenceStartRef.current = tile
       fenceEndRef.current = tile
       setFenceStart(tile)
@@ -1236,7 +1294,10 @@ export default function App() {
         strokeRef.current = []
       }
       extendStroke(tile)
-    } else if ((tool === "habitat" || tool === "zone") && fenceStartRef.current) {
+    } else if (
+      (tool === "habitat" || tool === "zone" || tool === "decorate") &&
+      fenceStartRef.current
+    ) {
       fenceEndRef.current = tile
       setFenceEnd(tile)
     }
@@ -1306,6 +1367,109 @@ export default function App() {
     }
   }
 
+  // Decorate Select mode (#100): a tap toggles the decoration on that tile; a drag selects every
+  // decoration in the rectangle and keeps the rectangle as the blueprint capture area.
+  const finishDecorateGesture = (commit: boolean) => {
+    const start = fenceStartRef.current
+    const end = fenceEndRef.current
+    clearFenceGesture()
+    if (!commit || !snapshot || !start || !end) {
+      return
+    }
+    if (start.x === end.x && start.y === end.y) {
+      const decoration = snapshot.decorations.find((d) => d.x === end.x && d.y === end.y)
+      if (!decoration) {
+        inform("No decoration on that tile · drag a rectangle to select an area.")
+        return
+      }
+      const selected = decorateSelection.includes(decoration.id)
+      updateDecorate({
+        selection: selected
+          ? decorateSelection.filter((id) => id !== decoration.id)
+          : [...decorateSelection, decoration.id],
+      })
+      inform(`${decoration.label} #${decoration.id} ${selected ? "deselected" : "selected"}`)
+      return
+    }
+    const [x0, x1] = [Math.min(start.x, end.x), Math.max(start.x, end.x)]
+    const [y0, y1] = [Math.min(start.y, end.y), Math.max(start.y, end.y)]
+    const inside = snapshot.decorations
+      .filter((d) => d.x >= x0 && d.x <= x1 && d.y >= y0 && d.y <= y1)
+      .map((d) => d.id)
+    updateDecorate({ selection: inside, area: { a: start, b: end } })
+    inform(
+      `${inside.length} decoration${inside.length === 1 ? "" : "s"} selected in ${x1 - x0 + 1} × ${y1 - y0 + 1} tiles`,
+    )
+  }
+
+  /** Copies the selection beside itself, east or south by its own extent, and selects the copy. */
+  const duplicateDecorations = (direction: "east" | "south") => {
+    const game = gameRef.current
+    const chosen = snapshot?.decorations.filter((d) => decorateSelection.includes(d.id)) ?? []
+    if (!game || !snapshot || chosen.length === 0) {
+      return
+    }
+    const xs = chosen.map((d) => d.x)
+    const ys = chosen.map((d) => d.y)
+    const dx = direction === "east" ? Math.max(...xs) - Math.min(...xs) + 1 : 0
+    const dy = direction === "south" ? Math.max(...ys) - Math.min(...ys) + 1 : 0
+    const before = Math.max(0, ...snapshot.decorations.map((d) => d.id))
+    const ids = Uint32Array.from(decorateSelection)
+    if (perform(() => game.duplicate_decorations(ids, dx, dy)).ok) {
+      const count = decorateSelection.length
+      updateDecorate({
+        selection: Array.from({ length: count }, (_, index) => before + 1 + index),
+        area: null,
+      })
+    }
+  }
+
+  const deleteDecorations = () => {
+    const game = gameRef.current
+    if (!game || decorateSelection.length === 0) {
+      return
+    }
+    const ids = Uint32Array.from(decorateSelection)
+    if (perform(() => game.remove_decorations(ids)).ok) {
+      updateDecorate({ selection: [] })
+    }
+  }
+
+  /** Loads a blueprint document after zoo-core validated it; diagnostics stay visible. */
+  const loadBlueprint = (document: string) => {
+    const text = callGame((game) => game.inspect_blueprint(document))
+    if (text === undefined) {
+      return
+    }
+    const summary = JSON.parse(text) as BlueprintSummary
+    updateDecorate({
+      mode: "blueprint",
+      blueprint: summary.ok ? document : null,
+      summary,
+      quarters: 0,
+    })
+    setMessage(summary.ok ? `${summary.message} · tap a tile to place it` : summary.message)
+    setMessageKind(summary.ok ? "info" : "error")
+  }
+
+  const captureBlueprint = () => {
+    const area = decorate.area
+    if (!area) {
+      return
+    }
+    const text = callGame((game) => game.capture_blueprint(area.a.x, area.a.y, area.b.x, area.b.y))
+    if (text === undefined) {
+      return
+    }
+    const capture = JSON.parse(text) as BlueprintCapture
+    if (!capture.ok || !capture.blueprint) {
+      setMessage(capture.message)
+      setMessageKind("error")
+      return
+    }
+    loadBlueprint(JSON.stringify(capture.blueprint, null, 2))
+  }
+
   // One gesture commits at most one construction transaction; a cancelled gesture commits none.
   const onToolGestureEnd = (commit: boolean) => {
     const game = gameRef.current
@@ -1322,6 +1486,10 @@ export default function App() {
     }
     if (tool === "zone") {
       finishZoneGesture(commit)
+      return
+    }
+    if (tool === "decorate") {
+      finishDecorateGesture(commit)
       return
     }
     if (plazaMode) {
@@ -1927,6 +2095,26 @@ export default function App() {
 
     if (tool.startsWith("facility:") && target) {
       perform(() => game.place_concession(target.x, target.y, tool.slice(9)))
+    }
+    if (tool === "decorate" && target && decorate.mode === "place" && decoratePiece) {
+      perform(() =>
+        game.place_decoration(
+          decoratePiece,
+          target.x,
+          target.y,
+          decorate.offsetX,
+          decorate.offsetY,
+          decorate.rotation,
+        ),
+      )
+    }
+    if (tool === "decorate" && target && decorate.mode === "blueprint") {
+      const document = decorate.summary?.ok ? decorate.blueprint : null
+      if (document) {
+        perform(() => game.place_blueprint(document, target.x, target.y, decorate.quarters))
+      } else {
+        inform("Capture an area in Select mode, or import a blueprint first.")
+      }
     }
   }
 
@@ -2658,7 +2846,8 @@ export default function App() {
               tool === "habitat" ||
               tool === "zone" ||
               tool === "reshape" ||
-              tool === "terrain"
+              tool === "terrain" ||
+              (tool === "decorate" && decorate.mode === "select")
             }
             cornerTool={outlineMode}
             camera={camera}
@@ -3881,6 +4070,17 @@ export default function App() {
           <div className="tool-hint">{toolHint(tool, snapshot)}</div>
           {/* One row: the shape toggle, then the outline status or the rectangle size. */}
           <div className="habitat-tools">
+            {tool === "decorate" && (
+              <DecoratePanel
+                snapshot={snapshot}
+                state={decorateState}
+                onChange={updateDecorate}
+                onDuplicate={duplicateDecorations}
+                onDelete={deleteDecorations}
+                onCapture={captureBlueprint}
+                onImport={loadBlueprint}
+              />
+            )}
             {tool === "path" && (
               <div className="path-brush" role="group" aria-label="Path brush">
                 {(["public", "staff"] as const).map((access) => (
@@ -4026,6 +4226,12 @@ export default function App() {
             icon="▢"
             label="Zones"
             onClick={() => setTool("zone")}
+          />
+          <ToolButton
+            active={tool === "decorate"}
+            icon="✿"
+            label="Decorate"
+            onClick={() => setTool("decorate")}
           />
           {snapshot?.facility_catalog
             .filter((offer) => offer.service in FACILITY_ICONS)

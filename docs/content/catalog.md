@@ -60,6 +60,14 @@ Rebuilding a whole fence as another type charges that type's full per-segment
 price, refunds nothing and is one undoable construction transaction; it cannot
 drop below the resident species' minimum.
 
+Decorations (#100) are optional content: `decorations` lists purely decorative
+scenery a player may place, each with a stable lowercase key, a label, a `theme`,
+the asset-tooling `zoo-scenery` piece it draws as (`asset`), a build price and
+`functional: "none"`, the only accepted role. A decoration never satisfies or
+blocks a welfare, guest, staff or routing rule. The built-in catalog ships the
+seven natural/savanna pieces at small prices (one to eight dollars); a catalog
+without `decorations` offers none.
+
 Habitat design (#97) is content too. `balance/habitat_environment` prices one
 tile painted grass, sand, shallow water or deep water and one elevation step
 raised or lowered. `habitat_objects` lists the one-tile shelters and enrichment

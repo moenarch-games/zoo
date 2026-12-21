@@ -66,6 +66,7 @@ const MIGRATIONS: &[Migration] = &[
     v19_add_finances,
     v20_add_education,
     v21_add_conditions,
+    v22_add_decorations,
 ];
 /// Derived, never hand-written: two PRs that each add a migration both append after the same
 /// last entry of [`MIGRATIONS`], so git refuses to merge them silently.
@@ -270,6 +271,31 @@ fn v17_add_animal_health(mut value: Value) -> Result<Value, SaveError> {
             ledger.insert(field.to_owned(), json!(0));
         }
     }
+    Ok(value)
+}
+
+/// Schema 23 (#100) adds decorative scenery. An older park has placed none, so it gains an empty
+/// list with IDs starting at 1, and its embedded catalog gains the built-in decorations when it
+/// defines none of its own.
+fn v22_add_decorations(mut value: Value) -> Result<Value, SaveError> {
+    let invalid = |message: &str| SaveError::new("invalid_save", message.to_owned());
+    let built_in = Catalog::parse(content::DEFAULT_DOCUMENT).expect("valid built-in catalog");
+    let content = value
+        .get_mut("content")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| invalid("content: missing or not an object"))?;
+    if !content.contains_key("decorations") {
+        content.insert(
+            "decorations".to_owned(),
+            serde_json::to_value(&built_in.decorations).expect("decoration serialization"),
+        );
+    }
+    let park = value
+        .get_mut("park")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| invalid("park: missing or not an object"))?;
+    park.insert("decorations".to_owned(), json!([]));
+    park.insert("next_decoration_id".to_owned(), json!(1));
     Ok(value)
 }
 
@@ -1502,6 +1528,9 @@ impl GameState {
         }
         self.land_violation()?;
         if let Some(violation) = self.environment_save_violation() {
+            return Err(violation);
+        }
+        if let Some(violation) = self.decoration_save_violation() {
             return Err(violation);
         }
         if let Some(violation) = self.invariant_violation() {

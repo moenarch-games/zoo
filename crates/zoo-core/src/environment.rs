@@ -924,7 +924,7 @@ pub(crate) fn default_object_tile(
 }
 
 impl GameState {
-    fn habitat_index(&self, habitat_id: u32) -> Option<usize> {
+    pub(crate) fn habitat_index(&self, habitat_id: u32) -> Option<usize> {
         self.habitats
             .iter()
             .position(|habitat| habitat.id == habitat_id)
@@ -998,6 +998,9 @@ impl GameState {
             if !seen.insert((object.position.x, object.position.y)) {
                 return Some(("One object per tile".to_owned(), vec![object.position]));
             }
+        }
+        if let Some(conflict) = self.habitat_decoration_conflict(after) {
+            return Some(conflict);
         }
         let area = after.roam_area();
         if let Some(animal) = after
@@ -1258,7 +1261,7 @@ impl GameState {
     }
 
     /// Installs a validated environment and keeps walking animals heading somewhere reachable.
-    fn replace_environment(&mut self, habitat_id: u32, environment: Environment) {
+    pub(crate) fn replace_environment(&mut self, habitat_id: u32, environment: Environment) {
         let Some(index) = self.habitat_index(habitat_id) else {
             return;
         };
