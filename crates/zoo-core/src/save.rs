@@ -71,6 +71,7 @@ const MIGRATIONS: &[Migration] = &[
     v24_add_animal_routines,
     v25_add_family_lifecycle,
     v26_add_containment,
+    v27_add_animal_market,
 ];
 /// Derived, never hand-written: two PRs that each add a migration both append after the same
 /// last entry of [`MIGRATIONS`], so git refuses to merge them silently.
@@ -425,6 +426,46 @@ fn v24_add_animal_routines(mut value: Value) -> Result<Value, SaveError> {
             animal.insert("thirst".to_owned(), json!(0));
         }
     }
+    Ok(value)
+}
+
+/// Schema 28 (#110b) splits adoption into the free, welcoming catalog and the optional animal
+/// market. Older parks always paid catalog prices, so they keep exactly that rule as an explicit
+/// market (catalog prices, unlimited stock, no reservations, no rehoming proceeds) rather than
+/// silently becoming free. Every ledger gains zero rehoming income.
+fn v27_add_animal_market(mut value: Value) -> Result<Value, SaveError> {
+    let invalid = |message: &str| SaveError::new("invalid_save", message.to_owned());
+    let park = value
+        .get_mut("park")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| invalid("park: missing or not an object"))?;
+    let add_line = |ledger: &mut Value| -> Result<(), SaveError> {
+        ledger
+            .as_object_mut()
+            .ok_or_else(|| invalid("park ledger: not an object"))?
+            .insert("animal_rehoming_income_cents".to_owned(), json!(0));
+        Ok(())
+    };
+    add_line(
+        park.get_mut("finance_today")
+            .ok_or_else(|| invalid("park/finance_today: missing"))?,
+    )?;
+    for day in park
+        .get_mut("finance")
+        .and_then(|finance| finance.get_mut("history"))
+        .and_then(Value::as_array_mut)
+        .ok_or_else(|| invalid("park/finance/history: missing or not an array"))?
+    {
+        add_line(
+            day.get_mut("ledger")
+                .ok_or_else(|| invalid("park/finance/history: day without a ledger"))?,
+        )?;
+    }
+    park.insert(
+        "market".to_owned(),
+        serde_json::to_value(crate::acquisition::Market::catalog_prices())
+            .expect("market serialization"),
+    );
     Ok(value)
 }
 

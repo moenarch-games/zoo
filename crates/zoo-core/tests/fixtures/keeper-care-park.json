@@ -947,7 +947,7 @@
         "work_minutes": 15
       }
     ],
-    "cash_cents": 4662000,
+    "cash_cents": 4737000,
     "concessions": [],
     "conditions": {
       "definition": null,
@@ -1028,7 +1028,8 @@
     "finance_today": {
       "admissions_income_cents": 0,
       "animal_feed_expense_cents": 12000,
-      "animal_purchase_expense_cents": 75000,
+      "animal_purchase_expense_cents": 0,
+      "animal_rehoming_income_cents": 0,
       "concession_income_cents": 0,
       "construction_expense_cents": 176000,
       "donation_income_cents": 0,
@@ -1805,6 +1806,7 @@
     "land": [],
     "litter": [],
     "maintenance": [],
+    "market": null,
     "mechanics": [],
     "medicine_kits": 0,
     "minute_of_day": 570,
@@ -2466,5 +2468,5 @@
       }
     ]
   },
-  "schema_version": 27
+  "schema_version": 28
 }

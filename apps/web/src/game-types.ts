@@ -798,7 +798,12 @@ export type SpeciesOffer = {
   asset_ref: string
   key: SpeciesKey
   label: string
+  /** What one animal costs in this park: 0 from the welcoming catalog (#110b). */
   purchase_cost_cents: number
+  /** Animals an animal market can still sell beyond the park's reservations; null is unlimited. */
+  stock: number | null
+  /** Animals of this species reserved for the park (#110b). */
+  reserved: number
   appeal: number
   minimum_social_group: number
   space_per_animal: number
@@ -808,12 +813,30 @@ export type SpeciesOffer = {
   habitat: HabitatRequirements
 }
 
+/** A held group of stocked animals, paid for when they arrive (#110b). */
+export type AnimalReservation = {
+  id: number
+  species: SpeciesKey
+  label: string
+  count: number
+  /** What the held animals will cost on arrival. */
+  price_cents: number
+}
+
+/** An optional challenge rule: prices, stock, reservations and rehoming proceeds (#110b). */
+export type AnimalMarket = {
+  rehoming_proceeds_percent: number
+  reservations: AnimalReservation[]
+}
+
 export type FinanceBreakdown = {
   admissions_income_cents: number
   concession_income_cents: number
   /** Guests' donations and scenario grants (#116). */
   donation_income_cents: number
   grant_income_cents: number
+  /** Partner zoos' payments for rehomed animals in animal-market parks (#110b). */
+  animal_rehoming_income_cents: number
   construction_expense_cents: number
   animal_purchase_expense_cents: number
   habitat_care_expense_cents: number
@@ -1093,6 +1116,11 @@ export type Snapshot = {
   construction: ConstructionHistory
   /** Rust-owned current park problems, most severe and oldest first (#94). */
   alerts: Alert[]
+  /**
+   * The optional animal market (#110b): reservations and rehoming proceeds. Absent in parks
+   * that adopt from the free, welcoming catalog.
+   */
+  market?: AnimalMarket
   summary: DailySummary
   /** Purchasable parcels, ownership and restrictions (#99). */
   land: LandState

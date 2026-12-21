@@ -22,7 +22,7 @@
 //! The simulation currently draws no random numbers; `seed` is recorded so future random
 //! streams derive from it rather than from wall-clock entropy.
 use super::{
-    ActionResult, GameState, Position, TileKind,
+    ActionResult, GameState, Position, TileKind, acquisition,
     care::CareJobState,
     conditions,
     content::{self, CareCategory, Catalog},
@@ -94,6 +94,10 @@ pub(crate) struct Scenario {
     /// unless a scenario sets it; research `unlock_all` never implies it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     containment_incidents: bool,
+    /// An optional challenge rule (#110b): animals have prices, stock, reservations and
+    /// rehoming proceeds. Without it the park adopts from the free, welcoming catalog.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    animal_market: Option<acquisition::MarketDefinition>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -728,6 +732,9 @@ impl Scenario {
     /// Builds a new park from this scenario on `catalog`, or explains why it cannot start.
     pub(crate) fn create(&self, catalog: Arc<Catalog>) -> Result<GameState, String> {
         self.unlocks.validate(&catalog)?;
+        if let Some(market) = &self.animal_market {
+            market.validate(&catalog)?;
+        }
         let mut state = GameState::blank(
             catalog,
             self.map.width,
@@ -790,6 +797,11 @@ impl Scenario {
         state.containment = self
             .containment_incidents
             .then(super::containment::Containment::enabled);
+        // After setup, so authored animals never take market stock.
+        state.market = self
+            .animal_market
+            .as_ref()
+            .map(acquisition::MarketDefinition::market);
         state.sync_conditions();
         state.tutorial = match self.tutorial {
             TutorialMode::Guided => Tutorial::active(),

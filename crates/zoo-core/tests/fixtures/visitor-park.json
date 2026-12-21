@@ -1015,7 +1015,7 @@
         "work_minutes": 15
       }
     ],
-    "cash_cents": 4467738,
+    "cash_cents": 4597738,
     "concessions": [
       {
         "cleanliness": 70,
@@ -1328,7 +1328,8 @@
     "finance_today": {
       "admissions_income_cents": 4800,
       "animal_feed_expense_cents": 6000,
-      "animal_purchase_expense_cents": 130000,
+      "animal_purchase_expense_cents": 0,
+      "animal_rehoming_income_cents": 0,
       "concession_income_cents": 1700,
       "construction_expense_cents": 271000,
       "donation_income_cents": 0,
@@ -2469,6 +2470,7 @@
     "land": [],
     "litter": [],
     "maintenance": [],
+    "market": null,
     "mechanics": [
       {
         "duty": {
@@ -3177,5 +3179,5 @@
       }
     ]
   },
-  "schema_version": 27
+  "schema_version": 28
 }

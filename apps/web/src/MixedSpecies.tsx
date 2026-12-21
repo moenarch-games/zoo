@@ -3,7 +3,14 @@
 // these components only lay the values out and send the player's choice back as a command.
 import { useState } from "react"
 
-import type { Animal, ArrivalPreview, Habitat, SpeciesKey, SpeciesOffer } from "./game-types"
+import type {
+  Animal,
+  AnimalMarket,
+  ArrivalPreview,
+  Habitat,
+  SpeciesKey,
+  SpeciesOffer,
+} from "./game-types"
 import { money } from "./ManagementWorkspace"
 
 /** The most animals one adoption brings, as zoo-core allows. */
@@ -53,6 +60,9 @@ export function AdoptionOffers({
   onCount,
   onAdopt,
   glyph,
+  market,
+  onReserve,
+  onCancelReservation,
 }: {
   offers: SpeciesOffer[]
   previews: Map<SpeciesKey, ArrivalPreview>
@@ -60,6 +70,10 @@ export function AdoptionOffers({
   onCount: (count: number) => void
   onAdopt: (species: SpeciesKey) => void
   glyph: (assetRef: string) => string | undefined
+  /** The optional animal market (#110b); absent where adoption is free and immediate. */
+  market: AnimalMarket | undefined
+  onReserve: (species: SpeciesKey) => void
+  onCancelReservation: (reservationId: number) => void
 }) {
   // A reason every species shares (an unstaffed or full habitat) is stated once.
   const reasons = new Set(
@@ -123,8 +137,22 @@ export function AdoptionOffers({
                   </small>
                 </span>
               </span>
-              <strong>{money(preview?.cost_cents ?? offer.purchase_cost_cents * count)}</strong>
+              <strong>{price(preview?.cost_cents ?? offer.purchase_cost_cents * count)}</strong>
             </button>
+            {market && offer.stock !== null && (
+              <div className="species-stock">
+                <small>
+                  {offer.stock} in stock{offer.reserved > 0 && ` · ${offer.reserved} reserved`}
+                </small>
+                <button
+                  disabled={offer.stock < count}
+                  onClick={() => onReserve(offer.key)}
+                  aria-label={`Reserve ${count} ${offer.label}`}
+                >
+                  Reserve {count}
+                </button>
+              </div>
+            )}
             {preview && !shared && (blocked || (destination?.animals_before ?? 0) > 0) && (
               <div className="arrival-preview" data-testid="arrival-preview">
                 {blocked && <small className="arrival-blocked">✕ {preview.message}</small>}
@@ -152,8 +180,26 @@ export function AdoptionOffers({
           </div>
         )
       })}
+      {market && market.reservations.length > 0 && (
+        <ul className="animal-reservations" aria-label="Reserved animals">
+          {market.reservations.map((reservation) => (
+            <li key={reservation.id}>
+              <span>
+                {reservation.count} {reservation.label} held · {money(reservation.price_cents)} on
+                arrival
+              </span>
+              <button onClick={() => onCancelReservation(reservation.id)}>Cancel</button>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   )
+}
+
+/** Adoption from the welcoming catalog is free (#110b); a market shows its price. */
+function price(cents: number) {
+  return cents === 0 ? "Free" : money(cents)
 }
 
 /** Moving an animal to another habitat, or sending it to a partner zoo. */

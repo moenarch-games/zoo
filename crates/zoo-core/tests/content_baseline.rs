@@ -162,6 +162,8 @@ fn protected_six_species_facility_command_tick_oracle() {
     // penguins draw pool water and climate control, so an unsupplied penguin habitat is short.
     // #107 did too: animals eat and drink from finite stocks on their own routines. #110 only
     // adds each animal's family to the snapshot: no birth happens within the oracle's run.
+    // #110b did too: the default park adopts from the free, welcoming catalog, so cash keeps
+    // the purchase price, and each species offer shows its (unlimited) stock and reservations.
     if std::env::var_os("ZOO_WRITE_CONTENT_BASELINE").is_some() {
         std::fs::write(
             "tests/fixtures/content-command-baseline.json",

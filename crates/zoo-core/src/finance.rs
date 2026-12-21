@@ -350,6 +350,10 @@ impl FinanceLedger {
             ),
             donation_income_cents: add(self.donation_income_cents, other.donation_income_cents),
             grant_income_cents: add(self.grant_income_cents, other.grant_income_cents),
+            animal_rehoming_income_cents: add(
+                self.animal_rehoming_income_cents,
+                other.animal_rehoming_income_cents,
+            ),
             construction_expense_cents: add(
                 self.construction_expense_cents,
                 other.construction_expense_cents,

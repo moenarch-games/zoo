@@ -1430,7 +1430,7 @@
         "work_minutes": 15
       }
     ],
-    "cash_cents": 4056060,
+    "cash_cents": 4231060,
     "concessions": [],
     "conditions": {
       "definition": null,
@@ -1519,12 +1519,13 @@
       "deficit_streak_days": 0,
       "history": [
         {
-          "closing_cash_cents": 4489970,
+          "closing_cash_cents": 4614970,
           "day": 1,
           "ledger": {
             "admissions_income_cents": 28800,
             "animal_feed_expense_cents": 24000,
-            "animal_purchase_expense_cents": 125000,
+            "animal_purchase_expense_cents": 0,
+            "animal_rehoming_income_cents": 0,
             "concession_income_cents": 0,
             "construction_expense_cents": 252000,
             "donation_income_cents": 0,
@@ -1555,12 +1556,13 @@
           "opening_cash_cents": 5000000
         },
         {
-          "closing_cash_cents": 4443690,
+          "closing_cash_cents": 4568690,
           "day": 2,
           "ledger": {
             "admissions_income_cents": 54000,
             "animal_feed_expense_cents": 0,
             "animal_purchase_expense_cents": 0,
+            "animal_rehoming_income_cents": 0,
             "concession_income_cents": 0,
             "construction_expense_cents": 0,
             "donation_income_cents": 0,
@@ -1588,15 +1590,16 @@
             "vet_wages_expense_cents": 0
           },
           "loan_balance_cents": 0,
-          "opening_cash_cents": 4489970
+          "opening_cash_cents": 4614970
         },
         {
-          "closing_cash_cents": 4403410,
+          "closing_cash_cents": 4528410,
           "day": 3,
           "ledger": {
             "admissions_income_cents": 60000,
             "animal_feed_expense_cents": 0,
             "animal_purchase_expense_cents": 0,
+            "animal_rehoming_income_cents": 0,
             "concession_income_cents": 0,
             "construction_expense_cents": 0,
             "donation_income_cents": 0,
@@ -1624,15 +1627,16 @@
             "vet_wages_expense_cents": 0
           },
           "loan_balance_cents": 0,
-          "opening_cash_cents": 4443690
+          "opening_cash_cents": 4568690
         },
         {
-          "closing_cash_cents": 4304980,
+          "closing_cash_cents": 4479980,
           "day": 4,
           "ledger": {
             "admissions_income_cents": 63600,
             "animal_feed_expense_cents": 0,
-            "animal_purchase_expense_cents": 50000,
+            "animal_purchase_expense_cents": 0,
+            "animal_rehoming_income_cents": 0,
             "concession_income_cents": 0,
             "construction_expense_cents": 0,
             "donation_income_cents": 0,
@@ -1660,15 +1664,16 @@
             "vet_wages_expense_cents": 0
           },
           "loan_balance_cents": 0,
-          "opening_cash_cents": 4403410
+          "opening_cash_cents": 4528410
         },
         {
-          "closing_cash_cents": 4238700,
+          "closing_cash_cents": 4413700,
           "day": 5,
           "ledger": {
             "admissions_income_cents": 54000,
             "animal_feed_expense_cents": 6000,
             "animal_purchase_expense_cents": 0,
+            "animal_rehoming_income_cents": 0,
             "concession_income_cents": 0,
             "construction_expense_cents": 0,
             "donation_income_cents": 0,
@@ -1696,15 +1701,16 @@
             "vet_wages_expense_cents": 0
           },
           "loan_balance_cents": 0,
-          "opening_cash_cents": 4304980
+          "opening_cash_cents": 4479980
         },
         {
-          "closing_cash_cents": 4185020,
+          "closing_cash_cents": 4360020,
           "day": 6,
           "ledger": {
             "admissions_income_cents": 69600,
             "animal_feed_expense_cents": 6000,
             "animal_purchase_expense_cents": 0,
+            "animal_rehoming_income_cents": 0,
             "concession_income_cents": 0,
             "construction_expense_cents": 0,
             "donation_income_cents": 0,
@@ -1732,15 +1738,16 @@
             "vet_wages_expense_cents": 0
           },
           "loan_balance_cents": 0,
-          "opening_cash_cents": 4238700
+          "opening_cash_cents": 4413700
         },
         {
-          "closing_cash_cents": 4115740,
+          "closing_cash_cents": 4290740,
           "day": 7,
           "ledger": {
             "admissions_income_cents": 54000,
             "animal_feed_expense_cents": 6000,
             "animal_purchase_expense_cents": 0,
+            "animal_rehoming_income_cents": 0,
             "concession_income_cents": 0,
             "construction_expense_cents": 0,
             "donation_income_cents": 0,
@@ -1768,7 +1775,7 @@
             "vet_wages_expense_cents": 0
           },
           "loan_balance_cents": 0,
-          "opening_cash_cents": 4185020
+          "opening_cash_cents": 4360020
         }
       ],
       "loan": {
@@ -1782,12 +1789,13 @@
           "limit_cents": 2500000
         }
       },
-      "opening_cash_cents": 4115740
+      "opening_cash_cents": 4290740
     },
     "finance_today": {
       "admissions_income_cents": 63600,
       "animal_feed_expense_cents": 6000,
       "animal_purchase_expense_cents": 0,
+      "animal_rehoming_income_cents": 0,
       "concession_income_cents": 0,
       "construction_expense_cents": 0,
       "donation_income_cents": 0,
@@ -2831,6 +2839,7 @@
     "land": [],
     "litter": [],
     "maintenance": [],
+    "market": null,
     "mechanics": [],
     "medicine_kits": 0,
     "minute_of_day": 1425,
@@ -3829,5 +3838,5 @@
       }
     ]
   },
-  "schema_version": 27
+  "schema_version": 28
 }

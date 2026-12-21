@@ -30,6 +30,7 @@ const FIXTURE_V24: &str = "tests/fixtures/save-v24.json";
 const FIXTURE_V25: &str = "tests/fixtures/save-v25.json";
 const FIXTURE_V26: &str = "tests/fixtures/save-v26.json";
 const FIXTURE_V27: &str = "tests/fixtures/save-v27.json";
+const FIXTURE_V28: &str = "tests/fixtures/save-v28.json";
 
 /// Undoes the schema 9 catalog change (#97) on a catalog document: the basic shelter's price
 /// becomes the flat shelter price again and environment content disappears.
@@ -141,11 +142,43 @@ fn content_without_containment(content: &mut Value) {
         .remove("containment");
 }
 
+/// The explicit market older parks keep (#110b): catalog prices, unlimited stock, no
+/// reservations and no rehoming proceeds.
+fn catalog_price_market() -> Value {
+    serde_json::json!({
+        "rehoming_proceeds_percent": 0,
+        "offers": [],
+        "reservations": [],
+        "next_reservation_id": 1
+    })
+}
+
+/// Undoes the schema 27 → 28 migration (#110b) on a document saved straight after loading: the
+/// park loses its catalog-price animal market and every ledger its zero rehoming income.
+fn market_removed(value: &mut Value) {
+    let park = value["park"].as_object_mut().unwrap();
+    assert_eq!(park.remove("market").unwrap(), catalog_price_market());
+    let remove_line = |ledger: &mut Value| {
+        let removed = ledger
+            .as_object_mut()
+            .unwrap()
+            .remove("animal_rehoming_income_cents")
+            .unwrap();
+        assert_eq!(removed, 0);
+    };
+    remove_line(&mut park["finance_today"]);
+    for day in park["finance"]["history"].as_array_mut().unwrap() {
+        remove_line(&mut day["ledger"]);
+    }
+    value["schema_version"] = 27.into();
+}
+
 /// Undoes the schema 26 → 27 migration (#111) on a document saved straight after loading:
 /// every species definition loses the built-in containment profile of its key, the catalog
 /// balance its containment parameters, every mechanic its empty fence assignment and the park
 /// its absent containment state. Older parks never run incidents.
 fn containment_removed(value: &mut Value) {
+    market_removed(value);
     let built_in: Value = serde_json::from_str(include_str!("../content/catalog.json")).unwrap();
     let profile = |key: &Value| {
         built_in["species"]
@@ -2067,17 +2100,51 @@ fn the_schema_v26_fixture_migrates_to_incident_free_parks() {
     );
 }
 
+/// Schema 27 parks always paid catalog prices for animals (#110b): they keep exactly that rule
+/// as an explicit market rather than silently becoming free, and every ledger gains zero
+/// rehoming income.
+#[test]
+fn the_schema_v27_fixture_migrates_to_an_explicit_catalog_price_market() {
+    let fixture = std::fs::read_to_string(FIXTURE_V27).unwrap();
+    let original = json(&fixture);
+    let mut game = ZooGame::new();
+    ok(game.load_save(&fixture));
+    let saved = json(&game.save_json());
+    let mut unchanged = saved.clone();
+    market_removed(&mut unchanged);
+    assert_eq!(unchanged, original, "migration changes nothing else");
+    let mut again = ZooGame::new();
+    ok(again.load_save(&game.save_json()));
+    assert_eq!(json(&again.save_json()), saved, "a fixed point");
+    let snapshot = json(&game.snapshot_json());
+    let content = json(&game.content_json());
+    for offer in snapshot["species_catalog"].as_array().unwrap() {
+        let species = content["species"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|species| species["key"] == offer["key"])
+            .unwrap();
+        assert_eq!(
+            offer["purchase_cost_cents"], species["purchase_cost_cents"],
+            "catalog prices stay"
+        );
+        assert_eq!(offer["stock"], Value::Null, "stock stays unlimited");
+    }
+    assert_eq!(snapshot["market"]["rehoming_proceeds_percent"], 0);
+}
+
 #[test]
 fn the_current_schema_fixture_still_loads_unchanged() {
     if std::env::var_os("ZOO_WRITE_SAVE_FIXTURE").is_some() {
         let value = json(&current_fixture_park().save_json());
         std::fs::write(
-            FIXTURE_V27,
+            FIXTURE_V28,
             serde_json::to_string_pretty(&value).unwrap() + "\n",
         )
         .unwrap();
     }
-    let fixture = std::fs::read_to_string(FIXTURE_V27).unwrap();
+    let fixture = std::fs::read_to_string(FIXTURE_V28).unwrap();
     let saved = json(&fixture);
     assert!(
         saved["park"]["habitats"]

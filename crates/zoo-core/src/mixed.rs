@@ -20,7 +20,7 @@
 //! appeal, upkeep, space and feed use are derived from the residents and their animals, so a
 //! departure changes them at once, even while paused.
 use super::{
-    ActionResult, ExpenseCategory, GameState, Habitat, Species, animal, care, content,
+    ActionResult, GameState, Habitat, Species, animal, care, content,
     environment::{Assessment, Contribution},
 };
 use serde::{Deserialize, Serialize};
@@ -482,7 +482,7 @@ impl GameState {
     }
 
     /// The species a player may adopt by key, or why not.
-    fn adoptable_species(&self, key: &str) -> Result<Species, String> {
+    pub(crate) fn adoptable_species(&self, key: &str) -> Result<Species, String> {
         let species = self
             .catalog
             .species
@@ -529,7 +529,14 @@ impl GameState {
                 ),
             );
         }
-        let cost = species.purchase_cost().saturating_mul(i64::from(count));
+        // Free in a welcoming park; an animal market needs the animals in stock or reserved,
+        // and charges for every one once, on arrival (#110b).
+        if let Some(shortage) = self.market_shortage(&species.key, count) {
+            blockers.push(shortage);
+        }
+        let cost = self
+            .animal_price(&species.key)
+            .saturating_mul(i64::from(count));
         if blockers.is_empty() && cost > self.cash_cents {
             blockers.push("Not enough cash".to_owned());
         }
@@ -679,9 +686,10 @@ impl GameState {
         let index = self
             .find_habitat(habitat_id)
             .expect("the preview found the habitat");
-        if let Err(message) = self.spend(preview.cost_cents, ExpenseCategory::AnimalPurchase) {
+        if let Err(message) = self.pay_for_animals(preview.cost_cents) {
             return ActionResult::error(message);
         }
+        self.take_from_market(&species.key, count);
         self.welcome_species(index, &species, ARRIVING_WELFARE);
         let mut arrivals = Vec::new();
         for _ in 0..count {
@@ -767,8 +775,9 @@ impl GameState {
         name
     }
 
-    /// Sends one animal to a partner zoo (#108): it leaves the park for good, with no refund,
-    /// and its habitat's residents, welfare, upkeep and shared needs follow at once.
+    /// Sends one animal to a partner zoo (#108): it leaves the park for good, and its habitat's
+    /// residents, welfare, upkeep and shared needs follow at once. An animal market pays its
+    /// rehoming proceeds (#110b); a welcoming park pays nothing.
     pub(crate) fn rehome_animal(&mut self, animal_id: u32) -> ActionResult {
         let Some((from, at)) = self.locate_animal(animal_id) else {
             return ActionResult::error(format!("Animal #{animal_id} does not exist"));
@@ -782,10 +791,19 @@ impl GameState {
         // Its treatment, if any, is withdrawn at once (#109).
         self.reconcile_treatment_jobs(self.absolute_minute());
         self.emit("animal_departed", Some(animal_id));
-        ActionResult::ok(format!(
-            "{} (#{animal_id}) left habitat #{habitat_id} for a partner zoo",
-            leaving.name
-        ))
+        let proceeds = self.pay_rehoming_proceeds(&leaving.species);
+        ActionResult::ok(if proceeds > 0 {
+            format!(
+                "{} (#{animal_id}) left habitat #{habitat_id} for a partner zoo, which paid {}",
+                leaving.name,
+                super::construction::dollars(proceeds)
+            )
+        } else {
+            format!(
+                "{} (#{animal_id}) left habitat #{habitat_id} for a partner zoo",
+                leaving.name
+            )
+        })
     }
 
     /// Why the residents are inconsistent, if they are (#108): every resident species is
