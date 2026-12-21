@@ -2079,6 +2079,7 @@
         "turned_away_too_expensive": 0
       }
     },
+    "ruleset": "unlock_all",
     "scenario": {
       "digest": "fnv1a64:5aaf333a4592c5e2",
       "id": "living-starter",
@@ -2828,5 +2829,5 @@
       }
     ]
   },
-  "schema_version": 29
+  "schema_version": 30
 }

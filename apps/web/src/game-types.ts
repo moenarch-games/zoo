@@ -1050,6 +1050,8 @@ export type ScenarioSummary = {
   starting_cash_cents: number
   /** The objectives are a guided introduction with hints. */
   guided: boolean
+  /** An optional challenge (#117): runs its own `scenario:<id>` ruleset instead of `unlock_all`. */
+  challenge: boolean
   objectives: string[]
 }
 
@@ -1131,6 +1133,8 @@ export type Snapshot = {
   finance: FinanceState
   tutorial: Tutorial
   scenario: ScenarioState
+  /** The park ruleset (#117): `unlock_all`, or `scenario:<id>` in an optional challenge. */
+  ruleset: string
   /** Rust-owned bounded construction undo/redo (#92). */
   construction: ConstructionHistory
   /** Rust-owned current park problems, most severe and oldest first (#94). */

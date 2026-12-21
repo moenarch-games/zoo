@@ -32,6 +32,7 @@ const FIXTURE_V26: &str = "tests/fixtures/save-v26.json";
 const FIXTURE_V27: &str = "tests/fixtures/save-v27.json";
 const FIXTURE_V28: &str = "tests/fixtures/save-v28.json";
 const FIXTURE_V29: &str = "tests/fixtures/save-v29.json";
+const FIXTURE_V30: &str = "tests/fixtures/save-v30.json";
 
 /// Undoes the schema 9 catalog change (#97) on a catalog document: the basic shelter's price
 /// becomes the flat shelter price again and environment content disappears.
@@ -154,9 +155,22 @@ fn catalog_price_market() -> Value {
     })
 }
 
+/// Undoes the schema 29 → 30 migration (#117) on a document saved straight after loading from
+/// a park whose unlocks were already open: the park loses its `unlock_all` ruleset.
+fn ruleset_removed(value: &mut Value) {
+    let park = value["park"].as_object_mut().unwrap();
+    assert_eq!(park.remove("ruleset").unwrap(), "unlock_all");
+    assert_eq!(
+        park["unlocks"],
+        serde_json::json!({"species": null, "facilities": null})
+    );
+    value["schema_version"] = 29.into();
+}
+
 /// Undoes the schema 28 → 29 migration (#110c) on a document saved straight after loading: the
 /// park loses its empty transport list.
 fn transports_removed(value: &mut Value) {
+    ruleset_removed(value);
     let park = value["park"].as_object_mut().unwrap();
     assert_eq!(park.remove("transports").unwrap(), serde_json::json!([]));
     value["schema_version"] = 28.into();
@@ -2165,17 +2179,93 @@ fn the_schema_v28_fixture_migrates_with_no_animal_on_the_road() {
     );
 }
 
+/// Schema 29 parks had no ruleset (#117): every one becomes `unlock_all` and nothing else
+/// changes.
+#[test]
+fn the_schema_v29_fixture_migrates_to_unlock_all() {
+    let fixture = std::fs::read_to_string(FIXTURE_V29).unwrap();
+    let original = json(&fixture);
+    let mut game = ZooGame::new();
+    ok(game.load_save(&fixture));
+    let saved = json(&game.save_json());
+    let mut unchanged = saved.clone();
+    ruleset_removed(&mut unchanged);
+    assert_eq!(unchanged, original, "migration changes nothing else");
+    let mut again = ZooGame::new();
+    ok(again.load_save(&game.save_json()));
+    assert_eq!(json(&again.save_json()), saved, "a fixed point");
+    assert_eq!(json(&game.snapshot_json())["ruleset"], "unlock_all");
+}
+
+/// A schema 29 park started from a scenario that restricted content (the old recovery start)
+/// migrates to `unlock_all` with everything available: migration never locks, only widens,
+/// and keeps the market it already played under.
+#[test]
+fn a_restricted_schema_v29_park_migrates_to_unlock_all_without_losing_access() {
+    let mut game = ZooGame::new();
+    ok(game.start_scenario("recovery"));
+    let mut value = json(&game.save_json());
+    assert_eq!(value["park"]["ruleset"], "scenario:recovery");
+    let market = value["park"]["market"].clone();
+    assert!(market.is_object());
+    value["park"].as_object_mut().unwrap().remove("ruleset");
+    value["schema_version"] = 29.into();
+    let mut migrated = ZooGame::new();
+    ok(migrated.load_save(&value.to_string()));
+    let saved = json(&migrated.save_json());
+    assert_eq!(saved["park"]["ruleset"], "unlock_all");
+    assert_eq!(
+        saved["park"]["unlocks"],
+        serde_json::json!({"species": null, "facilities": null})
+    );
+    assert_eq!(
+        saved["park"]["market"], market,
+        "the market is not the ruleset"
+    );
+    let catalog = json(&migrated.content_json())["species"]
+        .as_array()
+        .unwrap()
+        .len();
+    assert_eq!(
+        json(&migrated.snapshot_json())["species_catalog"]
+            .as_array()
+            .unwrap()
+            .len(),
+        catalog,
+        "every species is available again"
+    );
+}
+
+#[test]
+fn a_challenge_park_keeps_its_ruleset_through_save_and_load() {
+    let mut game = ZooGame::new();
+    ok(game.start_scenario("recovery"));
+    let saved = game.save_json();
+    let mut again = ZooGame::new();
+    ok(again.load_save(&saved));
+    assert_eq!(json(&again.snapshot_json())["ruleset"], "scenario:recovery");
+    assert_eq!(again.save_json(), saved);
+    let mut tampered = json(&saved);
+    tampered["park"]["ruleset"] = "unlock_all".into();
+    let result = json(&again.load_save(&tampered.to_string()));
+    assert_eq!(result["ok"], false);
+    assert_eq!(result["code"], "invalid_park", "{result}");
+    tampered["park"]["ruleset"] = "scenario:first-zoo".into();
+    let result = json(&again.load_save(&tampered.to_string()));
+    assert_eq!(result["code"], "invalid_park", "{result}");
+}
+
 #[test]
 fn the_current_schema_fixture_still_loads_unchanged() {
     if std::env::var_os("ZOO_WRITE_SAVE_FIXTURE").is_some() {
         let value = json(&current_fixture_park().save_json());
         std::fs::write(
-            FIXTURE_V29,
+            FIXTURE_V30,
             serde_json::to_string_pretty(&value).unwrap() + "\n",
         )
         .unwrap();
     }
-    let fixture = std::fs::read_to_string(FIXTURE_V29).unwrap();
+    let fixture = std::fs::read_to_string(FIXTURE_V30).unwrap();
     let saved = json(&fixture);
     assert!(
         saved["park"]["habitats"]

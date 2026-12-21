@@ -73,6 +73,7 @@ const MIGRATIONS: &[Migration] = &[
     v26_add_containment,
     v27_add_animal_market,
     v28_add_transports,
+    v29_add_ruleset,
 ];
 /// Derived, never hand-written: two PRs that each add a migration both append after the same
 /// last entry of [`MIGRATIONS`], so git refuses to merge them silently.
@@ -427,6 +428,24 @@ fn v24_add_animal_routines(mut value: Value) -> Result<Value, SaveError> {
             animal.insert("thirst".to_owned(), json!(0));
         }
     }
+    Ok(value)
+}
+
+/// Schema 30 (#117) persists each park's ruleset. Every existing park, including one started
+/// from a scenario that restricted species or facilities, becomes `unlock_all` with empty
+/// unlocks, so a migration only ever widens access and never locks content a park could use
+/// (owner decision #114 Q2=A). Markets and containment are scenario-authored rules, not the
+/// ruleset, and stay exactly as saved.
+fn v29_add_ruleset(mut value: Value) -> Result<Value, SaveError> {
+    let park = value
+        .get_mut("park")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| SaveError::new("invalid_save", "park: missing or not an object"))?;
+    park.insert("ruleset".to_owned(), json!("unlock_all"));
+    park.insert(
+        "unlocks".to_owned(),
+        serde_json::to_value(scenario::Unlocks::default()).expect("unlocks serialization"),
+    );
     Ok(value)
 }
 

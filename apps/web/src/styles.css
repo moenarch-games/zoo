@@ -1253,6 +1253,22 @@ dd {
   overflow-y: auto;
 }
 
+.scenario-group {
+  display: grid;
+  gap: 6px;
+}
+
+.scenario-group h3 {
+  margin: 6px 0 0;
+  font-size: 0.95rem;
+}
+
+.scenario-note {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
 .library-panel .scenario-card {
   display: grid;
   gap: 2px;
