@@ -70,6 +70,12 @@ pub(crate) enum AlertCode {
     HeatShade,
     /// Every hired worker of a role is off shift or on a break while its work waits (#105).
     ShiftCoverageGap,
+    /// A worn fence a mechanic must repair before it breaches (#111); incident parks only.
+    FenceAtRisk,
+    /// A fence worn through (#111).
+    FenceBreached,
+    /// An animal outside every habitat, with what its recapture waits for (#111).
+    AnimalLoose,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -750,6 +756,7 @@ impl GameState {
         self.detect_utility_alerts(&mut raise);
         self.detect_finance_alerts(&mut raise);
         self.detect_heat_alerts(&mut raise);
+        self.detect_containment_alerts(&mut raise);
 
         // Hired staff all off duty while their work waits (#105).
         for (role, message) in self.uncovered_roles() {

@@ -126,7 +126,7 @@ impl Habitat {
     }
 
     /// Forgets resident species whose last animal left.
-    fn prune_residents(&mut self) {
+    pub(crate) fn prune_residents(&mut self) {
         let keys: Vec<String> = self
             .animals
             .iter()
@@ -629,7 +629,7 @@ impl GameState {
     /// Makes `species` a resident of habitat `index` if it is not one yet, and merges its
     /// default care into the habitat's schedule: the larger crew and any task category the
     /// schedule lacks. Player-customized tasks are never changed.
-    fn welcome_species(&mut self, index: usize, species: &Species, welfare: u32) {
+    pub(crate) fn welcome_species(&mut self, index: usize, species: &Species, welfare: u32) {
         let now = self.absolute_minute();
         let habitat = &mut self.habitats[index];
         match habitat.care_schedule.as_mut() {

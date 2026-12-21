@@ -21,6 +21,14 @@
     "feed_batch_cents": 6000,
     "medicine_batch_cents": 4000,
     "maintenance_repair_cents": 2500,
+    "containment": {
+      "warning_percent": 50,
+      "roam_radius_tiles": 2,
+      "closure_radius_tiles": 3,
+      "fence_repair_cents": 4000,
+      "recapture_cents": 3000,
+      "coax_minutes": 20
+    },
     "staff": {
       "keeper": { "hire_cents": 25000, "hourly_wage_cents": 1200 },
       "janitor": { "hire_cents": 18000, "hourly_wage_cents": 900 },
@@ -155,6 +163,7 @@
         "gestation_days": 4,
         "rest_days": 6
       },
+      "containment": { "fence_wear_percent_per_day": 6 },
       "behavior": {
         "wander": 2,
         "rest": 4,
@@ -217,6 +226,7 @@
         "gestation_days": 3,
         "rest_days": 6
       },
+      "containment": { "fence_wear_percent_per_day": 4 },
       "behavior": {
         "wander": 4,
         "rest": 2,
@@ -279,6 +289,7 @@
         "gestation_days": 5,
         "rest_days": 8
       },
+      "containment": { "fence_wear_percent_per_day": 10 },
       "behavior": {
         "wander": 5,
         "rest": 2,
@@ -341,6 +352,7 @@
         "gestation_days": 6,
         "rest_days": 10
       },
+      "containment": { "fence_wear_percent_per_day": 8 },
       "behavior": {
         "wander": 4,
         "rest": 1,
@@ -410,6 +422,7 @@
         "gestation_days": 8,
         "rest_days": 12
       },
+      "containment": { "fence_wear_percent_per_day": 20 },
       "behavior": {
         "wander": 3,
         "rest": 2,
@@ -479,6 +492,7 @@
         "gestation_days": 3,
         "rest_days": 5
       },
+      "containment": { "fence_wear_percent_per_day": 4 },
       "behavior": {
         "wander": 2,
         "rest": 3,

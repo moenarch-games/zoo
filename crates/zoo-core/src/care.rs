@@ -69,6 +69,18 @@ pub(crate) enum KeeperActivity {
         remaining_minutes: u32,
     },
     ToDepot,
+    /// Walking to a loose animal to bring it home (#111).
+    ToLooseAnimal {
+        incident_id: u32,
+    },
+    /// Beside the loose animal, coaxing it until the whole crew is there and calm.
+    Coaxing {
+        incident_id: u32,
+    },
+    /// Leading the coaxed animal to its return habitat's service gate.
+    Leading {
+        incident_id: u32,
+    },
 }
 
 impl KeeperActivity {
@@ -81,6 +93,19 @@ impl KeeperActivity {
             Self::ToCareSpot { .. } => "to_care_spot",
             Self::Working { .. } => "working",
             Self::ToDepot => "to_depot",
+            Self::ToLooseAnimal { .. } => "to_loose_animal",
+            Self::Coaxing { .. } => "coaxing",
+            Self::Leading { .. } => "leading",
+        }
+    }
+
+    /// The containment incident this keeper is recapturing an animal for (#111).
+    pub fn incident_id(self) -> Option<u32> {
+        match self {
+            Self::ToLooseAnimal { incident_id }
+            | Self::Coaxing { incident_id }
+            | Self::Leading { incident_id } => Some(incident_id),
+            _ => None,
         }
     }
 
@@ -97,6 +122,8 @@ impl KeeperActivity {
                 | Self::ToGate { .. }
                 | Self::ToCareSpot { .. }
                 | Self::ToDepot
+                | Self::ToLooseAnimal { .. }
+                | Self::Leading { .. }
         )
     }
 
@@ -107,7 +134,11 @@ impl KeeperActivity {
             | Self::AwaitingCrew { job_id }
             | Self::ToCareSpot { job_id }
             | Self::Working { job_id, .. } => Some(job_id),
-            Self::AtDepot | Self::ToDepot => None,
+            Self::AtDepot
+            | Self::ToDepot
+            | Self::ToLooseAnimal { .. }
+            | Self::Coaxing { .. }
+            | Self::Leading { .. } => None,
         }
     }
 }
@@ -590,7 +621,7 @@ impl GameState {
 
     /// Free for a new job: at or returning to the depot with empty hands. A worker walking a
     /// crate or medicine kit back from an interrupted job returns it first.
-    fn keeper_free(keeper: &Keeper) -> bool {
+    pub(crate) fn keeper_free(keeper: &Keeper) -> bool {
         keeper.activity.is_free() && !keeper.carrying_feed && !keeper.carrying_medicine
     }
 
@@ -928,7 +959,7 @@ impl GameState {
 
     /// Books the supplies of work already done, exactly once. Dispatch reserved the cash, but
     /// wages may have spent it since; the cost is then carried as debt, like wages.
-    fn book_service_cost(&mut self, cents: i64, category: ExpenseCategory) {
+    pub(crate) fn book_service_cost(&mut self, cents: i64, category: ExpenseCategory) {
         if self.spend(cents, category).is_ok() {
             return;
         }
@@ -992,18 +1023,47 @@ impl GameState {
                 return Some(vec![here]);
             }
             KeeperActivity::CollectingStock { .. } | KeeperActivity::ToDepot => (None, depot),
+            // Recapture (#111): beside the loose animal, then its return habitat's gate.
+            KeeperActivity::Coaxing { .. } => return Some(vec![here]),
+            KeeperActivity::ToLooseAnimal { incident_id } => {
+                let goals = self.loose_animal_reach_tiles(incident_id)?;
+                return self.staff_walk(here, exit, &goals);
+            }
+            KeeperActivity::Leading { incident_id } => {
+                let (_, outside) = self.incident_return_gate(incident_id)?;
+                return self.staff_walk(here, exit, &[outside]);
+            }
         };
+        let goals = goal.map_or_else(|| self.depot_access_tiles(), |goal| vec![goal]);
+        let mut route = self.staff_walk(here, exit, &goals)?;
+        route.push(destination);
+        Some(route)
+    }
+
+    /// A staff walk from `here` (the depot, a path, inside a habitat or a demolished path
+    /// tile) to the nearest of `goals`, ending on it.
+    pub(crate) fn staff_walk(
+        &self,
+        here: Position,
+        exit: Option<Position>,
+        goals: &[Position],
+    ) -> Option<Vec<Position>> {
+        let depot = self.depot_position();
         let access = self.depot_access_tiles();
-        let goals = goal.map_or_else(|| access.clone(), |goal| vec![goal]);
         let mut route = Vec::new();
         let walk = if here == depot {
-            // Leave the depot through whichever access tile is nearest the gate.
+            // Leave the depot through whichever access tile is nearest the goal.
             route.push(here);
-            let mut walk = self.search_path(Mover::Staff, goal?, &access)?;
-            walk.reverse();
-            walk
+            goals
+                .iter()
+                .filter_map(|goal| {
+                    let mut walk = self.search_path(Mover::Staff, *goal, &access)?;
+                    walk.reverse();
+                    Some(walk)
+                })
+                .min_by_key(Vec::len)?
         } else if self.is_walkable(here) {
-            self.search_path(Mover::Staff, here, &goals)?
+            self.search_path(Mover::Staff, here, goals)?
         } else if let Some(TileKind::Habitat(habitat_id)) = self.tile(here.x, here.y) {
             // Inside a habitat: walk back to its gate and leave through it (through the gap
             // the keeper came in by when the gate cannot be found).
@@ -1021,18 +1081,17 @@ impl GameState {
                     exit?
                 }
             };
-            self.search_path(Mover::Staff, outside, &goals)?
+            self.search_path(Mover::Staff, outside, goals)?
         } else {
             // The path under the keeper was demolished: step onto the neighbouring path tile
             // with the shortest onward walk.
             route.push(here);
             self.neighbors(here)
                 .into_iter()
-                .filter_map(|next| self.search_path(Mover::Staff, next, &goals))
+                .filter_map(|next| self.search_path(Mover::Staff, next, goals))
                 .min_by_key(Vec::len)?
         };
         route.extend(walk);
-        route.push(destination);
         Some(route)
     }
 
@@ -1057,9 +1116,15 @@ impl GameState {
                                 || now >= job.due_minute + grace_minutes(job.category))
                     })
                 });
+                let incident = keeper.activity.incident_id();
                 self.keepers[keeper_index].duty.note_blocked();
                 if let Some(job_id) = lapsed {
                     self.interrupt_care_job(job_id, now);
+                }
+                // A recapture crew without a route stands down at once (#111); the incident
+                // explains why and sends a crew again when one can get there.
+                if let Some(incident_id) = incident {
+                    self.stand_down_crew(incident_id, "the crew has no path to its goal");
                 }
                 continue;
             };
@@ -1120,6 +1185,10 @@ impl GameState {
                 self.start_when_crew_assembled(job_id);
             }
             KeeperActivity::ToCareSpot { job_id } if job_exists(self, job_id) => {}
+            KeeperActivity::ToLooseAnimal { incident_id } => {
+                self.keepers[keeper_index].activity = KeeperActivity::Coaxing { incident_id };
+            }
+            KeeperActivity::Leading { incident_id } => self.lead_arrived(keeper_index, incident_id),
             _ => self.keepers[keeper_index].activity = KeeperActivity::ToDepot,
         }
     }
@@ -1247,6 +1316,15 @@ impl GameState {
                 ),
                 Some(zone_id) => format!("Available in work zone #{zone_id}"),
             },
+            (KeeperActivity::ToLooseAnimal { incident_id }, _) => {
+                format!("Walking to the loose animal of incident #{incident_id}")
+            }
+            (KeeperActivity::Coaxing { incident_id }, _) => {
+                format!("Calmly coaxing the loose animal of incident #{incident_id}")
+            }
+            (KeeperActivity::Leading { incident_id }, _) => {
+                format!("Leading the animal of incident #{incident_id} home")
+            }
         };
         super::KeeperView {
             id: keeper.id,

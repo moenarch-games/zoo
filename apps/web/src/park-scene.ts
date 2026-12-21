@@ -1935,7 +1935,9 @@ function staffNodes(
       (keeper.activity === "collecting_stock" ||
         keeper.activity === "to_gate" ||
         keeper.activity === "to_care_spot" ||
-        keeper.activity === "to_depot")
+        keeper.activity === "to_depot" ||
+        keeper.activity === "to_loose_animal" ||
+        keeper.activity === "leading")
         ? Math.abs(Math.sin(input.timeSeconds * 9 + keeper.id)) * 0.03
         : 0
     nodes.push(

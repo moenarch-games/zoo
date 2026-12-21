@@ -313,7 +313,7 @@ impl GameState {
             zone_id: None,
             shift: mechanic.shift,
             duty: mechanic.duty,
-            busy: mechanic.target_maintenance_id.is_some(),
+            busy: mechanic.target_maintenance_id.is_some() || mechanic.target_fence.is_some(),
             work_completed: mechanic.repairs_completed,
         });
         let mut workers: Vec<Worker> = keepers.chain(janitors).chain(mechanics).collect();
@@ -401,6 +401,9 @@ impl GameState {
             if mechanic.target_maintenance_id.is_some() && !mechanic.on_duty(minute) {
                 self.drop_mechanic_target(mechanic_index);
             }
+            if !self.mechanics[mechanic_index].on_duty(minute) {
+                self.mechanics[mechanic_index].target_fence = None;
+            }
         }
         let stale: Vec<u32> = self
             .care_jobs
@@ -435,7 +438,9 @@ impl GameState {
             }
         };
         for keeper in &mut self.keepers {
-            let (on_duty, busy) = (keeper.on_duty(minute), keeper.activity.job_id().is_some());
+            let busy =
+                keeper.activity.job_id().is_some() || keeper.activity.incident_id().is_some();
+            let on_duty = keeper.on_duty(minute);
             count(&mut keeper.duty, on_duty, busy);
         }
         for janitor in &mut self.janitors {
@@ -444,7 +449,7 @@ impl GameState {
         }
         for mechanic in &mut self.mechanics {
             let on_duty = mechanic.on_duty(minute);
-            let busy = mechanic.target_maintenance_id.is_some();
+            let busy = mechanic.target_maintenance_id.is_some() || mechanic.target_fence.is_some();
             count(&mut mechanic.duty, on_duty, busy);
         }
     }
