@@ -33,6 +33,7 @@ const FIXTURE_V27: &str = "tests/fixtures/save-v27.json";
 const FIXTURE_V28: &str = "tests/fixtures/save-v28.json";
 const FIXTURE_V29: &str = "tests/fixtures/save-v29.json";
 const FIXTURE_V30: &str = "tests/fixtures/save-v30.json";
+const FIXTURE_V31: &str = "tests/fixtures/save-v31.json";
 
 /// Undoes the schema 9 catalog change (#97) on a catalog document: the basic shelter's price
 /// becomes the flat shelter price again and environment content disappears.
@@ -155,9 +156,22 @@ fn catalog_price_market() -> Value {
     })
 }
 
+/// Undoes the schema 30 → 31 migration (#110d) on a document saved straight after loading: the
+/// park loses its default life rules and empty memorials.
+fn life_rules_removed(value: &mut Value) {
+    let park = value["park"].as_object_mut().unwrap();
+    assert_eq!(
+        park.remove("life_rules").unwrap(),
+        serde_json::json!({"aging": true, "breeding": true, "natural_passing": false})
+    );
+    assert_eq!(park.remove("memorials").unwrap(), serde_json::json!([]));
+    value["schema_version"] = 30.into();
+}
+
 /// Undoes the schema 29 → 30 migration (#117) on a document saved straight after loading from
 /// a park whose unlocks were already open: the park loses its `unlock_all` ruleset.
 fn ruleset_removed(value: &mut Value) {
+    life_rules_removed(value);
     let park = value["park"].as_object_mut().unwrap();
     assert_eq!(park.remove("ruleset").unwrap(), "unlock_all");
     assert_eq!(
@@ -1982,6 +1996,8 @@ fn current_fixture_park() -> ZooGame {
         .unwrap() as u32;
     ok(game.set_staff_break(mechanic, true));
     ok(game.set_habitat_birth_control(1, true));
+    ok(game.set_life_rule("breeding".to_owned(), false));
+    ok(game.set_life_rule("natural_passing".to_owned(), true));
     game
 }
 
@@ -2236,6 +2252,26 @@ fn a_restricted_schema_v29_park_migrates_to_unlock_all_without_losing_access() {
     );
 }
 
+/// Schema 30 parks aged and bred and never let an animal pass (#110d): every one gains the
+/// default life rules and no memorials, and nothing else changes.
+#[test]
+fn the_schema_v30_fixture_migrates_to_the_default_life_rules() {
+    let fixture = std::fs::read_to_string(FIXTURE_V30).unwrap();
+    let original = json(&fixture);
+    let mut game = ZooGame::new();
+    ok(game.load_save(&fixture));
+    let saved = json(&game.save_json());
+    let mut unchanged = saved.clone();
+    life_rules_removed(&mut unchanged);
+    assert_eq!(unchanged, original, "migration changes nothing else");
+    let mut again = ZooGame::new();
+    ok(again.load_save(&game.save_json()));
+    assert_eq!(json(&again.save_json()), saved, "a fixed point");
+    let life = &json(&game.snapshot_json())["life"];
+    assert_eq!(life["rules"]["natural_passing"], false);
+    assert_eq!(life["memorials"], serde_json::json!([]));
+}
+
 #[test]
 fn a_challenge_park_keeps_its_ruleset_through_save_and_load() {
     let mut game = ZooGame::new();
@@ -2260,13 +2296,18 @@ fn the_current_schema_fixture_still_loads_unchanged() {
     if std::env::var_os("ZOO_WRITE_SAVE_FIXTURE").is_some() {
         let value = json(&current_fixture_park().save_json());
         std::fs::write(
-            FIXTURE_V30,
+            FIXTURE_V31,
             serde_json::to_string_pretty(&value).unwrap() + "\n",
         )
         .unwrap();
     }
-    let fixture = std::fs::read_to_string(FIXTURE_V30).unwrap();
+    let fixture = std::fs::read_to_string(FIXTURE_V31).unwrap();
     let saved = json(&fixture);
+    assert_eq!(
+        saved["park"]["life_rules"],
+        serde_json::json!({"aging": true, "breeding": false, "natural_passing": true}),
+        "the fixture changed its life rules (#110d)"
+    );
     assert!(
         saved["park"]["habitats"]
             .as_array()

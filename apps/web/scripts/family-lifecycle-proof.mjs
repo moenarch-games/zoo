@@ -163,6 +163,32 @@ export async function runFamilyLifecycleAcceptance(context) {
     "#110: the father's status does not explain birth control",
   )
 
+  // --- #110d: the park's life rules, one tab away, through zoo-core ---------------------------
+  const WORKSPACE = `section[aria-label="Management workspace"]`
+  assert(await clickButton("Management workspace"), "#110d: Manage control missing")
+  await waitFor("the workspace", `Boolean(document.querySelector('${WORKSPACE}'))`, 30)
+  await evaluate(`[...document.querySelectorAll('${WORKSPACE} [role="tab"]')].find((b) => b.textContent.startsWith('Life'))?.click()`)
+  await waitFor("the life rules", `Boolean(document.querySelector('[data-testid="life-panel"]'))`, 30)
+  const before = (await snapshot()).life
+  assert(
+    before.editable && before.rules.aging && before.rules.breeding && !before.rules.natural_passing,
+    "#110d: an ordinary park does not start with the cozy life rules",
+    before,
+  )
+  await evaluate(`document.querySelector('[data-testid="life-rule-natural_passing"]').click()`)
+  await frame()
+  assert((await snapshot()).life.rules.natural_passing === true, "#110d: natural passing did not turn on")
+  await evaluate(`document.querySelector('[data-testid="life-rule-natural_passing"]').click()`)
+  await frame()
+  assert((await snapshot()).life.rules.natural_passing === false, "#110d: natural passing did not turn off again")
+  const lifeCommands = JSON.parse(await evaluate("window.__zooDiagnostics.exportText()")).session.commands
+  assert(
+    lifeCommands.filter((entry) => entry.kind === "set_life_rule" && entry.result.ok).length === 2,
+    "#110d: the life rule did not go through zoo-core",
+  )
+  await screenshot("test-results/family-lifecycle-life-rules.png")
+  await clickButton("Close management workspace")
+
   // --- Phone: the family section fits a touch viewport ----------------------------------------
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 })

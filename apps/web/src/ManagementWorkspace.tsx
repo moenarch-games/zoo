@@ -23,6 +23,7 @@ export type WorkspaceTab =
   | "alerts"
   | "summary"
   | "habitats"
+  | "life"
   | "guests"
   | "staff"
   | "facilities"
@@ -48,6 +49,7 @@ const TABS: { tab: WorkspaceTab; label: string }[] = [
   { tab: "alerts", label: "Alerts" },
   { tab: "summary", label: "Today" },
   { tab: "habitats", label: "Habitats" },
+  { tab: "life", label: "Life" },
   { tab: "guests", label: "Guests" },
   { tab: "staff", label: "Staff" },
   { tab: "facilities", label: "Facilities" },
@@ -560,6 +562,7 @@ export function ManagementWorkspace({
   finances,
   education,
   conditions,
+  life,
 }: {
   snapshot: Snapshot
   tab: WorkspaceTab
@@ -578,6 +581,8 @@ export function ManagementWorkspace({
   education: ReactNode
   /** Weather, forecast, events, rules and display settings (#118), composed by the app. */
   conditions: ReactNode
+  /** Life rules and memorials (#110d), composed by the app with its commands. */
+  life: ReactNode
 }) {
   const label = (key: string | null) =>
     key === null
@@ -853,6 +858,7 @@ export function ManagementWorkspace({
         {tab === "prices" && prices}
         {tab === "education" && education}
         {tab === "conditions" && conditions}
+        {tab === "life" && life}
         {tab === "finances" &&
           finances(
             <DataTable

@@ -124,6 +124,13 @@ impl Containment {
             .iter()
             .filter_map(|incident| Some((incident, incident.animal.as_ref()?)))
     }
+
+    /// The animals outside every habitat, to change in place (#110d paused aging).
+    pub(crate) fn loose_animals_mut(&mut self) -> impl Iterator<Item = &mut animal::Animal> {
+        self.incidents
+            .iter_mut()
+            .filter_map(|incident| incident.animal.as_mut())
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

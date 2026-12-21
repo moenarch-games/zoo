@@ -2665,6 +2665,23 @@ button[data-plan-toggle].active {
   color: #50655d;
 }
 
+/* #110d: the park's life rules and its quiet list of remembered animals. */
+.life-panel {
+  display: grid;
+  gap: 8px;
+}
+
+.life-memorials {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 16px;
+}
+
+.life-memorials small {
+  color: #50655d;
+}
+
 /* #100: the interim Decorate controls (#222 may restyle them): compact rows of touch-sized
    buttons that scroll inside the dock instead of growing over the park. */
 .decorate-panel {

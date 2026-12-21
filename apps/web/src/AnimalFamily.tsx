@@ -19,6 +19,13 @@ function Relative({
   if (relative.name === null) {
     return <span className="family-relative departed">#{relative.id} (left the park)</span>
   }
+  if (relative.remembered) {
+    return (
+      <span className="family-relative departed" data-relative-id={relative.id}>
+        {relative.name} · #{relative.id} (remembered)
+      </span>
+    )
+  }
   return (
     <button
       type="button"
@@ -60,6 +67,11 @@ export function AnimalFamilyPanel({
         <p className="family-note" data-testid="provisional-art">
           Provisional look: a smaller adult model stands in until{" "}
           {STAGE_LABELS[animal.life_stage].toLowerCase()} art is ready.
+        </p>
+      )}
+      {animal.life_stage === "senior" && (
+        <p className="family-note" data-testid="senior-note">
+          A senior: ambles slowly, naps more and stays with its family.
         </p>
       )}
       <dl>

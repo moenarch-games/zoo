@@ -392,11 +392,39 @@ export type Animal = Point & {
 
 export type LifeStage = "baby" | "juvenile" | "adult" | "senior"
 
-/** Another animal of the family (#110); `name` and `life_stage` are null once it left the park. */
+/**
+ * Another animal of the family (#110); `name` and `life_stage` are null once it left the park.
+ * One that passed away keeps its name from its memorial and is `remembered` (#110d).
+ */
 export type AnimalRelative = {
   id: number
   name: string | null
   life_stage: LifeStage | null
+  remembered: boolean
+}
+
+export type LifeRule = "aging" | "breeding" | "natural_passing"
+
+/** zoo-core's record of an animal that passed away under opt-in natural passing (#110d). */
+export type AnimalMemorial = {
+  animal_id: number
+  name: string
+  species: string
+  born_day: number
+  passed_day: number
+  age_days: number
+  habitat_id: number
+  mother?: number
+  father?: number
+}
+
+/** The park's life rules (#110d); fixed in an optional challenge (`editable` false). */
+export type ParkLife = {
+  rules: Record<LifeRule, boolean>
+  editable: boolean
+  seniors: number
+  /** Most recent first. */
+  memorials: AnimalMemorial[]
 }
 
 /** zoo-core's account of one animal's family (#110). */
@@ -1146,6 +1174,8 @@ export type Snapshot = {
   market?: AnimalMarket
   /** Animals on the road between habitats or waiting in the holding pen (#110c). */
   transports: AnimalTransport[]
+  /** Life rules, seniors and memorials (#110d). */
+  life: ParkLife
   summary: DailySummary
   /** Purchasable parcels, ownership and restrictions (#99). */
   land: LandState
