@@ -22,6 +22,7 @@
 use super::{
     ActionResult, GameState, Habitat, Species, animal, care, content,
     environment::{Assessment, Contribution},
+    transport,
 };
 use serde::{Deserialize, Serialize};
 
@@ -436,7 +437,12 @@ impl GameState {
     ) -> (Vec<String>, Vec<content::PairingVerdict>) {
         let habitat = &self.habitats[index];
         let mut blockers = Vec::new();
-        let room = habitat.capacity().saturating_sub(habitat.animal_count());
+        // Animals on their way in hold their places (#110c).
+        let room = habitat.capacity().saturating_sub(
+            habitat
+                .animal_count()
+                .saturating_add(self.inbound_animals(habitat.id)),
+        );
         if room == 0 {
             blockers.push("That habitat is at capacity".to_owned());
         } else if count > room {
@@ -564,7 +570,12 @@ impl GameState {
     /// Previews moving animal `animal_id` into habitat `habitat_id` (#108).
     pub(crate) fn evaluate_transfer(&self, animal_id: u32, habitat_id: u32) -> ArrivalPreview {
         let Some((from, at)) = self.locate_animal(animal_id) else {
-            return ArrivalPreview::refused(format!("Animal #{animal_id} does not exist"), "", 1);
+            return match self.transport_of(animal_id) {
+                Some(transport) => self.evaluate_held_transfer(transport, habitat_id),
+                None => {
+                    ArrivalPreview::refused(format!("Animal #{animal_id} does not exist"), "", 1)
+                }
+            };
         };
         let source = &self.habitats[from];
         let key = source.animals[at].species.clone();
@@ -630,6 +641,54 @@ impl GameState {
             pairings,
             destination: Some(destination),
             source: Some(effect(source, &source_after)),
+        }
+    }
+
+    /// Previews moving an animal out of the holding pen into habitat `habitat_id` (#110c); an
+    /// animal still on the road cannot be moved until it arrives.
+    fn evaluate_held_transfer(
+        &self,
+        transport: &transport::Transport,
+        habitat_id: u32,
+    ) -> ArrivalPreview {
+        let species = transport.species();
+        let name = &transport.animal.name;
+        let animal_id = transport.animal.id;
+        if !transport.held() {
+            return ArrivalPreview::refused(
+                format!("{name} (#{animal_id}) is on its way; wait until it arrives"),
+                &species.key,
+                1,
+            );
+        }
+        let Some(index) = self.find_habitat(habitat_id) else {
+            return ArrivalPreview::refused("Select a habitat first", &species.key, 1);
+        };
+        let (mut blockers, pairings) = self.arrival_blockers(index, species, 1);
+        if self.habitats[index].quarantine {
+            blockers.insert(
+                0,
+                format!("Habitat #{habitat_id} is set aside for quarantine"),
+            );
+        }
+        let habitat = &self.habitats[index];
+        let after = with_arrivals(habitat, species, 1);
+        let destination = effect(habitat, &after);
+        let message = blockers.first().cloned().unwrap_or_else(|| {
+            format!("Move {name} (#{animal_id}) from the holding pen to habitat #{habitat_id}")
+        });
+        ArrivalPreview {
+            ok: blockers.is_empty(),
+            message,
+            blockers,
+            warnings: warnings(&after, species, &destination),
+            species: species.key.clone(),
+            label: species.label.clone(),
+            count: 1,
+            cost_cents: 0,
+            pairings,
+            destination: Some(destination),
+            source: None,
         }
     }
 
@@ -715,27 +774,44 @@ impl GameState {
         })
     }
 
-    /// Moves one animal, with its identity, name and needs, into another habitat (#108). The
+    /// Sends one animal, with its identity, name and needs, to another habitat (#108). The
     /// move passes the same rules as an adoption; a species new to the destination brings the
-    /// welfare it had where it came from.
+    /// welfare it had where it came from. The animal travels for a while and arrives later
+    /// (#110c); a held animal may be sent on from the holding pen the same way.
     pub(crate) fn transfer_animal(&mut self, animal_id: u32, habitat_id: u32) -> ActionResult {
         let preview = self.evaluate_transfer(animal_id, habitat_id);
         if !preview.ok {
             return ActionResult::error(preview.message);
         }
-        let (from, _) = self
-            .locate_animal(animal_id)
-            .expect("the preview found the animal");
+        let Some((from, at)) = self.locate_animal(animal_id) else {
+            let name = self
+                .transport_of(animal_id)
+                .expect("the preview found the held animal")
+                .animal
+                .name
+                .clone();
+            let minutes = self.redirect_held_animal(animal_id, habitat_id);
+            self.emit("animal_transferred", Some(animal_id));
+            return transport::departure_message(
+                &name,
+                animal_id,
+                "the holding pen",
+                habitat_id,
+                minutes,
+            );
+        };
         let source_id = self.habitats[from].id;
-        let name = self.relocate_animal(animal_id, habitat_id);
         // A recovered patient moved elsewhere has left quarantine for good (#109).
-        if let Some((index, at)) = self.locate_animal(animal_id) {
-            self.habitats[index].animals[at].health.quarantine_home = None;
-        }
+        self.habitats[from].animals[at].health.quarantine_home = None;
+        let (name, minutes) = self.dispatch_animal(animal_id, habitat_id);
         self.emit("animal_transferred", Some(animal_id));
-        ActionResult::ok(format!(
-            "{name} (#{animal_id}) moved from habitat #{source_id} to habitat #{habitat_id}"
-        ))
+        transport::departure_message(
+            &name,
+            animal_id,
+            &format!("habitat #{source_id}"),
+            habitat_id,
+            minutes,
+        )
     }
 
     /// Moves one animal, with its identity, name, needs and health, into habitat
@@ -780,7 +856,7 @@ impl GameState {
     /// rehoming proceeds (#110b); a welcoming park pays nothing.
     pub(crate) fn rehome_animal(&mut self, animal_id: u32) -> ActionResult {
         let Some((from, at)) = self.locate_animal(animal_id) else {
-            return ActionResult::error(format!("Animal #{animal_id} does not exist"));
+            return self.rehome_transported_animal(animal_id);
         };
         // Whether it counts as a supported rehoming is decided as it leaves (#116).
         self.note_rehoming(animal_id);
@@ -804,6 +880,38 @@ impl GameState {
                 leaving.name
             )
         })
+    }
+
+    /// Sends a held animal from the holding pen to a partner zoo (#110c). An animal still on
+    /// the road cannot be rehomed until it arrives. A held animal never counts as a supported
+    /// rehoming (#116): it has just been moved.
+    fn rehome_transported_animal(&mut self, animal_id: u32) -> ActionResult {
+        match self.transport_of(animal_id) {
+            None => ActionResult::error(format!("Animal #{animal_id} does not exist")),
+            Some(transport) if !transport.held() => ActionResult::error(format!(
+                "{} (#{animal_id}) is on its way; wait until it arrives",
+                transport.animal.name
+            )),
+            Some(_) => {
+                let leaving = self
+                    .release_held_animal(animal_id)
+                    .expect("found the held animal");
+                self.emit("animal_departed", Some(animal_id));
+                let proceeds = self.pay_rehoming_proceeds(&leaving.species);
+                ActionResult::ok(if proceeds > 0 {
+                    format!(
+                        "{} (#{animal_id}) left the holding pen for a partner zoo, which paid {}",
+                        leaving.name,
+                        super::construction::dollars(proceeds)
+                    )
+                } else {
+                    format!(
+                        "{} (#{animal_id}) left the holding pen for a partner zoo",
+                        leaving.name
+                    )
+                })
+            }
+        }
     }
 
     /// Why the residents are inconsistent, if they are (#108): every resident species is

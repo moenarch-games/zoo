@@ -72,6 +72,7 @@ const MIGRATIONS: &[Migration] = &[
     v25_add_family_lifecycle,
     v26_add_containment,
     v27_add_animal_market,
+    v28_add_transports,
 ];
 /// Derived, never hand-written: two PRs that each add a migration both append after the same
 /// last entry of [`MIGRATIONS`], so git refuses to merge them silently.
@@ -426,6 +427,17 @@ fn v24_add_animal_routines(mut value: Value) -> Result<Value, SaveError> {
             animal.insert("thirst".to_owned(), json!(0));
         }
     }
+    Ok(value)
+}
+
+/// Schema 29 (#110c) makes transfers timed. Older parks moved animals instantly, so none is
+/// ever on the road or in the holding pen: every park gains an empty transport list.
+fn v28_add_transports(mut value: Value) -> Result<Value, SaveError> {
+    value
+        .get_mut("park")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| SaveError::new("invalid_save", "park: missing or not an object"))?
+        .insert("transports".to_owned(), json!([]));
     Ok(value)
 }
 

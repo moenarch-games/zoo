@@ -25,6 +25,7 @@ mod session;
 mod shape;
 mod staff;
 mod stand;
+mod transport;
 mod tutorial;
 mod utility;
 mod visit;
@@ -1079,6 +1080,9 @@ struct GameState {
     /// every default park, which adopts from the free, welcoming catalog; only a scenario that
     /// declares an `animal_market` creates one.
     market: Option<acquisition::Market>,
+    /// Animals on the road between habitats or waiting in the holding pen (#110c); each lives
+    /// only here until it moves in.
+    transports: Vec<transport::Transport>,
     /// Bounded construction undo/redo; session state, never saved (#92).
     #[serde(skip)]
     construction: construction::History,
@@ -1193,6 +1197,7 @@ impl GameState {
             land: Vec::new(),
             containment: None,
             market: None,
+            transports: Vec::new(),
             construction: construction::History::default(),
             work: WorkCounters::default(),
         };
@@ -1530,6 +1535,8 @@ impl GameState {
             // Fence wear, breaches, loose animals and recapture (#111); a no-op in default
             // parks.
             self.advance_containment();
+            // Arrivals, returns and held animals' retries (#110c).
+            self.advance_transports();
 
             self.advance_viewing();
             self.advance_education();
@@ -1581,6 +1588,9 @@ impl GameState {
             return Some(violation);
         }
         if let Some(violation) = self.market_violation() {
+            return Some(violation);
+        }
+        if let Some(violation) = self.transport_violation() {
             return Some(violation);
         }
         fn ordered(name: &str, ids: impl Iterator<Item = u32>, next: u32) -> Option<String> {
@@ -3777,6 +3787,7 @@ impl GameState {
             alerts: self.alerts.clone(),
             containment: self.containment_view(),
             market: self.market_view(),
+            transports: self.transports_view(),
             summary: self.daily_summary(),
             land: self.land_view(),
             visits: self.visits_view(),
@@ -4184,6 +4195,8 @@ struct Snapshot {
     /// welcoming catalog.
     #[serde(skip_serializing_if = "Option::is_none")]
     market: Option<acquisition::MarketView>,
+    /// Animals between habitats or held (#110c), in dispatch order.
+    transports: Vec<transport::TransportView>,
     summary: overlay::DailySummary,
     /// Parcels, ownership, prices and restrictions (#99).
     land: land::LandView,

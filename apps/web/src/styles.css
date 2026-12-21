@@ -2695,3 +2695,22 @@ button[data-plan-toggle].active {
     10px/1.3 ui-monospace,
     monospace;
 }
+
+.animal-transports ul {
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.animal-transports li {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 6px;
+  padding: 0 9px;
+  font-size: 10px;
+}
+
+.animal-transports progress {
+  width: 100%;
+  height: 6px;
+}
