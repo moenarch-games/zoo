@@ -29,6 +29,7 @@ const FIXTURE_V23: &str = "tests/fixtures/save-v23.json";
 const FIXTURE_V24: &str = "tests/fixtures/save-v24.json";
 const FIXTURE_V25: &str = "tests/fixtures/save-v25.json";
 const FIXTURE_V26: &str = "tests/fixtures/save-v26.json";
+const FIXTURE_V27: &str = "tests/fixtures/save-v27.json";
 
 /// Undoes the schema 9 catalog change (#97) on a catalog document: the basic shelter's price
 /// becomes the flat shelter price again and environment content disappears.
@@ -129,11 +130,75 @@ fn content_without_lifecycle(content: &mut Value) {
     }
 }
 
+/// The catalog without species containment profiles or containment balance (#111).
+fn content_without_containment(content: &mut Value) {
+    for species in content["species"].as_array_mut().unwrap() {
+        species.as_object_mut().unwrap().remove("containment");
+    }
+    content["balance"]
+        .as_object_mut()
+        .unwrap()
+        .remove("containment");
+}
+
+/// Undoes the schema 26 → 27 migration (#111) on a document saved straight after loading:
+/// every species definition loses the built-in containment profile of its key, the catalog
+/// balance its containment parameters, every mechanic its empty fence assignment and the park
+/// its absent containment state. Older parks never run incidents.
+fn containment_removed(value: &mut Value) {
+    let built_in: Value = serde_json::from_str(include_str!("../content/catalog.json")).unwrap();
+    let profile = |key: &Value| {
+        built_in["species"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|species| &species["key"] == key)
+            .unwrap()["containment"]
+            .clone()
+    };
+    for species in value["content"]["species"].as_array_mut().unwrap() {
+        let removed = species
+            .as_object_mut()
+            .unwrap()
+            .remove("containment")
+            .unwrap();
+        assert_eq!(removed, profile(&species["key"]));
+    }
+    let balance = value["content"]["balance"].as_object_mut().unwrap();
+    assert_eq!(
+        balance.remove("containment").unwrap(),
+        built_in["balance"]["containment"]
+    );
+    let park = value["park"].as_object_mut().unwrap();
+    for habitat in park["habitats"].as_array_mut().unwrap() {
+        for resident in habitat["residents"].as_array_mut().unwrap() {
+            let species = &mut resident["species"];
+            let removed = species
+                .as_object_mut()
+                .unwrap()
+                .remove("containment")
+                .unwrap();
+            assert_eq!(removed, profile(&species["key"]));
+        }
+    }
+    for mechanic in park["mechanics"].as_array_mut().unwrap() {
+        let removed = mechanic
+            .as_object_mut()
+            .unwrap()
+            .remove("target_fence")
+            .unwrap();
+        assert_eq!(removed, Value::Null);
+    }
+    assert_eq!(park.remove("containment").unwrap(), Value::Null);
+    value["schema_version"] = 26.into();
+}
+
 /// Undoes the schema 25 → 26 migration (#110) on a document saved straight after loading: every
 /// species definition loses the built-in lifecycle of its key, every habitat its (still off)
 /// birth control, and every animal its birth day, which made it a young adult on the park's
 /// day, for the stored adult stage.
 fn family_lifecycle_removed(value: &mut Value) {
+    containment_removed(value);
     let built_in: Value = serde_json::from_str(include_str!("../content/catalog.json")).unwrap();
     let lifecycle = |key: &Value| {
         built_in["species"]
@@ -839,6 +904,7 @@ fn fences_from_content(value: &mut Value) {
     content_without_education(&mut built_in);
     content_without_behavior(&mut built_in);
     content_without_lifecycle(&mut built_in);
+    content_without_containment(&mut built_in);
     built_in.as_object_mut().unwrap().remove("decorations");
     let wooden = built_in["fences"][0].clone();
     assert_eq!(wooden["key"], "wooden_rail");
@@ -1967,17 +2033,51 @@ fn the_schema_v25_fixture_migrates_to_family_lifecycles() {
     );
 }
 
+/// Schema 26 parks predate containment incidents (#111): their species and balance gain the
+/// built-in containment content, mechanics an empty fence assignment, and the park stays
+/// incident-free however long it plays.
+#[test]
+fn the_schema_v26_fixture_migrates_to_incident_free_parks() {
+    let fixture = std::fs::read_to_string(FIXTURE_V26).unwrap();
+    let original = json(&fixture);
+    let mut game = ZooGame::new();
+    ok(game.load_save(&fixture));
+    let saved = json(&game.save_json());
+    let mut unchanged = saved.clone();
+    containment_removed(&mut unchanged);
+    assert_eq!(unchanged, original, "migration changes nothing else");
+    let mut again = ZooGame::new();
+    ok(again.load_save(&game.save_json()));
+    assert_eq!(json(&again.save_json()), saved, "a fixed point");
+    for _ in 0..12 {
+        game.tick(240);
+    }
+    let saved = json(&game.save_json());
+    assert_eq!(saved["park"]["containment"], Value::Null);
+    let snapshot = json(&game.snapshot_json());
+    assert!(snapshot.get("containment").is_none());
+    assert!(
+        snapshot["alerts"].as_array().unwrap().iter().all(|alert| ![
+            "fence_at_risk",
+            "fence_breached",
+            "animal_loose"
+        ]
+        .contains(&alert["code"].as_str().unwrap())),
+        "no incident ever starts"
+    );
+}
+
 #[test]
 fn the_current_schema_fixture_still_loads_unchanged() {
     if std::env::var_os("ZOO_WRITE_SAVE_FIXTURE").is_some() {
         let value = json(&current_fixture_park().save_json());
         std::fs::write(
-            FIXTURE_V26,
+            FIXTURE_V27,
             serde_json::to_string_pretty(&value).unwrap() + "\n",
         )
         .unwrap();
     }
-    let fixture = std::fs::read_to_string(FIXTURE_V26).unwrap();
+    let fixture = std::fs::read_to_string(FIXTURE_V27).unwrap();
     let saved = json(&fixture);
     assert!(
         saved["park"]["habitats"]

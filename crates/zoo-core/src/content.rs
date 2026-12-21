@@ -113,6 +113,9 @@ pub(crate) struct Species {
     pub behavior: BehaviorProfile,
     /// How these animals grow up and raise young (#110): authored game simplifications.
     pub lifecycle: LifecycleProfile,
+    /// How hard these animals are on their fence (#111). Read only by parks that enable
+    /// containment incidents; default parks never wear fences.
+    pub containment: ContainmentProfile,
 }
 
 /// A species' family lifecycle (#110), in in-game days. An animal is a baby for `baby_days`
@@ -150,6 +153,25 @@ impl LifecycleProfile {
 
 /// The longest authored lifecycle phase, in days.
 pub(crate) const MAX_LIFECYCLE_DAYS: u32 = 365;
+
+/// A species' containment demand (#111): an authored game simplification.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ContainmentProfile {
+    /// Fence condition, in percent, a habitat housing this species loses per in-game day.
+    /// The habitat's fastest-wearing resident sets its fence's wear.
+    pub fence_wear_percent_per_day: u32,
+}
+
+impl ContainmentProfile {
+    /// The gentlest wear; older saves give it to species the built-in catalog does not know.
+    pub const GENTLE: Self = Self {
+        fence_wear_percent_per_day: 4,
+    };
+}
+
+/// The fastest authored fence wear per day.
+pub(crate) const MAX_FENCE_WEAR_PERCENT_PER_DAY: u32 = 50;
 
 /// A species' autonomous routine (#107). The weights choose what a content, rested animal does
 /// next among the options its habitat actually offers; the rates say how fast it gets hungry
@@ -482,8 +504,68 @@ pub(crate) struct Balance {
     /// One batch of medicine kits for the depot (#109).
     pub medicine_batch_cents: i64,
     pub maintenance_repair_cents: i64,
+    /// Fence warning, roaming, closure and response parameters (#111), read only by parks
+    /// that enable containment incidents.
+    pub containment: ContainmentBalance,
     pub staff: StaffCosts,
     pub upkeep: ParkUpkeep,
+}
+
+/// Park-wide containment incident parameters (#111). Validated content, never browser
+/// guesses; #117's sandbox rules may expose them later.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ContainmentBalance {
+    /// At or below this fence condition the habitat is at risk: a warning names the fence and
+    /// a mechanic is sent to repair it. A breach follows only at zero.
+    pub warning_percent: u32,
+    /// How far, in tiles (Chebyshev), a loose animal wanders from the tile outside its breach.
+    pub roam_radius_tiles: u32,
+    /// Public paths within this many tiles of that tile close to guests during an incident.
+    /// Always larger than the roam radius, so the animal stays inside its closure.
+    pub closure_radius_tiles: u32,
+    /// What one fence repair costs, charged when a mechanic finishes it.
+    pub fence_repair_cents: i64,
+    /// What leading a loose animal home costs, charged when it is back inside.
+    pub recapture_cents: i64,
+    /// How long keepers coax a loose animal before leading it home.
+    pub coax_minutes: u32,
+}
+
+pub(crate) const MIN_WARNING_PERCENT: u32 = 10;
+pub(crate) const MAX_WARNING_PERCENT: u32 = 90;
+pub(crate) const MAX_ROAM_RADIUS_TILES: u32 = 4;
+pub(crate) const MAX_CLOSURE_RADIUS_TILES: u32 = 8;
+pub(crate) const MAX_COAX_MINUTES: u32 = 240;
+
+impl ContainmentBalance {
+    fn validate(&self) -> Result<(), String> {
+        let at = "balance/containment";
+        if !(MIN_WARNING_PERCENT..=MAX_WARNING_PERCENT).contains(&self.warning_percent) {
+            return Err(format!(
+                "{at}/warning_percent: expected {MIN_WARNING_PERCENT}..={MAX_WARNING_PERCENT}"
+            ));
+        }
+        if !(1..=MAX_ROAM_RADIUS_TILES).contains(&self.roam_radius_tiles) {
+            return Err(format!(
+                "{at}/roam_radius_tiles: expected 1..={MAX_ROAM_RADIUS_TILES}"
+            ));
+        }
+        if self.closure_radius_tiles <= self.roam_radius_tiles
+            || self.closure_radius_tiles > MAX_CLOSURE_RADIUS_TILES
+        {
+            return Err(format!(
+                "{at}/closure_radius_tiles: expected above roam_radius_tiles and at most {MAX_CLOSURE_RADIUS_TILES}"
+            ));
+        }
+        if !(1..=MAX_COAX_MINUTES).contains(&self.coax_minutes) {
+            return Err(format!(
+                "{at}/coax_minutes: expected 1..={MAX_COAX_MINUTES}"
+            ));
+        }
+        money(self.fence_repair_cents, &format!("{at}/fence_repair_cents"))?;
+        money(self.recapture_cents, &format!("{at}/recapture_cents"))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -619,7 +701,7 @@ impl Balance {
         ] {
             money(value, &format!("balance/{path}"))?;
         }
-        Ok(())
+        self.containment.validate()
     }
 }
 
@@ -1190,6 +1272,17 @@ impl Catalog {
                         "species/{i}/behavior/{field}: expected a multiple of 4 in 4..={MAX_NEED_PER_HOUR}"
                     ));
                 }
+            }
+        }
+        // A fence must stay at risk for at least a full day before it can breach (#111).
+        for (i, species) in self.species.iter().enumerate() {
+            let wear = species.containment.fence_wear_percent_per_day;
+            let warning = self.balance.containment.warning_percent;
+            if wear > MAX_FENCE_WEAR_PERCENT_PER_DAY || wear > warning {
+                return Err(format!(
+                    "species/{i}/containment/fence_wear_percent_per_day: expected 0..={} (at most the warning percent, so warnings last a day)",
+                    MAX_FENCE_WEAR_PERCENT_PER_DAY.min(warning)
+                ));
             }
         }
         // A species that needs a utility must be keepable with this catalog's plants (#113).

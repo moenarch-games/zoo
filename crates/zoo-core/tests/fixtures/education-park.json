@@ -7,6 +7,14 @@
         "habitat_tile_cents": 3000,
         "path_tile_cents": 1000
       },
+      "containment": {
+        "closure_radius_tiles": 3,
+        "coax_minutes": 20,
+        "fence_repair_cents": 4000,
+        "recapture_cents": 3000,
+        "roam_radius_tiles": 2,
+        "warning_percent": 50
+      },
       "feed_batch_cents": 6000,
       "habitat_care": {
         "cleaning_cents": 2000,
@@ -406,6 +414,9 @@
             }
           ]
         },
+        "containment": {
+          "fence_wear_percent_per_day": 6
+        },
         "habitat": {
           "deep_water_tiles": 1,
           "enrichment": true,
@@ -468,6 +479,9 @@
             }
           ]
         },
+        "containment": {
+          "fence_wear_percent_per_day": 4
+        },
         "habitat": {
           "deep_water_tiles": 0,
           "enrichment": false,
@@ -529,6 +543,9 @@
               "work_minutes": 10
             }
           ]
+        },
+        "containment": {
+          "fence_wear_percent_per_day": 10
         },
         "habitat": {
           "deep_water_tiles": 0,
@@ -599,6 +616,9 @@
             }
           ]
         },
+        "containment": {
+          "fence_wear_percent_per_day": 8
+        },
         "habitat": {
           "deep_water_tiles": 0,
           "enrichment": true,
@@ -668,6 +688,9 @@
             }
           ]
         },
+        "containment": {
+          "fence_wear_percent_per_day": 20
+        },
         "habitat": {
           "deep_water_tiles": 2,
           "enrichment": true,
@@ -736,6 +759,9 @@
               "work_minutes": 20
             }
           ]
+        },
+        "containment": {
+          "fence_wear_percent_per_day": 4
         },
         "habitat": {
           "deep_water_tiles": 4,
@@ -1027,6 +1053,7 @@
         "minute": 600
       }
     },
+    "containment": null,
     "day": 1,
     "decorations": [],
     "depot": {
@@ -1344,6 +1371,9 @@
                     "work_minutes": 10
                   }
                 ]
+              },
+              "containment": {
+                "fence_wear_percent_per_day": 6
               },
               "habitat": {
                 "deep_water_tiles": 1,
@@ -1683,6 +1713,9 @@
                   }
                 ]
               },
+              "containment": {
+                "fence_wear_percent_per_day": 10
+              },
               "habitat": {
                 "deep_water_tiles": 0,
                 "enrichment": true,
@@ -1948,6 +1981,7 @@
           "end_minute": 1440,
           "start_minute": 0
         },
+        "target_fence": null,
         "target_maintenance_id": null,
         "x": 2,
         "y": 10
@@ -2791,5 +2825,5 @@
       }
     ]
   },
-  "schema_version": 26
+  "schema_version": 27
 }

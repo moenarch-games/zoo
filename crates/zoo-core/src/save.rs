@@ -70,6 +70,7 @@ const MIGRATIONS: &[Migration] = &[
     v23_unify_staff,
     v24_add_animal_routines,
     v25_add_family_lifecycle,
+    v26_add_containment,
 ];
 /// Derived, never hand-written: two PRs that each add a migration both append after the same
 /// last entry of [`MIGRATIONS`], so git refuses to merge them silently.
@@ -424,6 +425,84 @@ fn v24_add_animal_routines(mut value: Value) -> Result<Value, SaveError> {
             animal.insert("thirst".to_owned(), json!(0));
         }
     }
+    Ok(value)
+}
+
+/// Schema 27 (#111) adds containment incidents, which older parks never enabled. Every species
+/// definition, in the embedded catalog and in each habitat's resident copies, gains the built-in
+/// containment profile of its key (the gentlest wear for species the built-in catalog does not
+/// know); the catalog's balance gains the built-in containment parameters; mechanics gain an
+/// empty fence assignment; and the park gains no containment state, so it stays incident-free.
+fn v26_add_containment(mut value: Value) -> Result<Value, SaveError> {
+    let invalid = |message: &str| SaveError::new("invalid_save", message.to_owned());
+    let built_in = Catalog::parse(content::DEFAULT_DOCUMENT).expect("valid built-in catalog");
+    let profile = |species: &mut Value, at: &str| -> Result<(), SaveError> {
+        let species = species
+            .as_object_mut()
+            .ok_or_else(|| invalid(&format!("{at}: entry is not an object")))?;
+        let key = species
+            .get("key")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let containment = built_in
+            .species
+            .iter()
+            .find(|known| known.key == key)
+            .map_or(content::ContainmentProfile::GENTLE, |known| {
+                known.containment
+            });
+        species.insert(
+            "containment".to_owned(),
+            serde_json::to_value(containment).expect("containment serialization"),
+        );
+        Ok(())
+    };
+    for species in value
+        .pointer_mut("/content/species")
+        .and_then(Value::as_array_mut)
+        .ok_or_else(|| invalid("content/species: missing or not an array"))?
+    {
+        profile(species, "content/species")?;
+    }
+    value
+        .pointer_mut("/content/balance")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| invalid("content/balance: missing or not an object"))?
+        .insert(
+            "containment".to_owned(),
+            serde_json::to_value(&built_in.balance.containment).expect("containment serialization"),
+        );
+    let park = value
+        .get_mut("park")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| invalid("park: missing or not an object"))?;
+    for habitat in park
+        .get_mut("habitats")
+        .and_then(Value::as_array_mut)
+        .ok_or_else(|| invalid("park/habitats: missing or not an array"))?
+    {
+        for resident in habitat
+            .get_mut("residents")
+            .and_then(Value::as_array_mut)
+            .ok_or_else(|| invalid("park/habitats/residents: missing or not an array"))?
+        {
+            let species = resident
+                .get_mut("species")
+                .ok_or_else(|| invalid("park/habitats/residents: species missing"))?;
+            profile(species, "park/habitats/residents/species")?;
+        }
+    }
+    for mechanic in park
+        .get_mut("mechanics")
+        .and_then(Value::as_array_mut)
+        .ok_or_else(|| invalid("park/mechanics: missing or not an array"))?
+    {
+        mechanic
+            .as_object_mut()
+            .ok_or_else(|| invalid("park/mechanics: entry is not an object"))?
+            .insert("target_fence".to_owned(), Value::Null);
+    }
+    park.insert("containment".to_owned(), Value::Null);
     Ok(value)
 }
 

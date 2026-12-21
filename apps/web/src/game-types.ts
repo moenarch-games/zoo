@@ -595,7 +595,8 @@ export type Keeper = Point & {
   /**
    * `collecting_stock`: walking to the depot for a feed crate; `awaiting_crew`: inside the gate,
    * waiting for the rest of a dangerous-habitat crew; `to_care_spot`: walking inside the habitat
-   * to the feeder or task location.
+   * to the feeder or task location. `to_loose_animal`, `coaxing` and `leading` recapture an
+   * escaped animal in parks that enable containment incidents (#111).
    */
   activity:
     | "at_depot"
@@ -605,6 +606,9 @@ export type Keeper = Point & {
     | "to_care_spot"
     | "working"
     | "to_depot"
+    | "to_loose_animal"
+    | "coaxing"
+    | "leading"
   /** Whether the keeper carries a feed crate. */
   carrying_feed: boolean
   /** Whether the vet carries a medicine kit (#109). */

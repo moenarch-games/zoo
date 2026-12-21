@@ -90,6 +90,10 @@ pub(crate) struct Scenario {
     /// The weather stream and announced events (#118); none keeps every day fair.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     conditions: Option<conditions::ConditionsDefinition>,
+    /// An optional challenge rule (#111): fences wear, warn, breach and need recapture. Off
+    /// unless a scenario sets it; research `unlock_all` never implies it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    containment_incidents: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -783,6 +787,9 @@ impl Scenario {
             .map(education::GrantDefinition::progress)
             .collect();
         state.conditions = conditions::Conditions::new(self.conditions.clone());
+        state.containment = self
+            .containment_incidents
+            .then(super::containment::Containment::enabled);
         state.sync_conditions();
         state.tutorial = match self.tutorial {
             TutorialMode::Guided => Tutorial::active(),

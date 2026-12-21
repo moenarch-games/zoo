@@ -4,6 +4,7 @@ mod care;
 mod comfort;
 mod conditions;
 mod construction;
+mod containment;
 mod content;
 mod decoration;
 mod education;
@@ -333,6 +334,8 @@ struct Mechanic {
     x: u32,
     y: u32,
     target_maintenance_id: Option<u32>,
+    /// The habitat whose at-risk or breached fence this mechanic is walking to repair (#111).
+    target_fence: Option<u32>,
     repairs_completed: u32,
     /// Daily shift, break state and today's duty counters (#105).
     shift: staff::StaffShift,
@@ -1062,6 +1065,9 @@ struct GameState {
     alerts: Vec<alerts::Alert>,
     /// Purchasable parcels authored by the scenario (#99); every other tile is owned land.
     land: Vec<land::Parcel>,
+    /// Fence wear, breaches and loose-animal incidents (#111). `None` in every default park:
+    /// only a scenario that explicitly enables containment incidents creates it.
+    containment: Option<containment::Containment>,
     /// Bounded construction undo/redo; session state, never saved (#92).
     #[serde(skip)]
     construction: construction::History,
@@ -1174,6 +1180,7 @@ impl GameState {
             tutorial: tutorial::Tutorial::off(),
             alerts: Vec::new(),
             land: Vec::new(),
+            containment: None,
             construction: construction::History::default(),
             work: WorkCounters::default(),
         };
@@ -1343,6 +1350,7 @@ impl GameState {
             x: spawn.x,
             y: spawn.y,
             target_maintenance_id: None,
+            target_fence: None,
             repairs_completed: 0,
             shift: staff::StaffShift::default(),
             duty: staff::StaffDuty::default(),
@@ -1507,6 +1515,9 @@ impl GameState {
                 self.advance_mechanic_work();
                 self.advance_keeper_movement();
             }
+            // Fence wear, breaches, loose animals and recapture (#111); a no-op in default
+            // parks.
+            self.advance_containment();
 
             self.advance_viewing();
             self.advance_education();
@@ -1552,6 +1563,9 @@ impl GameState {
             return Some(violation);
         }
         if let Some(violation) = self.education_violation() {
+            return Some(violation);
+        }
+        if let Some(violation) = self.containment_violation() {
             return Some(violation);
         }
         fn ordered(name: &str, ids: impl Iterator<Item = u32>, next: u32) -> Option<String> {
@@ -2344,6 +2358,7 @@ impl GameState {
             if self.mechanics[mechanic_index]
                 .target_maintenance_id
                 .is_some()
+                || self.mechanics[mechanic_index].target_fence.is_some()
                 || !self.mechanics[mechanic_index].on_duty(self.minute_of_day)
             {
                 continue;
@@ -2419,6 +2434,8 @@ impl GameState {
     }
 
     fn advance_mechanic_work(&mut self) {
+        // At-risk and breached fences come first (#111); none in default parks.
+        self.advance_fence_repairs();
         self.release_unreachable_mechanic_assignments();
         self.assign_mechanic_tasks();
 
@@ -2616,10 +2633,14 @@ impl GameState {
     }
 
     /// The route permission table (#98): guests walk public paths and the entrance, every staff
-    /// job also walks staff-only paths.
+    /// job also walks staff-only paths. Public paths an open containment incident closed are
+    /// staff-only until it is resolved (#111); the entrance never closes.
     fn walkable(&self, mover: Mover, position: Position) -> bool {
         match self.tile(position.x, position.y) {
-            Some(TileKind::Entrance | TileKind::Path(PathAccess::Public)) => true,
+            Some(TileKind::Entrance) => true,
+            Some(TileKind::Path(PathAccess::Public)) => {
+                mover == Mover::Staff || !self.closed_to_guests(position)
+            }
             Some(TileKind::Path(PathAccess::Staff)) => mover == Mover::Staff,
             _ => false,
         }
@@ -3731,6 +3752,7 @@ impl GameState {
             tutorial: self.tutorial_view(),
             scenario: self.scenario_view(),
             alerts: self.alerts.clone(),
+            containment: self.containment_view(),
             summary: self.daily_summary(),
             land: self.land_view(),
             visits: self.visits_view(),
@@ -4125,6 +4147,9 @@ struct Snapshot {
     tutorial: tutorial::TutorialView,
     scenario: scenario::ScenarioView,
     alerts: Vec<alerts::Alert>,
+    /// Fences, incidents and loose animals (#111); absent in parks without incidents.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    containment: Option<containment::ContainmentView>,
     summary: overlay::DailySummary,
     /// Parcels, ownership, prices and restrictions (#99).
     land: land::LandView,
@@ -4389,6 +4414,9 @@ impl ZooGame {
                 self.set_habitat_birth_control(number("habitat_id")?, flag("enabled")?)
             }
             "quarantine_animal" => self.quarantine_animal(number("animal_id")?),
+            "set_incident_return_habitat" => {
+                self.set_incident_return_habitat(number("incident_id")?, number("habitat_id")?)
+            }
             "schedule_talk" => self.schedule_talk(
                 number("habitat_id")?,
                 number("start_minute_of_day")?,
@@ -5039,6 +5067,14 @@ impl ZooGame {
         let args = serde_json::json!({ "habitat_id": habitat_id, "enabled": enabled });
         self.command("set_habitat_birth_control", args, |state| {
             state.set_habitat_birth_control(habitat_id, enabled)
+        })
+    }
+
+    /// Sends a loose animal home to another habitat (#111); the habitat must be safe for it.
+    pub fn set_incident_return_habitat(&mut self, incident_id: u32, habitat_id: u32) -> String {
+        let args = serde_json::json!({ "incident_id": incident_id, "habitat_id": habitat_id });
+        self.command("set_incident_return_habitat", args, |state| {
+            state.set_incident_return_habitat(incident_id, habitat_id)
         })
     }
 
