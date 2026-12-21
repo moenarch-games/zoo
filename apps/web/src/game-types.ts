@@ -974,6 +974,8 @@ export type Snapshot = {
   tiles: Tile[]
   habitats: Habitat[]
   concessions: Concession[]
+  /** The mixed-role roster, shift coverage and projected wages (#105). */
+  staff: StaffRoster
   animal_care_depot: AnimalCareDepot
   animals: Animal[]
   guests: Guest[]
@@ -1192,6 +1194,50 @@ export type ConstructionHistory = {
   redo: ConstructionStep | null
 }
 
+/** A worker's role in the common staff contract (#105); vendors join with #251. */
+export type StaffRole = "keeper" | "vet" | "janitor" | "mechanic"
+
+/** One worker in zoo-core's mixed-role roster (#105). Counters cover the current park day. */
+export type StaffRosterRow = {
+  id: number
+  role: StaffRole
+  zone_id: number | null
+  shift_start_minute: number
+  /** Exclusive; at or before the start the shift wraps past midnight. */
+  shift_end_minute: number
+  /** False for vets, who are on call all day. */
+  shift_editable: boolean
+  on_shift: boolean
+  on_break: boolean
+  on_duty: boolean
+  busy: boolean
+  work_completed: number
+  duty_minutes_today: number
+  busy_minutes_today: number
+  blocked_minutes_today: number
+  utilization_percent: number
+  hourly_wage_cents: number
+  projected_daily_wage_cents: number
+}
+
+/** How one role's shifts cover the day (#105). */
+export type RoleCoverage = {
+  role: StaffRole
+  hired: number
+  on_duty: number
+  /** Workers on shift at the start of each hour 0..24. */
+  hourly_on_shift: number[]
+  gap_hours: number[]
+  open_work: number
+  projected_daily_wages_cents: number
+  warning: string | null
+}
+
+export type StaffRoster = {
+  roster: StaffRosterRow[]
+  coverage: RoleCoverage[]
+  projected_daily_wages_cents: number
+}
 /** What an alert or overlay item concerns (#94). */
 export type AlertSubject =
   | { kind: "depot" }
@@ -1201,6 +1247,7 @@ export type AlertSubject =
   | { kind: "keeper"; id: number }
   | { kind: "animal"; id: number }
   | { kind: "finances" }
+  | { kind: "roster"; id: StaffRole }
 
 export type AlertAction =
   | "buy_feed"
@@ -1222,6 +1269,7 @@ export type AlertAction =
   | "build_climate_plant"
   | "open_finances"
   | "add_shelter"
+  | "adjust_shifts"
 
 /**
  * A Rust-owned park alert (#94): one condition on one object, kept while it lasts and

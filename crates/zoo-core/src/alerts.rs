@@ -68,6 +68,8 @@ pub(crate) enum AlertCode {
     CashDeficit,
     /// A habitat without shade for every animal on a hot day, today or tomorrow (#118).
     HeatShade,
+    /// Every hired worker of a role is off shift or on a break while its work waits (#105).
+    ShiftCoverageGap,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -92,6 +94,8 @@ pub(crate) enum Subject {
     Animal(u32),
     /// The park's finances as a whole (#115).
     Finances,
+    /// One staff role as a whole (#105).
+    Roster(crate::staff::StaffRole),
 }
 
 /// The suggested fix; the browser maps it to a command, tool or inspector.
@@ -121,6 +125,8 @@ pub(crate) enum AlertAction {
     OpenFinances,
     /// Add a shelter to the habitat for shade (#118).
     AddShelter,
+    /// Open the staff roster to adjust shifts or breaks (#105).
+    AdjustShifts,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -744,6 +750,18 @@ impl GameState {
         self.detect_utility_alerts(&mut raise);
         self.detect_finance_alerts(&mut raise);
         self.detect_heat_alerts(&mut raise);
+
+        // Hired staff all off duty while their work waits (#105).
+        for (role, message) in self.uncovered_roles() {
+            raise(
+                AlertCode::ShiftCoverageGap,
+                Severity::Warning,
+                Subject::Roster(role),
+                self.depot_position(),
+                message,
+                AlertAction::AdjustShifts,
+            );
+        }
 
         for keeper in self.keepers.iter().filter(|keeper| {
             keeper.zone_id.is_none() && keeper.role == super::care::CareRole::Keeper

@@ -105,6 +105,7 @@ import {
   type SceneryManifest,
   type SceneryPiece,
 } from "./scenery-manifest"
+import { StaffPanel, type StaffCommands } from "./StaffPanel"
 import { StandActions, StandRows } from "./StandPanel"
 import { type LoadCheck, useParkLibrary } from "./use-park-library"
 import { HabitatUtilitiesPanel, UtilityPlantActions, UtilityPlantRows } from "./UtilityPanel"
@@ -1733,6 +1734,9 @@ export default function App() {
       case "finances":
         setWorkspaceTab("finances")
         return
+      case "roster":
+        setWorkspaceTab("staff")
+        return
       case "paths":
         selectHabitat(null)
         inform(`Showing path tile ${focus.x},${focus.y}`)
@@ -1789,6 +1793,8 @@ export default function App() {
         return "Open finances"
       case "add_shelter":
         return "Add shelter"
+      case "adjust_shifts":
+        return "Adjust shifts"
     }
   }
 
@@ -1819,6 +1825,9 @@ export default function App() {
         return
       case "open_finances":
         setWorkspaceTab("finances")
+        return
+      case "adjust_shifts":
+        setWorkspaceTab("staff")
         return
       case "add_shelter": {
         const { subject } = alert
@@ -2364,6 +2373,14 @@ export default function App() {
       return text === undefined ? null : (JSON.parse(text) as AdmissionEvaluation)
     },
   }
+  const staffCommands: StaffCommands = {
+    setShift: (staffId, start, end) =>
+      sendPricing((game) => game.set_staff_shift(staffId, start, end)),
+    setBreak: (staffId, onBreak) => sendPricing((game) => game.set_staff_break(staffId, onBreak)),
+    dismiss: (staffId) => sendPricing((game) => game.dismiss_staff(staffId)),
+    assignZone: (staffIds, zoneId) =>
+      sendPricing((game) => game.assign_staff_zone(Uint32Array.from(staffIds), zoneId)),
+  }
   const educationCommands: EducationCommands = {
     scheduleTalk: (habitatId, start, duration, places) =>
       sendPricing((game) => game.schedule_talk(habitatId, start, duration, places)),
@@ -2887,6 +2904,7 @@ export default function App() {
             onJump={jumpTo}
             onAction={runAlertAction}
             actionLabel={alertActionLabel}
+            staff={<StaffPanel snapshot={snapshot} onJump={jumpTo} commands={staffCommands} />}
             prices={<PricingPanel pricing={snapshot.pricing} commands={pricingCommands} />}
             finances={(ledger) => (
               <FinancePanel

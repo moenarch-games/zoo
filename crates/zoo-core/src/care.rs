@@ -203,7 +203,7 @@ impl Default for KeeperSchedule {
 }
 
 impl KeeperSchedule {
-    /// A vet is on call all day for treatments only (#109); shifts arrive with #105.
+    /// A vet is on call all day for treatments only (#109); its shift is never edited.
     pub fn vet() -> Self {
         Self {
             categories: vec![CareCategory::Treatment],
@@ -212,12 +212,11 @@ impl KeeperSchedule {
     }
 
     pub fn on_shift(&self, minute_of_day: u32) -> bool {
-        let (start, end) = (self.shift_start_minute, self.shift_end_minute);
-        if start < end {
-            (start..end).contains(&minute_of_day)
-        } else {
-            minute_of_day >= start || minute_of_day < end
+        crate::staff::StaffShift {
+            start_minute: self.shift_start_minute,
+            end_minute: self.shift_end_minute,
         }
+        .contains(minute_of_day)
     }
 
     /// Every keeper gives keeper talks (#116); vets, who take only treatments, do not.
@@ -586,7 +585,7 @@ impl GameState {
             CareCategory::Treatment => keeper.role == CareRole::Vet,
             _ => keeper.role == CareRole::Keeper && zone_id.is_some() && keeper.zone_id == zone_id,
         };
-        placed && keeper.schedule.accepts(category) && keeper.schedule.on_shift(self.minute_of_day)
+        placed && keeper.schedule.accepts(category) && keeper.on_duty(self.minute_of_day)
     }
 
     /// Free for a new job: at or returning to the depot with empty hands. A worker walking a
@@ -1058,6 +1057,7 @@ impl GameState {
                                 || now >= job.due_minute + grace_minutes(job.category))
                     })
                 });
+                self.keepers[keeper_index].duty.note_blocked();
                 if let Some(job_id) = lapsed {
                     self.interrupt_care_job(job_id, now);
                 }
@@ -1235,6 +1235,7 @@ impl GameState {
                 "Returning an unused medicine kit to the depot".to_owned()
             }
             (KeeperActivity::ToDepot, Some(_)) => "Returning to the depot".to_owned(),
+            (KeeperActivity::AtDepot, _) if keeper.duty.on_break => "On a break".to_owned(),
             (KeeperActivity::AtDepot, _) if keeper.role == CareRole::Vet => {
                 "Available to treat unwell animals anywhere in the park".to_owned()
             }
@@ -1270,7 +1271,8 @@ impl GameState {
     }
 
     /// Sets a keeper's accepted categories (comma-separated keys) and daily availability
-    /// window. Only future dispatch changes; a job already under way runs to completion.
+    /// window. A keeper the new shift leaves off duty hands back a job it has not started
+    /// working (#105); work already under way at the care spot finishes.
     pub(crate) fn set_keeper_schedule(
         &mut self,
         keeper_id: u32,
@@ -1303,15 +1305,8 @@ impl GameState {
         }
         accepted.sort();
         accepted.dedup();
-        let day = MINUTES_PER_DAY as u32;
-        if shift_start_minute >= day
-            || shift_end_minute == 0
-            || shift_end_minute > day
-            || shift_start_minute == shift_end_minute % day && shift_end_minute != day
-        {
-            return ActionResult::error(
-                "A shift starts within the day and ends after it starts (or wraps past midnight)",
-            );
+        if let Err(message) = crate::staff::StaffShift::new(shift_start_minute, shift_end_minute) {
+            return ActionResult::error(message);
         }
         let Some(keeper) = self.keepers.iter_mut().find(|k| k.id == keeper_id) else {
             return ActionResult::error(format!("Keeper #{keeper_id} does not exist"));
@@ -1325,6 +1320,7 @@ impl GameState {
             return ActionResult::ok(format!("Keeper #{keeper_id} already works this schedule"));
         }
         keeper.schedule = schedule;
+        self.hand_off_off_duty_staff();
         ActionResult::ok(format!("Keeper #{keeper_id} schedule updated"))
     }
 

@@ -458,7 +458,7 @@ fn mid_repair() -> ZooGame {
             .as_array()
             .unwrap()
             .iter()
-            .any(|task| task["concession_id"] == CLIMATE && task["assigned_mechanic_id"] == 1)
+            .any(|task| task["concession_id"] == CLIMATE && task["assigned_mechanic_id"].is_u64())
     });
     game
 }

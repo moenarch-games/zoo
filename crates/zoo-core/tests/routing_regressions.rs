@@ -351,8 +351,9 @@ fn disconnected_depot_hiring_preserves_cash_ledger_and_staff_ids() {
     accepted(game.hire_janitor());
     accepted(game.hire_mechanic());
     let view = snapshot(&game);
+    // Failed hires allocate no ID; staff share one ID namespace (#105).
     assert_eq!(view["animal_care_depot"]["janitors"][0]["id"], 1);
-    assert_eq!(view["animal_care_depot"]["mechanics"][0]["id"], 1);
+    assert_eq!(view["animal_care_depot"]["mechanics"][0]["id"], 2);
 }
 #[test]
 fn routing_edits_and_staff_work_replay_to_identical_public_snapshots() {

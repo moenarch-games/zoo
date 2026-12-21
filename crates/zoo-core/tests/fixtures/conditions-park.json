@@ -3736,7 +3736,17 @@
     "height": 20,
     "janitors": [
       {
-        "id": 1,
+        "duty": {
+          "blocked_minutes": 0,
+          "busy_minutes": 0,
+          "duty_minutes": 1201,
+          "on_break": false
+        },
+        "id": 2,
+        "shift": {
+          "end_minute": 1440,
+          "start_minute": 0
+        },
         "target": null,
         "tasks_completed": 612,
         "x": 16,
@@ -3754,6 +3764,12 @@
         "carrying_feed": false,
         "carrying_medicine": false,
         "deliveries_completed": 20,
+        "duty": {
+          "blocked_minutes": 0,
+          "busy_minutes": 593,
+          "duty_minutes": 1201,
+          "on_break": false
+        },
         "exit": {
           "x": 12,
           "y": 10
@@ -3780,8 +3796,18 @@
     "maintenance": [],
     "mechanics": [
       {
-        "id": 1,
+        "duty": {
+          "blocked_minutes": 0,
+          "busy_minutes": 3,
+          "duty_minutes": 1201,
+          "on_break": false
+        },
+        "id": 3,
         "repairs_completed": 94,
+        "shift": {
+          "end_minute": 1440,
+          "start_minute": 0
+        },
         "target_maintenance_id": null,
         "x": 16,
         "y": 10
@@ -3799,11 +3825,9 @@
     "next_guest_id": 216,
     "next_habitat_id": 3,
     "next_habitat_object_id": 1,
-    "next_janitor_id": 2,
-    "next_keeper_id": 2,
     "next_litter_id": 613,
     "next_maintenance_id": 95,
-    "next_mechanic_id": 2,
+    "next_staff_id": 4,
     "next_work_zone_id": 2,
     "objectives": [
       {
@@ -4925,5 +4949,5 @@
       }
     ]
   },
-  "schema_version": 23
+  "schema_version": 24
 }
