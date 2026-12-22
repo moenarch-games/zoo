@@ -699,11 +699,8 @@ impl GameState {
         if ConcessionKind::parse(&definition.service).is_none() {
             return reject("Unknown concession type".to_owned());
         }
-        if !self.unlocks.facility_unlocked(&definition.key) {
-            return reject(format!(
-                "{} is not available in this scenario",
-                definition.label
-            ));
+        if !self.facility_unlocked(&definition.key) {
+            return reject(self.locked_reason(false, &definition.key, &definition.label));
         }
         if let Some(block) = self.land_block(&tiles) {
             return ConstructionPreview::outside_land(

@@ -75,6 +75,7 @@ const MIGRATIONS: &[Migration] = &[
     v28_add_transports,
     v29_add_ruleset,
     v30_add_life_rules,
+    v31_add_research,
 ];
 /// Derived, never hand-written: two PRs that each add a migration both append after the same
 /// last entry of [`MIGRATIONS`], so git refuses to merge them silently.
@@ -445,6 +446,35 @@ fn v30_add_life_rules(mut value: Value) -> Result<Value, SaveError> {
         serde_json::to_value(super::life::LifeRules::default()).expect("life rules serialization"),
     );
     park.insert("memorials".to_owned(), json!([]));
+    Ok(value)
+}
+
+/// Schema 32 (#114) adds challenge research. A park keeps its own copy of a research tree from
+/// the scenario it started in, and no scenario had one before, so every older park, challenge
+/// parks included, has no research: nothing it could use is locked and nothing is reset. Every
+/// ledger gains an empty research line.
+fn v31_add_research(mut value: Value) -> Result<Value, SaveError> {
+    let invalid = |message: &str| SaveError::new("invalid_save", message.to_owned());
+    let park = value
+        .get_mut("park")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| invalid("park: missing or not an object"))?;
+    park.insert("research".to_owned(), Value::Null);
+    park.get_mut("finance_today")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| invalid("park/finance_today: missing or not an object"))?
+        .insert("research_expense_cents".to_owned(), json!(0));
+    for day in park
+        .get_mut("finance")
+        .and_then(|finance| finance.get_mut("history"))
+        .and_then(Value::as_array_mut)
+        .ok_or_else(|| invalid("park/finance/history: missing or not an array"))?
+    {
+        day.get_mut("ledger")
+            .and_then(Value::as_object_mut)
+            .ok_or_else(|| invalid("park/finance/history: day has no ledger"))?
+            .insert("research_expense_cents".to_owned(), json!(0));
+    }
     Ok(value)
 }
 

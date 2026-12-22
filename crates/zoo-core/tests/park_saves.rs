@@ -34,6 +34,7 @@ const FIXTURE_V28: &str = "tests/fixtures/save-v28.json";
 const FIXTURE_V29: &str = "tests/fixtures/save-v29.json";
 const FIXTURE_V30: &str = "tests/fixtures/save-v30.json";
 const FIXTURE_V31: &str = "tests/fixtures/save-v31.json";
+const FIXTURE_V32: &str = "tests/fixtures/save-v32.json";
 
 /// Undoes the schema 9 catalog change (#97) on a catalog document: the basic shelter's price
 /// becomes the flat shelter price again and environment content disappears.
@@ -159,6 +160,7 @@ fn catalog_price_market() -> Value {
 /// Undoes the schema 30 → 31 migration (#110d) on a document saved straight after loading: the
 /// park loses its default life rules and empty memorials.
 fn life_rules_removed(value: &mut Value) {
+    research_removed(value);
     let park = value["park"].as_object_mut().unwrap();
     assert_eq!(
         park.remove("life_rules").unwrap(),
@@ -166,6 +168,26 @@ fn life_rules_removed(value: &mut Value) {
     );
     assert_eq!(park.remove("memorials").unwrap(), serde_json::json!([]));
     value["schema_version"] = 30.into();
+}
+
+/// Undoes the schema 31 → 32 migration (#114) on a document saved straight after loading: the
+/// park loses its empty research and every ledger its zero research line.
+fn research_removed(value: &mut Value) {
+    let park = value["park"].as_object_mut().unwrap();
+    assert_eq!(park.remove("research").unwrap(), Value::Null);
+    let remove_line = |ledger: &mut Value| {
+        let removed = ledger
+            .as_object_mut()
+            .unwrap()
+            .remove("research_expense_cents")
+            .unwrap();
+        assert_eq!(removed, 0);
+    };
+    remove_line(&mut park["finance_today"]);
+    for day in park["finance"]["history"].as_array_mut().unwrap() {
+        remove_line(&mut day["ledger"]);
+    }
+    value["schema_version"] = 31.into();
 }
 
 /// Undoes the schema 29 → 30 migration (#117) on a document saved straight after loading from
@@ -2272,6 +2294,43 @@ fn the_schema_v30_fixture_migrates_to_the_default_life_rules() {
     assert_eq!(life["memorials"], serde_json::json!([]));
 }
 
+/// Schema 31 parks had no research (#114): every one, challenge parks included, gains none
+/// and an empty research ledger line, and nothing else changes.
+#[test]
+fn the_schema_v31_fixture_migrates_without_research() {
+    let fixture = std::fs::read_to_string(FIXTURE_V31).unwrap();
+    let original = json(&fixture);
+    let mut game = ZooGame::new();
+    ok(game.load_save(&fixture));
+    let saved = json(&game.save_json());
+    let mut unchanged = saved.clone();
+    research_removed(&mut unchanged);
+    assert_eq!(unchanged, original, "migration changes nothing else");
+    let mut again = ZooGame::new();
+    ok(again.load_save(&game.save_json()));
+    assert_eq!(json(&again.save_json()), saved, "a fixed point");
+    assert!(json(&game.snapshot_json()).get("research").is_none());
+}
+
+/// A schema 31 challenge park keeps its ruleset and unlocks and gains no research tree, so a
+/// migration never locks or resets anything it could already do.
+#[test]
+fn a_schema_v31_challenge_park_keeps_its_unlocks_and_gains_no_research() {
+    let mut game = ZooGame::new();
+    ok(game.start_scenario("recovery"));
+    let mut value = json(&game.save_json());
+    let unlocks = value["park"]["unlocks"].clone();
+    // The schema 31 shape: no research and no research ledger line.
+    value["park"]["research"] = Value::Null;
+    research_removed(&mut value);
+    let mut migrated = ZooGame::new();
+    ok(migrated.load_save(&value.to_string()));
+    let saved = json(&migrated.save_json());
+    assert_eq!(saved["park"]["ruleset"], "scenario:recovery");
+    assert_eq!(saved["park"]["unlocks"], unlocks);
+    assert_eq!(saved["park"]["research"], Value::Null);
+}
+
 #[test]
 fn a_challenge_park_keeps_its_ruleset_through_save_and_load() {
     let mut game = ZooGame::new();
@@ -2296,12 +2355,12 @@ fn the_current_schema_fixture_still_loads_unchanged() {
     if std::env::var_os("ZOO_WRITE_SAVE_FIXTURE").is_some() {
         let value = json(&current_fixture_park().save_json());
         std::fs::write(
-            FIXTURE_V31,
+            FIXTURE_V32,
             serde_json::to_string_pretty(&value).unwrap() + "\n",
         )
         .unwrap();
     }
-    let fixture = std::fs::read_to_string(FIXTURE_V31).unwrap();
+    let fixture = std::fs::read_to_string(FIXTURE_V32).unwrap();
     let saved = json(&fixture);
     assert_eq!(
         saved["park"]["life_rules"],

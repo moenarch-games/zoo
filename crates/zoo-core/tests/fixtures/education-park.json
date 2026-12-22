@@ -1153,6 +1153,7 @@
       "mechanic_wages_expense_cents": 0,
       "medicine_expense_cents": 0,
       "park_upkeep_expense_cents": 0,
+      "research_expense_cents": 0,
       "stand_stock_expense_cents": 0,
       "utility_operation_expense_cents": 0,
       "utility_replacement_expense_cents": 0,
@@ -2085,6 +2086,7 @@
         "turned_away_too_expensive": 0
       }
     },
+    "research": null,
     "ruleset": "unlock_all",
     "scenario": {
       "digest": "fnv1a64:5aaf333a4592c5e2",
@@ -2835,5 +2837,5 @@
       }
     ]
   },
-  "schema_version": 31
+  "schema_version": 32
 }

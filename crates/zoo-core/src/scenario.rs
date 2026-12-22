@@ -26,7 +26,7 @@ use super::{
     care::CareJobState,
     conditions,
     content::{self, CareCategory, Catalog},
-    education, finance, land,
+    education, finance, land, research,
     session::{DomainEvent, fnv1a64},
     tutorial::Tutorial,
 };
@@ -103,6 +103,10 @@ pub(crate) struct Scenario {
     /// rehoming proceeds. Without it the park adopts from the free, welcoming catalog.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     animal_market: Option<acquisition::MarketDefinition>,
+    /// A challenge's research tree (#114): projects that unlock more of the catalog on top of
+    /// `unlocks`. Only a challenge may have one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    research: Option<research::ResearchTree>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -214,7 +218,27 @@ impl Unlocks {
             .is_none_or(|keys| keys.iter().any(|unlocked| unlocked == key))
     }
 
-    fn validate(&self, catalog: &Catalog) -> Result<(), String> {
+    /// These unlocks with more species and facilities available (finished research, #114).
+    /// A category that is already unrestricted stays unrestricted.
+    pub(crate) fn widened(&self, species: &[String], facilities: &[String]) -> Self {
+        let widen = |keys: &Option<Vec<String>>, more: &[String]| {
+            keys.as_ref().map(|keys| {
+                let mut keys = keys.clone();
+                for key in more {
+                    if !keys.contains(key) {
+                        keys.push(key.clone());
+                    }
+                }
+                keys
+            })
+        };
+        Self {
+            species: widen(&self.species, species),
+            facilities: widen(&self.facilities, facilities),
+        }
+    }
+
+    pub(crate) fn validate(&self, catalog: &Catalog) -> Result<(), String> {
         let check = |name: &str, keys: &Option<Vec<String>>, known: &dyn Fn(&str) -> bool| {
             let Some(keys) = keys else {
                 return Ok(());
@@ -728,6 +752,9 @@ impl Scenario {
                         .to_owned(),
                 );
             }
+            if self.research.is_some() {
+                return Err("research: only a challenge scenario may have research".to_owned());
+            }
         }
         Ok(())
     }
@@ -819,6 +846,9 @@ impl Scenario {
         if let Some(market) = &self.animal_market {
             market.validate(&catalog)?;
         }
+        if let Some(tree) = &self.research {
+            tree.validate(&catalog, &self.unlocks)?;
+        }
         let mut state = GameState::blank(
             catalog,
             self.map.width,
@@ -866,6 +896,7 @@ impl Scenario {
         state.construction.clear();
         state.ruleset = self.ruleset();
         state.unlocks = self.unlocks.clone();
+        state.research = self.research.as_ref().map(research::ResearchTree::start);
         if state.depot_staff_spawn().is_none() {
             return Err(
                 "depot: no path connects the depot to the entrance; staff could not reach the park"
@@ -1125,6 +1156,8 @@ impl GameState {
             .collect();
         for index in newly {
             self.objectives[index].done = true;
+            // Management achievements speed up a challenge's running research (#114).
+            self.reward_research_achievement();
             self.pending_events.push(DomainEvent {
                 tick: self.elapsed_minutes,
                 kind: "objective_completed",

@@ -1841,6 +1841,7 @@
             "mechanic_wages_expense_cents": 14000,
             "medicine_expense_cents": 0,
             "park_upkeep_expense_cents": 25130,
+            "research_expense_cents": 0,
             "stand_stock_expense_cents": 8550,
             "utility_operation_expense_cents": 0,
             "utility_replacement_expense_cents": 0,
@@ -1878,6 +1879,7 @@
             "mechanic_wages_expense_cents": 24000,
             "medicine_expense_cents": 0,
             "park_upkeep_expense_cents": 43080,
+            "research_expense_cents": 0,
             "stand_stock_expense_cents": 24650,
             "utility_operation_expense_cents": 0,
             "utility_replacement_expense_cents": 0,
@@ -1915,6 +1917,7 @@
             "mechanic_wages_expense_cents": 24000,
             "medicine_expense_cents": 0,
             "park_upkeep_expense_cents": 43080,
+            "research_expense_cents": 0,
             "stand_stock_expense_cents": 25600,
             "utility_operation_expense_cents": 0,
             "utility_replacement_expense_cents": 0,
@@ -1963,6 +1966,7 @@
       "mechanic_wages_expense_cents": 21000,
       "medicine_expense_cents": 0,
       "park_upkeep_expense_cents": 37695,
+      "research_expense_cents": 0,
       "stand_stock_expense_cents": 20800,
       "utility_operation_expense_cents": 0,
       "utility_replacement_expense_cents": 0,
@@ -4401,6 +4405,7 @@
         "turned_away_too_expensive": 0
       }
     },
+    "research": null,
     "ruleset": "unlock_all",
     "scenario": {
       "digest": "fnv1a64:5aaf333a4592c5e2",
@@ -5208,5 +5213,5 @@
       }
     ]
   },
-  "schema_version": 31
+  "schema_version": 32
 }

@@ -20,6 +20,7 @@ mod life;
 mod mixed;
 mod overlay;
 mod pricing;
+mod research;
 mod save;
 mod scenario;
 mod session;
@@ -398,6 +399,8 @@ enum ExpenseCategory {
     UtilityReplacement,
     /// Daily interest on the park's loan (#115).
     LoanInterest,
+    /// Research projects in challenge parks (#114).
+    Research,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -439,6 +442,8 @@ struct FinanceLedger {
     /// Loan interest, an expense; loan proceeds and principal repayments, financing flows that
     /// are neither income nor expense (#115; save schema 20).
     loan_interest_expense_cents: i64,
+    /// Research projects in challenge parks (#114; save schema 32).
+    research_expense_cents: i64,
     loan_proceeds_cents: i64,
     loan_repayment_cents: i64,
 }
@@ -497,6 +502,7 @@ impl FinanceLedger {
                 self.utility_replacement_expense_cents += cents;
             }
             ExpenseCategory::LoanInterest => self.loan_interest_expense_cents += cents,
+            ExpenseCategory::Research => self.research_expense_cents += cents,
         }
         true
     }
@@ -1092,6 +1098,8 @@ struct GameState {
     life_rules: life::LifeRules,
     /// Animals that passed away under natural passing, in the order they passed (#110d).
     memorials: Vec<life::Memorial>,
+    /// The challenge's research tree and progress (#114). `None` in every `unlock_all` park.
+    research: Option<research::Research>,
     /// Bounded construction undo/redo; session state, never saved (#92).
     #[serde(skip)]
     construction: construction::History,
@@ -1219,6 +1227,7 @@ impl GameState {
             transports: Vec::new(),
             life_rules: life::LifeRules::default(),
             memorials: Vec::new(),
+            research: None,
             construction: construction::History::default(),
             work: WorkCounters::default(),
         };
@@ -1563,6 +1572,8 @@ impl GameState {
             self.advance_containment();
             // Arrivals, returns and held animals' retries (#110c).
             self.advance_transports();
+            // Challenge research (#114); a no-op in default parks.
+            self.advance_research();
 
             self.advance_viewing();
             self.advance_education();
@@ -1614,6 +1625,9 @@ impl GameState {
             return Some(violation);
         }
         if let Some(violation) = self.market_violation() {
+            return Some(violation);
+        }
+        if let Some(violation) = self.research_violation() {
             return Some(violation);
         }
         if let Some(violation) = self.transport_violation() {
@@ -3179,7 +3193,7 @@ impl GameState {
         self.catalog
             .species
             .iter()
-            .filter(|species| self.unlocks.species_unlocked(&species.key))
+            .filter(|species| self.species_unlocked(&species.key))
             .map(|species| {
                 let profile = species.welfare_profile();
                 SpeciesOfferView {
@@ -3742,7 +3756,7 @@ impl GameState {
                 // Landmarks (entrance, depot) are not buildable, so unlocks never hide them.
                 .filter(|facility| {
                     ConcessionKind::parse(&facility.service).is_none()
-                        || self.unlocks.facility_unlocked(&facility.key)
+                        || self.facility_unlocked(&facility.key)
                 })
                 .cloned()
                 .collect(),
@@ -3835,6 +3849,7 @@ impl GameState {
             alerts: self.alerts.clone(),
             containment: self.containment_view(),
             market: self.market_view(),
+            research: self.research_view(),
             transports: self.transports_view(),
             life: self.life_view(),
             summary: self.daily_summary(),
@@ -4246,6 +4261,9 @@ struct Snapshot {
     /// welcoming catalog.
     #[serde(skip_serializing_if = "Option::is_none")]
     market: Option<acquisition::MarketView>,
+    /// Research projects (#114); absent outside challenge parks with a research tree.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    research: Option<research::ResearchView>,
     /// Animals between habitats or held (#110c), in dispatch order.
     transports: Vec<transport::TransportView>,
     /// Life rules, seniors and memorials (#110d).
@@ -4538,6 +4556,8 @@ impl ZooGame {
             }
             "reserve_animals" => self.reserve_animals(text("species")?, number("count")?),
             "cancel_reservation" => self.cancel_reservation(number("reservation_id")?),
+            "start_research" => self.start_research(text("project")?),
+            "cancel_research" => self.cancel_research(),
             "schedule_talk" => self.schedule_talk(
                 number("habitat_id")?,
                 number("start_minute_of_day")?,
@@ -5246,6 +5266,23 @@ impl ZooGame {
         self.command("cancel_reservation", args, |state| {
             state.cancel_reservation(reservation_id)
         })
+    }
+
+    /// Starts or resumes a research project in a challenge park (#114); the cost is paid once.
+    pub fn start_research(&mut self, project: String) -> String {
+        let args = serde_json::json!({ "project": project });
+        self.command("start_research", args, |state| {
+            state.start_research(&project)
+        })
+    }
+
+    /// Cancels the running research project, keeping its payment and progress (#114).
+    pub fn cancel_research(&mut self) -> String {
+        self.command(
+            "cancel_research",
+            serde_json::json!({}),
+            GameState::cancel_research,
+        )
     }
 
     /// Sends a loose animal home to another habitat (#111); the habitat must be safe for it.
