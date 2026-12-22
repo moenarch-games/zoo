@@ -128,6 +128,44 @@ fn a_scenario_session_replays_from_its_recorded_start() {
     assert_eq!(replayed.save_json(), game.save_json());
 }
 
+/// Objectives latch (and speed up running research) at the minute the park reaches them, so the
+/// clock speed never changes the outcome, and a recorded session, whose advances are merged,
+/// replays exactly.
+#[test]
+fn objectives_met_while_time_passes_do_not_depend_on_the_advance_size() {
+    const MINUTES: u32 = 480;
+    let play = |step: u32| {
+        let mut game = started("recovery");
+        ok(game.hire_mechanic());
+        ok(game.start_research("savanna-husbandry".to_owned()));
+        for _ in 0..MINUTES / step {
+            game.tick(step);
+        }
+        game
+    };
+    let minute_by_minute = play(1);
+    let view = json(&minute_by_minute.snapshot_json());
+    let repaired = view["scenario"]["objectives"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|objective| objective["id"] == "repair-stand")
+        .unwrap();
+    assert_eq!(repaired["done"], true, "the mechanic repairs the stand");
+    for step in [4, 15, 240] {
+        assert!(
+            play(step).save_json() == minute_by_minute.save_json(),
+            "advancing {step} minutes at a time reached another park"
+        );
+    }
+    let replayed = ZooGame::replay(
+        &minute_by_minute.content_json(),
+        &minute_by_minute.diagnostics_json(),
+    )
+    .unwrap();
+    assert_eq!(replayed.save_json(), minute_by_minute.save_json());
+}
+
 #[test]
 fn the_living_starter_operates_without_player_input() {
     let mut game = started("living-starter");

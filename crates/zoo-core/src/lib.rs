@@ -1580,6 +1580,10 @@ impl GameState {
             self.advance_groups();
             self.record_staff_duty();
             self.update_alerts();
+            // Every minute, not once per advance: a goal may hold only briefly, and reaching it
+            // speeds up research, so the size of an advance would otherwise change the outcome.
+            self.update_objectives();
+            self.update_tutorial();
         }
     }
 
@@ -4419,8 +4423,6 @@ impl ZooGame {
             return None;
         }
         self.state.tick(minutes);
-        self.state.update_objectives();
-        self.state.update_tutorial();
         self.session.record_advance(tick, u64::from(minutes));
         self.drain_events();
         Some(ActionResult::ok(session::advance_message(u64::from(
