@@ -1,0 +1,414 @@
+// Zoo's restrained sound layer (#121), on the shared `@moritzbrantner/game-audio` director.
+//
+// Zoo owns the cue catalog and the event-to-cue policy; game-audio owns playback, voice limits,
+// cooldowns, key deduplication, first-gesture unlock and hidden-tab suspension. Cues follow
+// authoritative state only: zoo-core's read-only `presentation_feed` (domain events and command
+// outcomes after a cursor) and the snapshot's alerts. Nothing here calls a command or touches
+// the simulation, so sound settings and cue variation can never change gameplay, timing or
+// saves. Every sound duplicates information the HUD already shows (message bar, alerts,
+// panels); muted play loses nothing.
+//
+// This first slice uses generated tones so it ships without audio files. Recorded CC0 clips,
+// ambience beds and music replace or extend the catalog's clips later without changing the
+// policy. Cues are not spatial yet: positional playback waits for the shared scene contract
+// (#59).
+import { createGameAudio, type GameAudioHandle } from "@moritzbrantner/game-audio"
+import { useCallback, useEffect, useRef } from "react"
+
+import type { Alert } from "./game-types"
+
+/** Browser-only sound settings: linear 0..1 slider positions and mute. Never game state. */
+export type SoundSettings = {
+  master: number
+  effects: number
+  ui: number
+  muted: boolean
+}
+
+export const DEFAULT_SOUND: SoundSettings = { master: 0.8, effects: 1, ui: 0.7, muted: false }
+
+const SOUND_KEY = "zoo.sound"
+
+const unit = (value: unknown, fallback: number) =>
+  typeof value === "number" && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback
+
+export function loadSoundSettings(): SoundSettings {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(SOUND_KEY) ?? "null") as unknown
+    if (stored && typeof stored === "object") {
+      const value = stored as Partial<Record<keyof SoundSettings, unknown>>
+      return {
+        master: unit(value.master, DEFAULT_SOUND.master),
+        effects: unit(value.effects, DEFAULT_SOUND.effects),
+        ui: unit(value.ui, DEFAULT_SOUND.ui),
+        muted: value.muted === true,
+      }
+    }
+  } catch (error) {
+    console.warn("Zoo sound settings could not be read; using defaults", error)
+  }
+  return DEFAULT_SOUND
+}
+
+export function storeSoundSettings(settings: SoundSettings) {
+  try {
+    window.localStorage.setItem(SOUND_KEY, JSON.stringify(settings))
+  } catch (error) {
+    console.warn("Zoo sound settings could not be stored", error)
+  }
+}
+
+type Waveform = "sine" | "triangle" | "square" | "saw" | "noise"
+/** A generated tone; `end` sweeps the pitch linearly (noise ignores the frequency). */
+const tone = (
+  id: string,
+  frequency_hz: number,
+  duration_ms: number,
+  waveform: Waveform,
+  end?: number,
+) => ({
+  id,
+  source: {
+    tone:
+      end === undefined
+        ? { frequency_hz, duration_ms, waveform }
+        : { frequency_hz, end_frequency_hz: end, duration_ms, waveform },
+  },
+})
+
+/**
+ * Zoo's cue catalog. Soft sine/triangle tones, quiet by default; only alerts use the brighter
+ * square wave. Cooldowns and voice limits keep a busy or fast-forwarded park from stacking
+ * sounds, and alerts outrank everything else when the global voice limit is reached.
+ */
+export const ZOO_SOUND_MANIFEST = {
+  clips: [
+    tone("ui-confirm", 880, 60, "sine"),
+    tone("ui-denied", 262, 150, "triangle", 175),
+    tone("build-a", 294, 110, "triangle", 392),
+    tone("build-b", 330, 110, "triangle", 440),
+    tone("build-removed", 1, 90, "noise"),
+    tone("animal-a", 523, 90, "sine"),
+    tone("animal-b", 587, 90, "sine"),
+    tone("animal-c", 659, 90, "sine"),
+    tone("animal-new-a", 784, 160, "sine"),
+    tone("animal-new-b", 988, 160, "sine"),
+    tone("guests", 440, 50, "sine"),
+    tone("staff", 494, 80, "triangle"),
+    tone("income", 1047, 70, "sine"),
+    tone("milestone", 523, 320, "triangle", 1047),
+    tone("alert-warning", 330, 160, "square"),
+    tone("alert-critical", 220, 240, "square"),
+  ],
+  cues: [
+    {
+      kind: "ui.confirm",
+      clips: ["ui-confirm"],
+      bus: "ui",
+      gain_db: -12,
+      cooldown_ms: 60,
+      max_voices: 2,
+    },
+    {
+      kind: "ui.denied",
+      clips: ["ui-denied"],
+      bus: "ui",
+      gain_db: -9,
+      cooldown_ms: 250,
+      max_voices: 1,
+    },
+    {
+      kind: "build.placed",
+      clips: ["build-a", "build-b"],
+      gain_db: -8,
+      cooldown_ms: 80,
+      max_voices: 2,
+      pitch_jitter: 0.03,
+    },
+    {
+      kind: "build.removed",
+      clips: ["build-removed"],
+      gain_db: -18,
+      cooldown_ms: 120,
+      max_voices: 1,
+    },
+    {
+      kind: "animal.activity",
+      clips: ["animal-a", "animal-b", "animal-c"],
+      variants: "random",
+      gain_db: -18,
+      cooldown_ms: 1500,
+      max_voices: 1,
+      priority: 30,
+      pitch_jitter: 0.04,
+    },
+    {
+      kind: "animal.new",
+      clips: ["animal-new-a", "animal-new-b"],
+      gain_db: -10,
+      cooldown_ms: 300,
+      max_voices: 2,
+      priority: 60,
+    },
+    {
+      kind: "guest.arrival",
+      clips: ["guests"],
+      gain_db: -22,
+      cooldown_ms: 1500,
+      max_voices: 1,
+      priority: 20,
+      pitch_jitter: 0.05,
+    },
+    {
+      kind: "staff.work",
+      clips: ["staff"],
+      gain_db: -16,
+      cooldown_ms: 600,
+      max_voices: 1,
+      priority: 40,
+    },
+    {
+      kind: "park.income",
+      clips: ["income"],
+      gain_db: -16,
+      cooldown_ms: 500,
+      max_voices: 1,
+      priority: 40,
+    },
+    {
+      kind: "park.milestone",
+      clips: ["milestone"],
+      gain_db: -8,
+      cooldown_ms: 1000,
+      max_voices: 1,
+      priority: 90,
+    },
+    {
+      kind: "alert.warning",
+      clips: ["alert-warning"],
+      gain_db: -16,
+      cooldown_ms: 3000,
+      max_voices: 1,
+      priority: 80,
+    },
+    {
+      kind: "alert.critical",
+      clips: ["alert-critical"],
+      gain_db: -11,
+      cooldown_ms: 4000,
+      max_voices: 1,
+      priority: 100,
+    },
+  ],
+}
+
+const MAX_VOICES = 8
+
+/** Successful commands that build something in the park. */
+const BUILD_COMMANDS = new Set([
+  "build_path_stroke",
+  "build_plaza",
+  "place_concession",
+  "place_habitat",
+  "place_habitat_rect",
+  "place_habitat_outline",
+  "reshape_habitat",
+  "upgrade_fence",
+  "add_shelter",
+  "paint_habitat_terrain",
+  "set_habitat_elevation",
+  "place_habitat_object",
+  "place_decoration",
+  "duplicate_decorations",
+  "place_blueprint",
+  "set_service_gate",
+  "replace_utility",
+  "redo_construction",
+])
+
+/** Successful commands that remove something. */
+const REMOVE_COMMANDS = new Set([
+  "bulldoze",
+  "remove_habitat_object",
+  "remove_decorations",
+  "undo_construction",
+])
+
+/** Cue for one recorded command outcome; test-only fault injection stays silent. */
+export function cueForCommand(kind: string, ok: boolean): string | null {
+  if (kind === "inject_fault") {
+    return null
+  }
+  if (!ok) {
+    return "ui.denied"
+  }
+  if (BUILD_COMMANDS.has(kind)) {
+    return "build.placed"
+  }
+  if (REMOVE_COMMANDS.has(kind)) {
+    return "build.removed"
+  }
+  return "ui.confirm"
+}
+
+const EVENT_CUES: Record<string, string> = {
+  animal_ate: "animal.activity",
+  animal_drank: "animal.activity",
+  animal_sheltered: "animal.activity",
+  animal_used_enrichment: "animal.activity",
+  animal_socialised: "animal.activity",
+  animal_arrived: "animal.new",
+  animal_born: "animal.new",
+  animal_recovered: "animal.new",
+  group_arrived: "guest.arrival",
+  talk_given: "staff.work",
+  animal_treated: "staff.work",
+  fence_repaired: "staff.work",
+  donation: "park.income",
+  grant_awarded: "park.income",
+  objective_completed: "park.milestone",
+  achievement_earned: "park.milestone",
+  tutorial_completed: "park.milestone",
+}
+
+/**
+ * Cue for one domain event. Problems (escapes, breaches, illness, missed care) sound through
+ * the alert list instead, so a problem is announced once, together with its visible alert.
+ */
+export function cueForEvent(kind: string): string | null {
+  return EVENT_CUES[kind] ?? null
+}
+
+/** Stable identity of one alert occurrence. */
+export function alertKey(alert: Alert) {
+  const subject =
+    "id" in alert.subject ? `${alert.subject.kind}:${alert.subject.id}` : alert.subject.kind
+  return `${alert.code}:${subject}:${alert.first_minute}`
+}
+
+type Feed = {
+  events: { seq: number; kind: string; entity_id: number | null }[]
+  events_total: number
+  commands: { seq: number; kind: string; ok: boolean }[]
+  commands_total: number
+}
+
+/** Reads zoo-core's presentation feed from the given cursors; undefined when stopped. */
+export type FeedReader = (afterEvent: number, afterCommand: number) => string | undefined
+
+/**
+ * One game-audio director for the page. `follow` sounds what happened since the last call;
+ * `resync` must be called whenever the active park is replaced so the new park's history and
+ * the old park's remaining cues stay silent.
+ */
+export function useZooAudio(settings: SoundSettings) {
+  const audioRef = useRef<GameAudioHandle | null>(null)
+  const settingsRef = useRef(settings)
+  settingsRef.current = settings
+  const cursorRef = useRef<{
+    generation: number
+    event: number
+    command: number
+    alerts: Set<string>
+  } | null>(null)
+  const generationRef = useRef(0)
+
+  useEffect(() => {
+    let disposed = false
+    let handle: GameAudioHandle | null = null
+    const unavailable = (error: unknown) =>
+      console.warn("Zoo audio is unavailable; play continues silently", error)
+    createGameAudio({
+      manifest: ZOO_SOUND_MANIFEST,
+      config: { max_voices: MAX_VOICES },
+      onError: unavailable,
+    })
+      .then((created) => {
+        if (disposed) {
+          created.dispose()
+          return
+        }
+        handle = created
+        audioRef.current = created
+        created.applySettings(settingsRef.current)
+      })
+      .catch(unavailable)
+    const pump = window.setInterval(() => audioRef.current?.pump(), 100)
+    return () => {
+      disposed = true
+      window.clearInterval(pump)
+      handle?.dispose()
+      audioRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    audioRef.current?.applySettings(settings)
+  }, [settings])
+
+  const resync = useCallback(() => {
+    generationRef.current += 1
+    cursorRef.current = null
+    audioRef.current?.reset()
+  }, [])
+
+  const follow = useCallback((read: FeedReader, alerts: Alert[]) => {
+    const text = read(
+      cursorRef.current?.event ?? Number.MAX_SAFE_INTEGER,
+      cursorRef.current?.command ?? Number.MAX_SAFE_INTEGER,
+    )
+    if (text === undefined) {
+      return
+    }
+    const feed = JSON.parse(text) as Feed
+    const keys = new Set(alerts.map(alertKey))
+    const cursor = cursorRef.current
+    // First look at a park (or its session restarted underneath us): adopt its current
+    // history silently.
+    if (!cursor || feed.events_total < cursor.event || feed.commands_total < cursor.command) {
+      if (cursor) {
+        generationRef.current += 1
+      }
+      cursorRef.current = {
+        generation: generationRef.current,
+        event: feed.events_total,
+        command: feed.commands_total,
+        alerts: keys,
+      }
+      return
+    }
+    const audio = audioRef.current
+    const tag = cursor.generation
+    if (audio) {
+      for (const command of feed.commands) {
+        const kind = cueForCommand(command.kind, command.ok)
+        if (kind) {
+          audio.trigger({ key: `${tag}:c${command.seq}`, kind })
+        }
+      }
+      for (const event of feed.events) {
+        const kind = cueForEvent(event.kind)
+        if (kind) {
+          audio.trigger({ key: `${tag}:e${event.seq}`, kind })
+        }
+      }
+      // A newly raised alert sounds once, at its severity; notices stay silent.
+      const raised = alerts.filter((alert) => !cursor.alerts.has(alertKey(alert)))
+      const worst =
+        raised.find((alert) => alert.severity === "critical") ??
+        raised.find((alert) => alert.severity === "warning")
+      if (worst) {
+        audio.trigger({ key: `${tag}:a:${alertKey(worst)}`, kind: `alert.${worst.severity}` })
+      }
+      audio.pump()
+    }
+    cursorRef.current = {
+      generation: tag,
+      event: feed.events_total,
+      command: feed.commands_total,
+      alerts: keys,
+    }
+  }, [])
+
+  return { follow, resync }
+}

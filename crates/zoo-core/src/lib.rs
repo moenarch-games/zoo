@@ -4773,6 +4773,22 @@ impl ZooGame {
         self.session.bundle(clock, entities, work)
     }
 
+    /// Domain events and command outcomes (`{seq, kind, ok}`; merged advances omitted) with
+    /// sequence numbers at or after the cursors, plus both totals: a cheap read-only feed
+    /// for presentation feedback such as audio (#121). Never recorded.
+    pub fn presentation_feed(&self, after_event: f64, after_command: f64) -> String {
+        let cursor = |value: f64| {
+            if value.is_finite() && value > 0.0 {
+                value as u64
+            } else {
+                0
+            }
+        };
+        self.session
+            .feed(cursor(after_event), cursor(after_command))
+            .to_string()
+    }
+
     /// `"running"` or `"frozen"`; a cheap per-tick query for the UI.
     pub fn session_status(&self) -> String {
         if self.session.frozen {

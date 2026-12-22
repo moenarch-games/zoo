@@ -16,6 +16,7 @@
     "build:web": "bun run assets && tsc --noEmit && vite build"
   },
   "dependencies": {
+    "@moritzbrantner/game-audio": "github:moritzbrantner/game-audio#be7ba8387a479babe0974c3e3612c987117db87f",
     "@moritzbrantner/three-d-renderer": "github:moritzbrantner/3d-lab#237de181a194874a8136059956d472123a91e888",
     "react": "19.3.1",
     "react-dom": "19.3.1"
