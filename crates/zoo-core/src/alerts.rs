@@ -179,7 +179,7 @@ impl GameState {
             }
         }
         while let Some(current) = queue.pop_front() {
-            for next in self.neighbors(current) {
+            for next in self.adjacent(current) {
                 if let Some(index) = self.index(next.x, next.y)
                     && !reached[index]
                     && self.walkable(mover, next)

@@ -22,7 +22,7 @@ use super::{
     utility::UtilityKind,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashSet, VecDeque};
 
 /// The highest elevation step (each step is half a metre of authored height).
 pub(crate) const MAX_HEIGHT: u32 = 4;
@@ -134,45 +134,43 @@ pub(crate) fn neighbours(tile: Position) -> impl Iterator<Item = Position> {
 pub(crate) struct RoamArea {
     /// Reachable walkable tiles, row-major.
     pub tiles: Vec<Position>,
-    set: HashSet<(u32, u32)>,
-    heights: HashMap<(u32, u32), u32>,
+    /// The height of each of `tiles`.
+    heights: Vec<u32>,
     /// Reachable tiles clear of the fence; targets are chosen from these when there are any.
     pub targets: Vec<Position>,
 }
 
 impl RoamArea {
     pub(crate) fn contains(&self, tile: Position) -> bool {
-        self.set.contains(&(tile.x, tile.y))
-    }
-
-    fn passable(&self, from: Position, to: Position) -> bool {
-        let height = |tile: Position| self.heights.get(&(tile.x, tile.y)).copied();
-        match (height(from), height(to)) {
-            (Some(a), Some(b)) => a.abs_diff(b) <= MAX_WALK_STEP,
-            _ => false,
-        }
+        shape::contains(&self.tiles, tile)
     }
 
     /// The next tile from `from` towards `to` through the area, or `from` once there or when
     /// no route exists.
     pub(crate) fn step_towards(&self, from: Position, to: Position) -> Position {
-        if from == to || !self.contains(to) {
+        let Some(target) = shape::index_of(&self.tiles, to).filter(|_| from != to) else {
             return from;
-        }
+        };
         // Breadth-first from the target, so the first neighbour of `from` reached is a
         // shortest step.
-        let mut seen = HashSet::from([(to.x, to.y)]);
-        let mut queue = VecDeque::from([to]);
-        while let Some(tile) = queue.pop_front() {
+        let mut seen = vec![false; self.tiles.len()];
+        seen[target] = true;
+        let mut queue = VecDeque::from([target]);
+        while let Some(at) = queue.pop_front() {
+            let tile = self.tiles[at];
             for next in neighbours(tile) {
-                if !self.passable(tile, next) {
+                let Some(next_at) = shape::index_of(&self.tiles, next) else {
+                    continue;
+                };
+                if self.heights[at].abs_diff(self.heights[next_at]) > MAX_WALK_STEP {
                     continue;
                 }
                 if next == from {
                     return tile;
                 }
-                if seen.insert((next.x, next.y)) {
-                    queue.push_back(next);
+                if !seen[next_at] {
+                    seen[next_at] = true;
+                    queue.push_back(next_at);
                 }
             }
         }
@@ -227,44 +225,41 @@ impl RoamArea {
 
 /// The roam area of an enclosure of `tiles` whose gate opens at `root`.
 pub(crate) fn roam_area(tiles: &[Position], environment: &Environment, root: Position) -> RoamArea {
-    let inside = shape::tile_set(tiles);
+    // Each reached tile's height, indexed like `tiles`.
+    let mut reached: Vec<Option<u32>> = vec![None; tiles.len()];
+    // A walkable tile of the enclosure: its index and height.
     let walkable = |tile: Position| {
-        inside.contains(&(tile.x, tile.y)) && environment.cell(tile).0 != Surface::DeepWater
+        let at = shape::index_of(tiles, tile)?;
+        let (surface, height) = environment.cell(tile);
+        (surface != Surface::DeepWater).then_some((at, height))
     };
-    let mut heights = HashMap::new();
-    let mut set = HashSet::new();
-    if walkable(root) {
-        set.insert((root.x, root.y));
-        heights.insert((root.x, root.y), environment.cell(root).1);
-        let mut queue = VecDeque::from([root]);
-        while let Some(tile) = queue.pop_front() {
-            let height = environment.cell(tile).1;
+    if let Some((at, height)) = walkable(root) {
+        reached[at] = Some(height);
+        let mut queue = VecDeque::from([(root, height)]);
+        while let Some((tile, height)) = queue.pop_front() {
             for next in neighbours(tile) {
-                if !walkable(next) || set.contains(&(next.x, next.y)) {
+                let Some((at, next_height)) = walkable(next) else {
+                    continue;
+                };
+                if reached[at].is_some() || height.abs_diff(next_height) > MAX_WALK_STEP {
                     continue;
                 }
-                let next_height = environment.cell(next).1;
-                if height.abs_diff(next_height) > MAX_WALK_STEP {
-                    continue;
-                }
-                set.insert((next.x, next.y));
-                heights.insert((next.x, next.y), next_height);
-                queue.push_back(next);
+                reached[at] = Some(next_height);
+                queue.push_back((next, next_height));
             }
         }
     }
-    let reachable: Vec<Position> = tiles
-        .iter()
-        .copied()
-        .filter(|tile| set.contains(&(tile.x, tile.y)))
-        .collect();
     let targets = shape::inner_tiles(tiles)
         .into_iter()
-        .filter(|tile| set.contains(&(tile.x, tile.y)))
+        .filter(|tile| shape::index_of(tiles, *tile).is_some_and(|at| reached[at].is_some()))
         .collect();
+    let (tiles, heights) = tiles
+        .iter()
+        .zip(reached)
+        .filter_map(|(tile, height)| Some((*tile, height?)))
+        .unzip();
     RoamArea {
-        tiles: reachable,
-        set,
+        tiles,
         heights,
         targets,
     }
@@ -926,7 +921,7 @@ impl GameState {
     /// tiles responsible.
     pub(crate) fn environment_violation(&self, after: &Habitat) -> Option<(String, Vec<Position>)> {
         let environment = &after.environment;
-        let inner: HashSet<(u32, u32)> = shape::tile_set(&shape::inner_tiles(&after.tiles));
+        let inner = shape::tile_set(&shape::inner_tiles(&after.tiles));
         for cell in &environment.terrain {
             let tile = Position {
                 x: cell.x,
