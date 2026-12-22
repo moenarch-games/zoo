@@ -5843,7 +5843,7 @@ mod tests {
     fn expanded_species_catalog_has_distinct_requirements() {
         let state = GameState::default();
         let catalog = state.species_catalog();
-        assert_eq!(catalog.len(), 6);
+        assert_eq!(catalog.len(), 7);
 
         let elephant = Species::parse("elephant").expect("elephant exists");
         let penguin = Species::parse("penguin").expect("penguin exists");

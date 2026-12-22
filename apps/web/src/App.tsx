@@ -170,6 +170,8 @@ function speciesGlyph(species: SpeciesKey) {
       return "🐘"
     case "penguin":
       return "🐧"
+    case "tiger":
+      return "🐅"
     case "capybara":
       return "C"
   }

@@ -45,7 +45,7 @@ Every species also declares a `lifecycle` (#110), in in-game days, each `1..=365
 senior, `gestation_days` a female carries a baby and `rest_days` she rests after a birth. They
 are explicit game-design parameters, not biological claims (built-in: capybara 3/5/40/4/6,
 flamingo 2/4/40/3/6, zebra 3/6/45/5/8, giraffe 4/7/50/6/10, elephant 5/9/60/8/12, penguin
-2/4/35/3/5). Save schema 26 gives older embedded catalogs and owned resident copies the
+2/4/35/3/5, tiger 3/7/55/5/12). Save schema 26 gives older embedded catalogs and owned resident copies the
 built-in lifecycle of each species key.
 
 Food and drink stands (#102) each declare a `stand` service model, which no other facility
@@ -95,8 +95,10 @@ the share of usable land it should cover, the shallow and deep water tiles it
 needs, and whether every animal needs a place in a shelter and a share of
 enrichment. These are authored game simplifications, not veterinary claims.
 Presentation references resolve against `assets/3d/catalog.json` and the existing
-animal/stand presentation profiles. This extraction does not load new GLB assets
-or change the accepted renderer. Fixed entrance and care-depot entries describe
+stand presentation profiles; a species' `asset_ref` must name a piece of the pinned
+asset-tooling `zoo-animals` release (`assets/animals/zoo-animals.pin.json`), which the
+park view stages and draws (#112). Adding a species therefore adds its piece to the pin
+(#138 added the tiger). Fixed entrance and care-depot entries describe
 the existing fixed facilities; they are not constructable concession services.
 Unlock references currently support the existing available state only.
 
