@@ -117,6 +117,11 @@ impl Session {
         &self.start
     }
 
+    /// Retained commands and events: both are bounded ring buffers.
+    pub fn retained(&self) -> (usize, usize) {
+        (self.commands.len(), self.events.len())
+    }
+
     /// Appends an authoritative command and returns its sequence number.
     pub fn record(
         &mut self,

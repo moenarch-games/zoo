@@ -30,6 +30,7 @@ import {
   type SceneOverlay,
   type Vec3,
 } from "./park-scene"
+import { perf } from "./perf-phases"
 import { batchNodes } from "./scene-batching"
 import initScene, { ParkCameraBridge } from "./scene-wasm/zoo_scene"
 import { loadSceneryKit, type SceneryKit } from "./scenery-kit"
@@ -432,6 +433,7 @@ export default function ParkView(props: Props) {
       if (!renderer || !bridge || !kit) {
         return
       }
+      perf.record("frame", now - lastTime)
       const dt = Math.min((now - lastTime) / 1000, 0.1)
       lastTime = now
       const current = propsRef.current
@@ -450,7 +452,10 @@ export default function ParkView(props: Props) {
           for (const actor of actors.values()) {
             actor.seen = false
           }
-          if (staticKey?.snapshot !== current.snapshot || staticKey.overlay !== current.overlay) {
+          const staticRebuilt =
+            staticKey?.snapshot !== current.snapshot || staticKey.overlay !== current.overlay
+          if (staticRebuilt) {
+            const startedStatic = performance.now()
             staticKey = { snapshot: current.snapshot, overlay: current.overlay }
             staticGeneration += 1
             staticBatches = batchNodes(
@@ -466,15 +471,18 @@ export default function ParkView(props: Props) {
                 batches: batchNodes("scenery", buildSceneryNodes(current.snapshot, kit), key),
               }
             }
+            perf.record("staticScene", performance.now() - startedStatic)
           }
-          const frame = buildActorFrame({
-            snapshot: current.snapshot,
-            overlay: current.overlay,
-            timeSeconds: now / 1000,
-            animate,
-            resolveActor: (key, x, z) => resolveActor(key, x, z, dt),
-            animalHeights,
-          })
+          const frame = perf.measure("actorFrame", () =>
+            buildActorFrame({
+              snapshot: current.snapshot,
+              overlay: current.overlay,
+              timeSeconds: now / 1000,
+              animate,
+              resolveActor: (key, x, z) => resolveActor(key, x, z, dt),
+              animalHeights,
+            }),
+          )
           for (const [key, actor] of actors) {
             if (!actor.seen) {
               actors.delete(key)
@@ -523,6 +531,7 @@ export default function ParkView(props: Props) {
               renderImportedCharacterInstances(renderer, { camera, instances: animals.instances() })
             }
           }
+          const startedRender = performance.now()
           work = renderer.render({
             camera,
             nodes: frame.nodes,
@@ -530,6 +539,8 @@ export default function ParkView(props: Props) {
             ...(environment ? { environment } : {}),
             ...(effectFrame ? { effects: effectFrame } : {}),
           })
+          perf.record("render", performance.now() - startedRender)
+          perf.sceneSubmitted(nodeCount, drawCount, staticRebuilt)
         } else if (cameraChanged) {
           work = renderer.renderCamera(camera)
         }

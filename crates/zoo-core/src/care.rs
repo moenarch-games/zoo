@@ -708,6 +708,7 @@ impl GameState {
     /// the job requires. The whole crew and the job's supplies are reserved together, or
     /// nothing is. Undispatched jobs stay due until their grace hour lapses.
     fn dispatch_care_job(&mut self, job_index: usize) {
+        self.work.task_matching_attempts += 1;
         let job = &self.care_jobs[job_index];
         let (job_id, category, crew_size) = (job.id, job.category, job.required_keepers as usize);
         let Some(habitat_index) = self.habitats.iter().position(|h| h.id == job.habitat_id) else {

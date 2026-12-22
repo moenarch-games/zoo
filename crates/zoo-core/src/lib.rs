@@ -30,6 +30,7 @@ mod transport;
 mod tutorial;
 mod utility;
 mod visit;
+pub mod workload;
 mod zone;
 
 use content::{Catalog, Facility, Species};
@@ -1103,7 +1104,16 @@ struct GameState {
 #[derive(Clone, Default)]
 struct WorkCounters {
     guest_updates: u64,
+    /// Animal behaviour steps taken (#123).
+    animal_updates: u64,
+    /// Keeper, janitor and mechanic work passes (#123): one per worker per movement step.
+    staff_updates: u64,
+    /// Job-to-worker matches tried (#123): due care jobs dispatched and free janitors or
+    /// mechanics looking for a task.
+    task_matching_attempts: u64,
     path_searches: Cell<u64>,
+    /// Tiles those counted searches took off their frontier (#123).
+    path_nodes_expanded: Cell<u64>,
     /// Path-graph edits this session (#98): building, widening, reclassifying or removing path.
     topology_revision: u64,
     /// Guest routes and staff assignments a topology edit invalidated and re-planned.
@@ -1542,6 +1552,8 @@ impl GameState {
             if self.movement_accumulator >= 3 {
                 self.movement_accumulator = 0;
                 self.advance_guest_movement();
+                self.work.staff_updates +=
+                    (self.keepers.len() + self.janitors.len() + self.mechanics.len()) as u64;
                 self.advance_janitor_work();
                 self.advance_mechanic_work();
                 self.advance_keeper_movement();
@@ -2114,6 +2126,7 @@ impl GameState {
             {
                 continue;
             }
+            self.work.task_matching_attempts += 1;
             let janitor_position = Position {
                 x: self.janitors[janitor_index].x,
                 y: self.janitors[janitor_index].y,
@@ -2405,6 +2418,7 @@ impl GameState {
             {
                 continue;
             }
+            self.work.task_matching_attempts += 1;
             let mechanic_position = Position {
                 x: self.mechanics[mechanic_index].x,
                 y: self.mechanics[mechanic_index].y,
@@ -3069,7 +3083,11 @@ impl GameState {
             return None;
         }
         self.count_path_search();
-        self.search_path(mover, start, goals)
+        let mut expanded = 0;
+        let route = self.walk_path(mover, start, goals, &mut expanded);
+        let nodes = &self.work.path_nodes_expanded;
+        nodes.set(nodes.get().saturating_add(expanded));
+        route
     }
 
     fn count_path_search(&self) {
@@ -3085,6 +3103,17 @@ impl GameState {
         start: Position,
         goals: &[Position],
     ) -> Option<Vec<Position>> {
+        self.walk_path(mover, start, goals, &mut 0)
+    }
+
+    /// [`Self::search_path`], adding every tile taken off the frontier to `expanded`.
+    fn walk_path(
+        &self,
+        mover: Mover,
+        start: Position,
+        goals: &[Position],
+        expanded: &mut u64,
+    ) -> Option<Vec<Position>> {
         if !self.walkable(mover, start) || goals.is_empty() {
             return None;
         }
@@ -3096,6 +3125,7 @@ impl GameState {
         // One BFS considers all access points. Equal-length routes follow the
         // existing neighbor order; randomized HashMap iteration is never used.
         while let Some(current) = queue.pop_front() {
+            *expanded += 1;
             if goals.contains(&current) {
                 let mut route = vec![current];
                 let mut cursor = current;
@@ -4285,6 +4315,24 @@ impl ZooGame {
         }
     }
 
+    fn work_report(&self) -> serde_json::Value {
+        let state = &self.state;
+        let work = &state.work;
+        serde_json::json!({
+            "simulated_minutes": state.elapsed_minutes,
+            "guest_updates": work.guest_updates,
+            "animal_updates": work.animal_updates,
+            "staff_updates": work.staff_updates,
+            "task_matching_attempts": work.task_matching_attempts,
+            "path_searches": work.path_searches.get(),
+            "path_nodes_expanded": work.path_nodes_expanded.get(),
+            "topology_revision": work.topology_revision,
+            "route_invalidations": work.route_invalidations,
+            "itinerary_decisions": work.itinerary_decisions.get(),
+            "itinerary_candidates": work.itinerary_candidates.get(),
+        })
+    }
+
     fn drain_events(&mut self) {
         let events = std::mem::take(&mut self.state.pending_events);
         self.session.push_events(events);
@@ -4614,6 +4662,12 @@ impl ZooGame {
             .expect("validated catalog serialization is infallible")
     }
 
+    /// A generated operating-park performance workload (#123): `small`, `medium` or `large`,
+    /// on the built-in content. Deterministic, and an ordinary park in every other respect.
+    pub fn workload(name: &str) -> Result<ZooGame, String> {
+        workload::build(name).map(Self::with_state)
+    }
+
     /// The built-in empty starter park on validated content.
     pub fn from_content_json(document: &str) -> Result<ZooGame, String> {
         let catalog = Arc::new(Catalog::parse(document)?);
@@ -4741,16 +4795,41 @@ impl ZooGame {
             "guests": ids(&mut state.guests.iter().map(|item| item.id)),
             "work_zones": ids(&mut state.work_zones.iter().map(|item| item.id)),
         });
-        let work = serde_json::json!({
-            "simulated_minutes": state.elapsed_minutes,
-            "guest_updates": state.work.guest_updates,
-            "path_searches": state.work.path_searches.get(),
-            "topology_revision": state.work.topology_revision,
-            "route_invalidations": state.work.route_invalidations,
-            "itinerary_decisions": state.work.itinerary_decisions.get(),
-            "itinerary_candidates": state.work.itinerary_candidates.get(),
-        });
-        self.session.bundle(clock, entities, work)
+        self.session.bundle(clock, entities, self.work_report())
+    }
+
+    /// This session's deterministic work counters (#123): effort spent, not park state. Cheap
+    /// enough to read every frame; the diagnostics bundle carries the same object.
+    pub fn work_json(&self) -> String {
+        self.work_report().to_string()
+    }
+
+    /// Current sizes of the park's growing collections and the session's ring buffers (#123),
+    /// so long sessions can prove their queues, task lists and histories stay bounded.
+    pub fn collections_json(&self) -> String {
+        let state = &self.state;
+        let (commands, events) = self.session.retained();
+        serde_json::json!({
+            "guests": state.guests.len(),
+            "groups": state.groups.len(),
+            "care_jobs": state.care_jobs.len(),
+            "litter_tasks": state.litter.len(),
+            "maintenance_tasks": state.maintenance.len(),
+            "facility_service_tasks": state.facility_service.len(),
+            "stand_queue": state
+                .concessions
+                .iter()
+                .filter_map(|stand| stand.stand.as_ref())
+                .map(|ops| ops.queue.len())
+                .sum::<usize>(),
+            "alerts": state.alerts.len(),
+            "pending_events": state.pending_events.len(),
+            "transports": state.transports.len(),
+            "memorials": state.memorials.len(),
+            "session_commands": commands,
+            "session_events": events,
+        })
+        .to_string()
     }
 
     /// `"running"` or `"frozen"`; a cheap per-tick query for the UI.
