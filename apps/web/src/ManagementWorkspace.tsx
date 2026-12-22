@@ -57,7 +57,7 @@ const TABS: { tab: WorkspaceTab; label: string }[] = [
   { tab: "prices", label: "Prices" },
   { tab: "finances", label: "Finances" },
   { tab: "education", label: "Education" },
-  { tab: "conditions", label: "Weather" },
+  { tab: "conditions", label: "Weather & sound" },
   { tab: "research", label: "Research" },
 ]
 
