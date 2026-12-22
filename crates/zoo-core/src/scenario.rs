@@ -1145,7 +1145,7 @@ impl GameState {
         }
     }
 
-    /// Latches every objective the park now satisfies; called after each command and advance.
+    /// Latches every objective the park now satisfies; called after each command and minute.
     pub(crate) fn update_objectives(&mut self) {
         let newly: Vec<usize> = self
             .objectives
