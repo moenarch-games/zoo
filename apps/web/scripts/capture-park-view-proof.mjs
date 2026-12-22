@@ -4,6 +4,7 @@ import {existsSync, mkdirSync, rmSync, writeFileSync} from "node:fs"
 import {runConstructionAcceptance} from "./construction-proof.mjs"
 import {runAnimalIdentityAcceptance} from "./animal-identity-proof.mjs"
 import {runAnimatedAnimalsAcceptance} from "./animated-animals-proof.mjs"
+import {runLivingHabitatAcceptance} from "./living-habitat-proof.mjs"
 import {runHabitatDesignAcceptance} from "./habitat-design-proof.mjs"
 import {runDecorationsAcceptance} from "./decorations-proof.mjs"
 import {runCirculationAcceptance} from "./circulation-proof.mjs"
@@ -281,7 +282,10 @@ try {
     await key("Home")
   }
 
-  if (contentAcceptance === "invalid") {
+  if (process.env.ZOO_PROOF === "living-habitat") {
+    // #140 alone, for a quick local run of the first-minute acceptance.
+    await runLivingHabitatAcceptance({cdp, evaluate, assert, sleep, previewUrl, clickButton, mouse, key, frame, screenshot})
+  } else if (contentAcceptance === "invalid") {
     await waitFor("Rust catalog asset_ref rejection", `document.body.textContent.includes('asset_ref')`)
     assert(catalogRequests > 0 && !catalogFailure, "Invalid fixture did not cross the real catalog boundary")
     assert(!(await evaluate(`window.__zooParkView?.ready === true`)), "Invalid catalog silently booted a fallback park")
@@ -530,6 +534,11 @@ try {
   // #96 individual animals and #141 watch/follow: watch, follow through orbit, distinct second
   // animal, inspect, rename, locate, reload, follow a walker, phone tap and touch stop.
   await runAnimalIdentityAcceptance({cdp, evaluate, assert, sleep, previewUrl, clickButton, mouse, key, frame, screenshot})
+
+  // #140 first-minute living habitat: authored opening on the first objective, animals and guests
+  // in frame, guests viewing, one individual watched through its own change of activity, release,
+  // phone tap; writes living-habitat-report.json with owner visual signoff pending.
+  await runLivingHabitatAcceptance({cdp, evaluate, assert, sleep, previewUrl, clickButton, mouse, key, frame, screenshot})
 
   // #112 animated animals: zoo-animals characters in the habitat, clips from zoo-core, fallback.
   await runAnimatedAnimalsAcceptance({cdp, evaluate, assert, sleep, previewUrl, clickButton, mouse, frame, screenshot})
