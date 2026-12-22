@@ -8,6 +8,17 @@ export const SCENERY_PIECES = [
   "grass-tuft",
   "rock-round",
   "rock-boulder",
+  // Park pieces (#190): fences, the service gate, furniture, signs and pond rims.
+  "fence-wood",
+  "fence-steel",
+  "fence-boundary",
+  "gate-service",
+  "bench-park",
+  "sign-education",
+  "sign-post",
+  "pond-edge",
+  "pond-corner",
+  "pond-reeds",
 ] as const
 export type SceneryPiece = (typeof SCENERY_PIECES)[number]
 
