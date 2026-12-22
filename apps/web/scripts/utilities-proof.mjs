@@ -13,6 +13,7 @@
 // clears the alert. Every number, reason and fix comes from zoo-core.
 
 import { readFileSync, writeFileSync } from "node:fs"
+import { loadLibrarySlot } from "./park-library-proof.mjs"
 
 const MENU = `[aria-label="Park menu"][role="dialog"]`
 const WORKSPACE = `section[aria-label="Management workspace"]`
@@ -82,12 +83,7 @@ export async function runUtilitiesAcceptance(context) {
     `[...document.querySelectorAll('.library-slots > li')].some((item) => item.dataset.slot === ${JSON.stringify(name)})`,
     60,
   )
-  await evaluate(`(() => {
-    const item = [...document.querySelectorAll('.library-slots > li')].find((entry) => entry.dataset.slot === ${JSON.stringify(name)})
-    ;[...(item?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'Load')?.click()
-  })()`)
-  await sleep(200)
-  await evaluate(`[...document.querySelectorAll('${MENU} button')].find((b) => b.textContent === 'Discard changes')?.click()`)
+  await loadLibrarySlot({ evaluate, sleep }, name)
   await waitFor("the park", `(document.querySelector('.message')?.textContent ?? '').startsWith('Park loaded')`, 100)
   await waitFor("the renderer", `Boolean(window.__zooParkView?.ready && window.__zooParkView.camera())`, 200)
   assert(await clickButton("Ⅱ"), "#113: pause control missing")

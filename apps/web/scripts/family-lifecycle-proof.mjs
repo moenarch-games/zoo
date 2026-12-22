@@ -13,6 +13,7 @@
 // provisional. Every stage, relation and reason comes from zoo-core's snapshot.
 
 import { readFileSync, writeFileSync } from "node:fs"
+import { loadLibrarySlot } from "./park-library-proof.mjs"
 
 const MENU = `[aria-label="Park menu"][role="dialog"]`
 const FAMILY = `.animal-card section[aria-label="Family"]`
@@ -75,12 +76,7 @@ export async function runFamilyLifecycleAcceptance(context) {
       await clickButton("Park menu")
       await sleep(150)
     }
-    await evaluate(`(() => {
-      const item = [...document.querySelectorAll('.library-slots > li')].find((entry) => entry.dataset.slot === ${JSON.stringify(name)})
-      ;[...(item?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'Load')?.click()
-    })()`)
-    await sleep(200)
-    await evaluate(`[...document.querySelectorAll('${MENU} button')].find((b) => b.textContent === 'Discard changes')?.click()`)
+    await loadLibrarySlot({ evaluate, sleep }, name)
     await sleep(300)
   }
   await waitFor("the family park", opened, 50)

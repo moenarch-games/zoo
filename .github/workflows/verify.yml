@@ -9,16 +9,19 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  # A small job decides which path-scoped validations a PR needs, so runtime evidence, the
+  # foundation audit and the asset catalog start at once instead of waiting for `verify` (#207).
+  scope:
     outputs:
       allow-skipped: ${{ steps.merge-scope.outputs.allow-skipped }}
       validate-runtime-evidence: ${{ steps.merge-scope.outputs.validate-runtime-evidence }}
       validate-foundation-audit: ${{ steps.merge-scope.outputs.validate-foundation-audit }}
       validate-assets: ${{ steps.merge-scope.outputs.validate-assets }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: github.event_name == 'pull_request'
         with:
           fetch-depth: 0
       - name: Determine required PR validation scope
@@ -48,6 +51,12 @@ jobs:
                       skipped.append(name)
               print("allow-skipped=" + json.dumps(skipped), file=output)
           PYTHON
+
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Checkout pinned asset-tooling
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -59,6 +68,7 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
           components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: latest
@@ -70,12 +80,49 @@ jobs:
           bun "$tool" generate "$spec" --receipt .asset-tooling/zoo-park-texture.receipt.json
           bun "$tool" verify "$spec" --receipt .asset-tooling/zoo-park-texture.receipt.json
       - name: Install wasm-pack
-        run: cargo install wasm-pack --locked
+        uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: wasm-pack
       - name: Verify repository
         run: make verify
-      - name: Browser visual dogfood
+      - name: Upload playable web preview
         if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: zoo-playable-preview
+          path: apps/web/dist
+          if-no-files-found: error
+          retention-days: 7
+
+  # The browser dogfood runs against the preview `verify` built, split into scenario groups that
+  # run in parallel (#207). `bun scripts/capture-park-view-proof.mjs` with no group runs them all.
+  dogfood:
+    name: dogfood (${{ matrix.group }})
+    needs: verify
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [park-view, building, operations, systems]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: latest
+      - name: Install web dependencies
         working-directory: apps/web
+        run: bun install --frozen-lockfile
+      - name: Download playable web preview
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: zoo-playable-preview
+          path: apps/web/dist
+      - name: Browser visual dogfood
+        working-directory: apps/web
+        env:
+          GROUP: ${{ matrix.group }}
         run: |
           bun run preview -- --host 127.0.0.1 --port 4173 > /tmp/zoo-preview.log 2>&1 &
           preview_pid=$!
@@ -90,12 +137,12 @@ jobs:
             fi
             sleep 1
           done
-          bun scripts/capture-park-view-proof.mjs
+          bun scripts/capture-park-view-proof.mjs "$GROUP"
       - name: Upload park view visual proof
-        if: always() && github.event_name == 'pull_request'
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: zoo-park-view-visual-proof
+          name: zoo-park-view-visual-proof-${{ matrix.group }}
           path: |
             apps/web/test-results/park-view-desktop.png
             apps/web/test-results/park-view-phone.png
@@ -117,32 +164,24 @@ jobs:
             apps/web/test-results/conditions-*.png
           if-no-files-found: error
           retention-days: 7
-      - name: Upload playable web preview
-        if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: zoo-playable-preview
-          path: apps/web/dist
-          if-no-files-found: error
-          retention-days: 7
 
   validate-runtime-evidence:
-    needs: verify
-    if: github.event_name == 'pull_request' && needs.verify.outputs.validate-runtime-evidence == 'true'
+    needs: scope
+    if: github.event_name == 'pull_request' && needs.scope.outputs.validate-runtime-evidence == 'true'
     uses: ./.github/workflows/runtime-evidence.yml
     permissions:
       contents: read
 
   validate-foundation-audit:
-    needs: verify
-    if: github.event_name == 'pull_request' && needs.verify.outputs.validate-foundation-audit == 'true'
+    needs: scope
+    if: github.event_name == 'pull_request' && needs.scope.outputs.validate-foundation-audit == 'true'
     uses: ./.github/workflows/foundation-audit.yml
     permissions:
       contents: read
 
   validate-assets:
-    needs: verify
-    if: github.event_name == 'pull_request' && needs.verify.outputs.validate-assets == 'true'
+    needs: scope
+    if: github.event_name == 'pull_request' && needs.scope.outputs.validate-assets == 'true'
     uses: ./.github/workflows/assets.yml
     permissions:
       contents: read
@@ -150,11 +189,11 @@ jobs:
   merge-ready:
     name: ${{ github.event_name == 'pull_request' && 'merge-ready' || 'validation-summary' }}
     if: ${{ always() && github.event_name == 'pull_request' }}
-    needs: ["verify", "validate-runtime-evidence", "validate-foundation-audit", "validate-assets"]
+    needs: ["scope", "verify", "dogfood", "validate-runtime-evidence", "validate-foundation-audit", "validate-assets"]
     runs-on: ubuntu-latest
     steps:
       - uses: moritzbrantner/reusable-workflows/.github/actions/merge-ready@b0f25f241d76af2584dfc9e375084ff5c5cb97da
         with:
           needs: ${{ toJSON(needs) }}
-          required: '["verify", "validate-runtime-evidence", "validate-foundation-audit", "validate-assets"]'
-          allow-skipped: ${{ needs.verify.outputs.allow-skipped || '[]' }}
+          required: '["scope", "verify", "dogfood", "validate-runtime-evidence", "validate-foundation-audit", "validate-assets"]'
+          allow-skipped: ${{ needs.scope.outputs.allow-skipped || '[]' }}
