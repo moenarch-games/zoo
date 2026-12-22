@@ -77,6 +77,13 @@ export async function runTigerAcceptance(context) {
   await click(await tile(6, 11))
   await waitFor("habitat #1's inspector", `document.querySelector('.window-title span')?.textContent === 'Habitat #1'`)
   await waitFor("the tiger offer", `Boolean(document.querySelector('.species-choice[data-species="tiger"] button:not([disabled])'))`)
+  // The group size is app state; an earlier step in the same session may have raised it.
+  for (let step = 0; step < 12 && (await evaluate(`document.querySelector('.adopt-count input')?.value`)) !== "1"; step += 1) {
+    assert(await clickButton("Fewer animals"), "#138: group size control missing")
+    await frame()
+  }
+  await waitFor("a group of one", `document.querySelector('.adopt-count input')?.value === '1'`, 30)
+  await waitFor("the tiger offer for one", `Boolean(document.querySelector('.species-choice[data-species="tiger"] button:not([disabled])'))`)
   const offer = await evaluate(`document.querySelector('.species-choice[data-species="tiger"]').textContent`)
   assert(offer.includes("Tiger") && offer.includes("Group 1+") && offer.includes("fence 250 cm+"),
     "#138: the tiger offer does not show its solitary group and fence", offer)
