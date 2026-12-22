@@ -102,6 +102,7 @@ import {
 import { ParkLibraryPanel, type PanelPrompt } from "./ParkLibraryPanel"
 import type { CameraRequest, ParkPick } from "./ParkView"
 import { PricingPanel, type PricingCommands } from "./PricingPanel"
+import { ResearchPanel, type ResearchCommands } from "./ResearchPanel"
 import {
   loadSceneryManifest,
   SCENERY_PIECES,
@@ -2425,6 +2426,10 @@ export default function App() {
     assignZone: (staffIds, zoneId) =>
       sendPricing((game) => game.assign_staff_zone(Uint32Array.from(staffIds), zoneId)),
   }
+  const researchCommands: ResearchCommands = {
+    start: (projectId) => sendPricing((game) => game.start_research(projectId)),
+    cancel: () => sendPricing((game) => game.cancel_research()),
+  }
   const educationCommands: EducationCommands = {
     scheduleTalk: (habitatId, start, duration, places) =>
       sendPricing((game) => game.schedule_talk(habitatId, start, duration, places)),
@@ -2997,6 +3002,11 @@ export default function App() {
                 }
                 onRule={(rule, enabled) => sendPricing((game) => game.set_life_rule(rule, enabled))}
               />
+            }
+            research={
+              snapshot.research ? (
+                <ResearchPanel research={snapshot.research} commands={researchCommands} />
+              ) : null
             }
           />
         )}

@@ -180,7 +180,7 @@ enum LineKind {
 
 impl FinanceLedger {
     /// Every expense line with its saved field name and kind.
-    fn expense_lines(self) -> [(&'static str, LineKind, i64); 22] {
+    fn expense_lines(self) -> [(&'static str, LineKind, i64); 23] {
         use LineKind::{Interest, Investment, Operating, Recurring};
         [
             (
@@ -288,6 +288,11 @@ impl FinanceLedger {
                 "loan_interest_expense_cents",
                 Interest,
                 self.loan_interest_expense_cents,
+            ),
+            (
+                "research_expense_cents",
+                Investment,
+                self.research_expense_cents,
             ),
         ]
     }
@@ -436,6 +441,7 @@ impl FinanceLedger {
                 self.loan_interest_expense_cents,
                 other.loan_interest_expense_cents,
             ),
+            research_expense_cents: add(self.research_expense_cents, other.research_expense_cents),
             loan_proceeds_cents: add(self.loan_proceeds_cents, other.loan_proceeds_cents),
             loan_repayment_cents: add(self.loan_repayment_cents, other.loan_repayment_cents),
         }
@@ -1218,6 +1224,7 @@ impl ExpenseCategory {
             Self::Medicine => "medicine_expense_cents",
             Self::UtilityOperation => "utility_operation_expense_cents",
             Self::UtilityReplacement => "utility_replacement_expense_cents",
+            Self::Research => "research_expense_cents",
             Self::LoanInterest => "loan_interest_expense_cents",
         }
     }

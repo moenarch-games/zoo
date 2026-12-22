@@ -215,6 +215,6 @@ fn locked_content_is_not_offered_or_adoptable() {
         result["message"]
             .as_str()
             .unwrap()
-            .contains("not available")
+            .contains("needs research")
     );
 }

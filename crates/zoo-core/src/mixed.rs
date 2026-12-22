@@ -497,11 +497,8 @@ impl GameState {
             .find(|species| species.key == key)
             .cloned()
             .ok_or_else(|| "Unknown species".to_owned())?;
-        if !self.unlocks.species_unlocked(&species.key) {
-            return Err(format!(
-                "{} is not available in this scenario",
-                species.label()
-            ));
+        if !self.species_unlocked(&species.key) {
+            return Err(self.locked_reason(true, &species.key, species.label()));
         }
         Ok(species)
     }

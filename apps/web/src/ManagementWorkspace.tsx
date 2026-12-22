@@ -31,6 +31,7 @@ export type WorkspaceTab =
   | "finances"
   | "education"
   | "conditions"
+  | "research"
 
 /** Something a row or alert can focus: the alert subjects, plus guests and work zones. */
 export type JumpTarget = AlertSubject | { kind: "guest"; id: number } | { kind: "zone"; id: number }
@@ -57,6 +58,7 @@ const TABS: { tab: WorkspaceTab; label: string }[] = [
   { tab: "finances", label: "Finances" },
   { tab: "education", label: "Education" },
   { tab: "conditions", label: "Weather" },
+  { tab: "research", label: "Research" },
 ]
 
 export function money(cents: number) {
@@ -228,6 +230,7 @@ const EXPENSE_LINES: [keyof FinanceBreakdown, string][] = [
   ["medicine_expense_cents", "Medicine"],
   ["utility_operation_expense_cents", "Utility operation"],
   ["utility_replacement_expense_cents", "Utility replacements"],
+  ["research_expense_cents", "Research"],
   ["loan_interest_expense_cents", "Loan interest"],
 ]
 
@@ -563,6 +566,7 @@ export function ManagementWorkspace({
   education,
   conditions,
   life,
+  research,
 }: {
   snapshot: Snapshot
   tab: WorkspaceTab
@@ -583,6 +587,8 @@ export function ManagementWorkspace({
   conditions: ReactNode
   /** Life rules and memorials (#110d), composed by the app with its commands. */
   life: ReactNode
+  /** Challenge research (#114), composed by the app; `null` hides the tab in ordinary parks. */
+  research: ReactNode | null
 }) {
   const label = (key: string | null) =>
     key === null
@@ -669,7 +675,7 @@ export function ManagementWorkspace({
         </button>
       </div>
       <div className="workspace-tabs" role="tablist" aria-label="Management views">
-        {TABS.map((entry) => (
+        {TABS.filter((entry) => entry.tab !== "research" || research !== null).map((entry) => (
           <button
             key={entry.tab}
             role="tab"
@@ -859,6 +865,7 @@ export function ManagementWorkspace({
         {tab === "education" && education}
         {tab === "conditions" && conditions}
         {tab === "life" && life}
+        {tab === "research" && research}
         {tab === "finances" &&
           finances(
             <DataTable

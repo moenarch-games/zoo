@@ -2747,3 +2747,70 @@ button[data-plan-toggle].active {
   width: 100%;
   height: 6px;
 }
+
+/* Challenge research (#114). */
+.research-panel {
+  display: grid;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.research-panel section {
+  display: grid;
+  gap: 6px;
+}
+
+.research-panel h3,
+.research-note,
+.research-benefit {
+  margin: 0;
+}
+
+.research-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.research-row {
+  display: grid;
+  gap: 3px;
+  padding: 6px 8px;
+  border: 1px solid #989474;
+  background: #eee8c7;
+}
+
+.research-row[data-status="locked"] {
+  border-style: dashed;
+  background: transparent;
+  opacity: 0.8;
+}
+
+.research-row[data-status="completed"] {
+  background: #dcebd2;
+}
+
+.research-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.research-status {
+  font-weight: 700;
+}
+
+.research-reason {
+  color: #7a4b1f;
+}
+
+.research-row progress {
+  width: 100%;
+}
+
+.research-row button {
+  justify-self: start;
+}
