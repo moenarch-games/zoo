@@ -538,6 +538,7 @@ impl FinanceLedger {
             + self.utility_operation_expense_cents
             + self.utility_replacement_expense_cents
             + self.loan_interest_expense_cents
+            + self.research_expense_cents
     }
 
     fn profit_cents(self) -> i64 {

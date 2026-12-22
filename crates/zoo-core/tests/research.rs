@@ -143,6 +143,14 @@ fn starting_charges_once_and_cancel_keeps_payment_and_progress() {
         view(&game)["finance"]["current_day"]["breakdown"]["research_expense_cents"],
         cost
     );
+    // The cost is part of the day's expenses, so the day still explains its cash.
+    let day = view(&game)["finance"]["current_day"].clone();
+    assert_eq!(day["expenses_cents"], cost);
+    assert_eq!(day["profit_cents"], -cost);
+    assert_eq!(
+        day["opening_cash_cents"].as_i64().unwrap() + day["net_cash_flow_cents"].as_i64().unwrap(),
+        day["closing_cash_cents"].as_i64().unwrap()
+    );
     let message = refused(game.start_research("savanna-husbandry".to_owned()));
     assert!(message.contains("already being researched"), "{message}");
     let message = refused(game.start_research("visitor-education".to_owned()));
