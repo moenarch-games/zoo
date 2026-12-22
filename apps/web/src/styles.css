@@ -2665,6 +2665,18 @@ button[data-plan-toggle].active {
   color: #50655d;
 }
 
+/* #121: volume sliders stack under their label and stay finger-sized on phones. */
+.sound-settings .volume {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.sound-settings input[type="range"] {
+  width: 100%;
+  min-height: 28px;
+}
+
 /* #110d: the park's life rules and its quiet list of remembered animals. */
 .life-panel {
   display: grid;

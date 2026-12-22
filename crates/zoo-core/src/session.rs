@@ -204,6 +204,36 @@ impl Session {
         }
     }
 
+    /// The retained domain events and command outcomes from the given sequence numbers on,
+    /// for presentation feedback such as audio (#121). Entries already dropped from the
+    /// bounded rings are simply absent; the totals let a caller move its cursors past them.
+    pub fn feed(&self, after_event: u64, after_command: u64) -> Value {
+        let events: Vec<Value> = self
+            .events
+            .iter()
+            .filter(|entry| entry.seq >= after_event)
+            .map(|entry| {
+                json!({
+                    "seq": entry.seq,
+                    "kind": entry.event.kind,
+                    "entity_id": entry.event.entity_id,
+                })
+            })
+            .collect();
+        let commands: Vec<Value> = self
+            .commands
+            .iter()
+            .filter(|entry| entry.seq >= after_command && entry.kind != "advance")
+            .map(|entry| json!({ "seq": entry.seq, "kind": entry.kind, "ok": entry.ok }))
+            .collect();
+        json!({
+            "events": events,
+            "events_total": self.events_total,
+            "commands": commands,
+            "commands_total": self.commands_total,
+        })
+    }
+
     pub fn bundle(&self, clock: Value, entities: Value, work: Value) -> String {
         let commands: Vec<Value> = self.commands.iter().map(command_value).collect();
         let events: Vec<Value> = self

@@ -3,6 +3,59 @@
 // Every condition, effect and event comes from zoo-core; the display settings belong to the
 // browser and change only how the park looks, never what happens in it.
 import type { ConditionRule, ConditionsState } from "./game-types"
+import type { SoundSettings } from "./zoo-audio"
+
+const VOLUMES: { key: "master" | "effects" | "ui"; label: string; detail: string }[] = [
+  { key: "master", label: "Overall volume", detail: "Everything the park plays." },
+  {
+    key: "effects",
+    label: "Park sounds",
+    detail: "Building, animals, guests, staff and alerts.",
+  },
+  { key: "ui", label: "Interface sounds", detail: "Confirmations and refusals." },
+]
+
+/** Browser-only sound settings (#121); every sound repeats something shown on screen. */
+function SoundFields({
+  sound,
+  onSound,
+}: {
+  sound: SoundSettings
+  onSound: (settings: SoundSettings) => void
+}) {
+  return (
+    <fieldset className="display-settings sound-settings">
+      <legend>Sound</legend>
+      <label>
+        <input
+          type="checkbox"
+          checked={sound.muted}
+          onChange={(event) => onSound({ ...sound, muted: event.target.checked })}
+        />
+        <span>
+          Mute<small>Every sound repeats a message, alert or panel shown on screen.</small>
+        </span>
+      </label>
+      {VOLUMES.map(({ key, label, detail }) => (
+        <label key={key} className="volume">
+          <span>
+            {label} · {Math.round(sound[key] * 100)}%<small>{detail}</small>
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={Math.round(sound[key] * 100)}
+            disabled={sound.muted}
+            aria-label={label}
+            onChange={(event) => onSound({ ...sound, [key]: Number(event.target.value) / 100 })}
+          />
+        </label>
+      ))}
+    </fieldset>
+  )
+}
 /** "HH:MM" of a minute of the day. */
 function clock(minute: number) {
   return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`
@@ -72,12 +125,16 @@ export function ConditionsPanel({
   onRule,
   display,
   onDisplay,
+  sound,
+  onSound,
 }: {
   conditions: ConditionsState
   day: number
   onRule: (rule: ConditionRule, enabled: boolean) => void
   display: DisplaySettings
   onDisplay: (settings: DisplaySettings) => void
+  sound: SoundSettings
+  onSound: (settings: SoundSettings) => void
 }) {
   const scheduled = conditions.scheduled
   return (
@@ -175,6 +232,7 @@ export function ConditionsPanel({
           </span>
         </label>
       </fieldset>
+      <SoundFields sound={sound} onSound={onSound} />
     </div>
   )
 }

@@ -116,6 +116,7 @@ import { type LoadCheck, useParkLibrary } from "./use-park-library"
 import { HabitatUtilitiesPanel, UtilityPlantActions, UtilityPlantRows } from "./UtilityPanel"
 import init, { scenario_catalog_json, ZooGame } from "./wasm/zoo_core"
 import { NO_ZONE_COLOR, zoneColor } from "./zone-colors"
+import { loadSoundSettings, storeSoundSettings, useZooAudio, type SoundSettings } from "./zoo-audio"
 
 /** How the selected work zone is being edited with the Zones tool. */
 type ZoneEdit = "resize" | "move" | null
@@ -385,6 +386,13 @@ export default function App() {
     setDisplay(settings)
     storeDisplaySettings(settings)
   }
+  // Sound (#121): browser settings and cues that follow authoritative state only.
+  const [sound, setSound] = useState<SoundSettings>(loadSoundSettings)
+  const changeSound = (settings: SoundSettings) => {
+    setSound(settings)
+    storeSoundSettings(settings)
+  }
+  const zooAudio = useZooAudio(sound)
   const [overlayKind, setOverlayKind] = useState<OverlayKind | null>(null)
   const [hoveredTile, setHoveredTile] = useState<Point | null>(null)
   const [fenceStart, setFenceStart] = useState<Point | null>(null)
@@ -659,6 +667,19 @@ export default function App() {
     }, 250)
     return () => window.clearInterval(handle)
   }, [autosaveIfDue, callGame, checkFrozen, markChanged, refresh, screen, snapshot !== null, speed])
+
+  // Every snapshot change (tick or command) sounds what zoo-core recorded since the last one.
+  const followAudio = zooAudio.follow
+  useEffect(() => {
+    if (!snapshot || screen !== "play" || stoppedRef.current) {
+      return
+    }
+    followAudio(
+      (afterEvent, afterCommand) =>
+        callGame((game) => game.presentation_feed(afterEvent, afterCommand)),
+      snapshot.alerts,
+    )
+  }, [callGame, followAudio, screen, snapshot])
 
   const clearStroke = useCallback(() => {
     strokeRef.current = []
@@ -2522,6 +2543,7 @@ export default function App() {
   }
 
   const resetView = () => {
+    zooAudio.resync()
     clearStroke()
     clearFenceGesture()
     setTool("select")
@@ -2835,6 +2857,19 @@ export default function App() {
         </button>
         <div className="manage-controls">
           <button
+            className={sound.muted ? "sound-button muted" : "sound-button"}
+            onClick={() => changeSound({ ...sound, muted: !sound.muted })}
+            aria-pressed={sound.muted}
+            aria-label="Mute sound"
+            title={
+              sound.muted
+                ? "Sound is muted. Volumes are under Weather & sound."
+                : "Mute sound. Volumes are under Weather & sound."
+            }
+          >
+            <span aria-hidden="true">{sound.muted ? "🔇" : "🔊"}</span>
+          </button>
+          <button
             className={`alerts-button${
               snapshot.alerts.some((alert) => alert.severity === "critical") ? " critical" : ""
             }${workspaceTab === "alerts" ? " active" : ""}`}
@@ -3014,6 +3049,8 @@ export default function App() {
                 }
                 display={display}
                 onDisplay={changeDisplay}
+                sound={sound}
+                onSound={changeSound}
               />
             }
             life={
