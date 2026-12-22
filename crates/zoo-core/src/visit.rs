@@ -282,22 +282,29 @@ pub(crate) struct VisitRecord {
 /// Parents are set in the same neighbour order as [`GameState::search_path`], so a route read
 /// from the field is the route a single search would return.
 pub(crate) struct DistanceField {
-    reached: HashMap<(u32, u32), (u32, Option<Position>)>,
+    /// The park's width: `reached` is indexed like `GameState::tiles`.
+    width: u32,
+    /// Each reached tile's distance in steps and parent; empty when the start is no path.
+    reached: Vec<Option<(u32, Option<Position>)>>,
 }
 
 impl DistanceField {
+    /// `position` is a park tile.
+    fn at(&self, position: Position) -> Option<(u32, Option<Position>)> {
+        let index = (position.y * self.width + position.x) as usize;
+        self.reached.get(index).copied().flatten()
+    }
+
     fn tiles(&self, position: Position) -> Option<u32> {
-        self.reached
-            .get(&(position.x, position.y))
-            .map(|(steps, _)| *steps + 1)
+        self.at(position).map(|(steps, _)| steps + 1)
     }
 
     fn route(&self, goal: Position) -> Option<Vec<Position>> {
-        let mut parent = self.reached.get(&(goal.x, goal.y))?.1;
+        let mut parent = self.at(goal)?.1;
         let mut route = vec![goal];
         while let Some(tile) = parent {
             route.push(tile);
-            parent = self.reached.get(&(tile.x, tile.y))?.1;
+            parent = self.at(tile)?.1;
         }
         route.reverse();
         Some(route)
@@ -345,23 +352,31 @@ impl GameState {
     /// The same walk, uncounted: presentation queries use it so a snapshot never changes the
     /// simulation work counters.
     pub(crate) fn walk_distance_field(&self, mover: Mover, start: Position) -> DistanceField {
-        let mut reached = HashMap::new();
-        if !self.walkable(mover, start) {
-            return DistanceField { reached };
-        }
-        reached.insert((start.x, start.y), (0, None));
-        let mut queue = VecDeque::from([start]);
-        while let Some(current) = queue.pop_front() {
-            let steps = reached[&(current.x, current.y)].0;
-            for next in self.neighbors(current) {
-                if !self.walkable(mover, next) || reached.contains_key(&(next.x, next.y)) {
-                    continue;
+        let width = self.width;
+        let Some(at) = self
+            .index(start.x, start.y)
+            .filter(|_| self.walkable(mover, start))
+        else {
+            return DistanceField {
+                width,
+                reached: Vec::new(),
+            };
+        };
+        let mut reached = vec![None; self.tiles.len()];
+        reached[at] = Some((0, None));
+        let mut queue = VecDeque::from([(start, 0)]);
+        while let Some((current, steps)) = queue.pop_front() {
+            for next in self.adjacent(current) {
+                if let Some(at) = self.index(next.x, next.y)
+                    && reached[at].is_none()
+                    && self.walkable(mover, next)
+                {
+                    reached[at] = Some((steps + 1, Some(current)));
+                    queue.push_back((next, steps + 1));
                 }
-                reached.insert((next.x, next.y), (steps + 1, Some(current)));
-                queue.push_back(next);
             }
         }
-        DistanceField { reached }
+        DistanceField { width, reached }
     }
 
     /// The best reachable viewpoint of `habitat` by the #81 order, read from `field`.

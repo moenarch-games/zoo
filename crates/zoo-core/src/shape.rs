@@ -212,13 +212,25 @@ const SIDES: [FenceSide; 4] = [
     FenceSide::West,
 ];
 
+/// The membership set of an enclosure's tiles: a sorted list, because habitats are small and
+/// these sets are rebuilt for every habitat every simulated minute.
+pub(crate) struct TileSet(Vec<(u32, u32)>);
+
+impl TileSet {
+    pub(crate) fn contains(&self, &(x, y): &(u32, u32)) -> bool {
+        self.0.binary_search(&(y, x)).is_ok()
+    }
+}
+
 /// The membership set of an enclosure's tiles.
-pub(crate) fn tile_set(tiles: &[Position]) -> HashSet<(u32, u32)> {
-    tiles.iter().map(|tile| (tile.x, tile.y)).collect()
+pub(crate) fn tile_set(tiles: &[Position]) -> TileSet {
+    let mut rows: Vec<(u32, u32)> = tiles.iter().map(|tile| (tile.y, tile.x)).collect();
+    rows.sort_unstable();
+    TileSet(rows)
 }
 
 /// Whether the enclosure's neighbour across `side` of `tile` is outside it.
-fn is_boundary(set: &HashSet<(u32, u32)>, tile: Position, side: FenceSide) -> bool {
+fn is_boundary(set: &TileSet, tile: Position, side: FenceSide) -> bool {
     let (dx, dy) = outward(side);
     step(tile, dx, dy).is_none_or(|neighbour| !set.contains(&neighbour))
 }
@@ -283,8 +295,8 @@ pub(crate) fn clockwise_fence(tiles: &[Position]) -> Option<Vec<FenceSegment>> {
 }
 
 /// Two tiles touching only at a corner make the fence meet itself there.
-fn has_pinch(set: &HashSet<(u32, u32)>) -> bool {
-    set.iter().any(|&(x, y)| {
+fn has_pinch(set: &TileSet) -> bool {
+    set.0.iter().any(|&(y, x)| {
         let east = set.contains(&(x + 1, y));
         let south = set.contains(&(x, y + 1));
         let south_east = set.contains(&(x + 1, y + 1));
@@ -319,9 +331,14 @@ pub(crate) fn bounds(tiles: &[Position]) -> (u32, u32, u32, u32) {
 
 /// Whether a tile lies in a row-major sorted enclosure.
 pub(crate) fn contains(tiles: &[Position], tile: Position) -> bool {
+    index_of(tiles, tile).is_some()
+}
+
+/// Where a tile lies in a row-major sorted enclosure.
+pub(crate) fn index_of(tiles: &[Position], tile: Position) -> Option<usize> {
     tiles
         .binary_search_by_key(&(tile.y, tile.x), |t| (t.y, t.x))
-        .is_ok()
+        .ok()
 }
 
 #[cfg(test)]

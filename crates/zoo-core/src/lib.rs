@@ -703,6 +703,27 @@ impl Habitat {
         (self.area() / 3).clamp(2, 12)
     }
 
+    /// The fence side a viewer standing at `outside` looks over: the enclosure's north side if
+    /// the tile touches it, else east, south, then west. `None` inside or away from the fence.
+    fn viewing_side(&self, outside: Position) -> Option<FenceSide> {
+        let Position { x, y } = outside;
+        // Wrapping past the park's edge names a tile no enclosure contains.
+        let encloses = |x, y| self.contains(Position { x, y });
+        if encloses(x, y) {
+            None
+        } else if encloses(x, y.wrapping_add(1)) {
+            Some(FenceSide::North)
+        } else if encloses(x.wrapping_sub(1), y) {
+            Some(FenceSide::East)
+        } else if encloses(x, y.wrapping_sub(1)) {
+            Some(FenceSide::South)
+        } else if encloses(x.wrapping_add(1), y) {
+            Some(FenceSide::West)
+        } else {
+            None
+        }
+    }
+
     fn fence_length(&self) -> u32 {
         u32::try_from(self.fence_segments().len()).unwrap_or(u32::MAX)
     }
@@ -2666,32 +2687,21 @@ impl GameState {
     }
 
     fn neighbors(&self, position: Position) -> Vec<Position> {
-        let mut neighbors = Vec::with_capacity(4);
-        if position.x > 0 {
-            neighbors.push(Position {
-                x: position.x - 1,
-                y: position.y,
-            });
-        }
-        if position.x + 1 < self.width {
-            neighbors.push(Position {
-                x: position.x + 1,
-                y: position.y,
-            });
-        }
-        if position.y > 0 {
-            neighbors.push(Position {
-                x: position.x,
-                y: position.y - 1,
-            });
-        }
-        if position.y + 1 < self.height {
-            neighbors.push(Position {
-                x: position.x,
-                y: position.y + 1,
-            });
-        }
-        neighbors
+        self.adjacent(position).collect()
+    }
+
+    /// The park tiles beside `position`: west, east, north, south. Every search visits them in
+    /// this order, which decides between equally short routes.
+    fn adjacent(&self, position: Position) -> impl Iterator<Item = Position> + use<> {
+        let Position { x, y } = position;
+        [
+            (x > 0).then(|| Position { x: x - 1, y }),
+            (x + 1 < self.width).then(|| Position { x: x + 1, y }),
+            (y > 0).then(|| Position { x, y: y - 1 }),
+            (y + 1 < self.height).then(|| Position { x, y: y + 1 }),
+        ]
+        .into_iter()
+        .flatten()
     }
 
     /// Whether `position` is a path surface anyone walks on (public or staff-only path, or the
@@ -2803,12 +2813,10 @@ impl GameState {
     /// east, south and west. A tile facing two fence segments in a notch views over the first.
     fn fence_outside_tiles(&self, habitat: &Habitat) -> Vec<(Position, FenceSide)> {
         let mut candidates: Vec<(Position, FenceSide)> = habitat
-            .fence_segments()
-            .into_iter()
-            .filter_map(|segment| {
-                let outside = self.gate_access_tile(segment)?;
-                Some((outside, segment.side))
-            })
+            .tiles
+            .iter()
+            .flat_map(|tile| self.adjacent(*tile))
+            .filter_map(|outside| Some((outside, habitat.viewing_side(outside)?)))
             .collect();
         let rank = |side: FenceSide| match side {
             FenceSide::North => 0,
@@ -2820,20 +2828,9 @@ impl GameState {
             FenceSide::North | FenceSide::South => (rank(*side), position.y, position.x),
             FenceSide::East | FenceSide::West => (rank(*side), position.x, position.y),
         });
-        let mut seen = std::collections::HashSet::new();
-        candidates.retain(|(position, _)| seen.insert((position.x, position.y)));
+        // A notch tile was found once per fence segment it faces, always with the same side.
+        candidates.dedup();
         candidates
-    }
-
-    fn viewing_side_for_position(
-        &self,
-        habitat: &Habitat,
-        position: Position,
-    ) -> Option<FenceSide> {
-        self.fence_outside_tiles(habitat)
-            .into_iter()
-            .find(|(outside, _)| *outside == position)
-            .map(|(_, side)| side)
     }
 
     fn viewing_spot(
@@ -2902,7 +2899,7 @@ impl GameState {
         if !self.walkable(Mover::Guest, position) {
             return None;
         }
-        let side = self.viewing_side_for_position(habitat, position)?;
+        let side = habitat.viewing_side(position)?;
         let occupancy = viewing_occupancy
             .get(&(position.x, position.y))
             .copied()
@@ -3134,30 +3131,33 @@ impl GameState {
         }
 
         let mut queue = VecDeque::from([start]);
-        let mut previous: HashMap<(u32, u32), Option<Position>> =
-            HashMap::from([((start.x, start.y), None)]);
+        // Where the walk entered each tile from, indexed like `tiles`; the start from itself.
+        let mut previous: Vec<Option<Position>> = vec![None; self.tiles.len()];
+        previous[self.index(start.x, start.y)?] = Some(start);
 
         // One BFS considers all access points. Equal-length routes follow the
-        // existing neighbor order; randomized HashMap iteration is never used.
+        // existing neighbor order.
         while let Some(current) = queue.pop_front() {
             *expanded += 1;
             if goals.contains(&current) {
                 let mut route = vec![current];
                 let mut cursor = current;
-                while let Some(Some(parent)) = previous.get(&(cursor.x, cursor.y)) {
-                    route.push(*parent);
-                    cursor = *parent;
+                while cursor != start {
+                    cursor = previous[self.index(cursor.x, cursor.y)?]?;
+                    route.push(cursor);
                 }
                 route.reverse();
                 return Some(route);
             }
 
-            for next in self.neighbors(current) {
-                if !self.walkable(mover, next) || previous.contains_key(&(next.x, next.y)) {
-                    continue;
+            for next in self.adjacent(current) {
+                if let Some(at) = self.index(next.x, next.y)
+                    && previous[at].is_none()
+                    && self.walkable(mover, next)
+                {
+                    previous[at] = Some(current);
+                    queue.push_back(next);
                 }
-                previous.insert((next.x, next.y), Some(current));
-                queue.push_back(next);
             }
         }
         None
@@ -6028,6 +6028,42 @@ mod tests {
             .flat_map(|y| (12..=14).map(move |x| Position { x, y }))
             .collect();
         assert_eq!(east, expected_east);
+    }
+
+    /// The viewing tiles found from the enclosure's tiles are those outside its walked fence,
+    /// for a rectangle, a notch (whose corner tile faces two segments) and the park's corner.
+    #[test]
+    fn viewing_tiles_match_the_fence_around_any_enclosure() {
+        let state = GameState::default();
+        let rect = test_habitat(8, 5, 4, 3);
+        let corner = test_habitat(0, 0, 3, 3);
+        let mut notched = test_habitat(8, 5, 5, 5);
+        notched.tiles.retain(|tile| tile.x < 11 || tile.y > 6);
+        for habitat in [rect, corner, notched] {
+            let sides = [
+                FenceSide::North,
+                FenceSide::East,
+                FenceSide::South,
+                FenceSide::West,
+            ];
+            let fence = habitat.fence_segments();
+            assert!(!fence.is_empty());
+            let mut expected: Vec<(Position, FenceSide)> = Vec::new();
+            for side in sides {
+                let mut row: Vec<Position> = fence
+                    .iter()
+                    .filter(|segment| segment.side == side)
+                    .filter_map(|segment| state.gate_access_tile(*segment))
+                    .filter(|tile| expected.iter().all(|(seen, _)| seen != tile))
+                    .collect();
+                row.sort_by_key(|tile| match side {
+                    FenceSide::North | FenceSide::South => (tile.y, tile.x),
+                    FenceSide::East | FenceSide::West => (tile.x, tile.y),
+                });
+                expected.extend(row.into_iter().map(|tile| (tile, side)));
+            }
+            assert_eq!(state.fence_outside_tiles(&habitat), expected);
+        }
     }
 
     #[test]
