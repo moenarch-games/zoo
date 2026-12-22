@@ -101,6 +101,7 @@ import {
 } from "./park-storage"
 import { ParkLibraryPanel, type PanelPrompt } from "./ParkLibraryPanel"
 import type { CameraRequest, ParkPick } from "./ParkView"
+import { installPerfHook, perf, requestedWorkload } from "./perf-phases"
 import { PricingPanel, type PricingCommands } from "./PricingPanel"
 import { ResearchPanel, type ResearchCommands } from "./ResearchPanel"
 import {
@@ -472,11 +473,12 @@ export default function App() {
   )
 
   const refresh = useCallback(() => {
-    const text = callGame((game) => game.snapshot_json())
+    // Serialization in zoo-core plus the string's copy out of WASM memory.
+    const text = perf.measure("snapshotTransfer", () => callGame((game) => game.snapshot_json()))
     if (text === undefined) {
       return null
     }
-    const next = JSON.parse(text) as Snapshot
+    const next = perf.measure("snapshotParse", () => JSON.parse(text) as Snapshot)
     setSnapshot(next)
     return next
   }, [callGame])
@@ -610,6 +612,7 @@ export default function App() {
           stateJson: () => gameRef.current?.save_json() ?? null,
           snapshotJson: () => gameRef.current?.snapshot_json() ?? null,
         }
+        installPerfHook(() => gameRef.current?.work_json() ?? null)
         if (faultInjectionEnabled()) {
           window.__zooFaults = {
             simulation: (kind: string) => {
@@ -646,7 +649,7 @@ export default function App() {
       if (stoppedRef.current || blockedRef.current) {
         return
       }
-      callGame((game) => game.tick(speed))
+      perf.measure("simulation", () => callGame((game) => game.tick(speed)))
       checkFrozen()
       if (stoppedRef.current) {
         return
@@ -2616,6 +2619,25 @@ export default function App() {
     notify(`${result.message} · ${label}.`)
     return true
   }
+
+  // `?zoo-workload=<name>` (#123): open a generated performance park, through the ordinary
+  // save-load path, instead of the start screen. It belongs to no library slot.
+  const workloadOpenedRef = useRef(false)
+  useEffect(() => {
+    if (!requestedWorkload || workloadOpenedRef.current || !gameReady || !library.ready) {
+      return
+    }
+    workloadOpenedRef.current = true
+    let source: ZooGame | null = null
+    try {
+      source = ZooGame.workload(requestedWorkload)
+      openSave(source.save_json(), null, `Performance workload “${requestedWorkload}”`)
+    } catch (error) {
+      notify(`Performance workload ${requestedWorkload} could not start: ${String(error)}`, "error")
+    } finally {
+      source?.free()
+    }
+  })
 
   const loadEntry = async (entry: SlotEntry, save: SaveSummary) => {
     const label = `“${entry.slot.name}” ${save.kind === "auto" ? "autosave" : "save"}`
