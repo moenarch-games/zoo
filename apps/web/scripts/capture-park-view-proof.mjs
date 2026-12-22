@@ -29,6 +29,7 @@ import {runSessionRecorderAcceptance} from "./session-recorder-proof.mjs"
 import {runOpeningScenarioAcceptance} from "./opening-scenario-proof.mjs"
 import {runManagementAcceptance} from "./management-proof.mjs"
 import {runScenarioAcceptance} from "./scenario-proof.mjs"
+import {runResearchAcceptance} from "./research-proof.mjs"
 
 const previewUrl = process.env.PREVIEW_URL ?? "http://127.0.0.1:4173/"
 const contentAcceptance = process.env.ZOO_CONTENT_ACCEPTANCE
@@ -621,6 +622,10 @@ try {
   // #118: tomorrow's heat is forecast and warned; a shelter prepares one habitat, which stays
   // comfortable on the hot day while the unprepared one does not; night stays readable.
   await runConditionsAcceptance({cdp, evaluate, assert, sleep, screenshot, clickButton, frame, tile, mouse, key})
+
+  // #114: in the recovery challenge a research project is chosen, completed through play at 4×
+  // and the education sign it unlocks is built; an ordinary park has no research.
+  await runResearchAcceptance({cdp, evaluate, assert, sleep, screenshot, clickButton, frame, tile, mouse, key})
   }
 } finally {
   cdp?.close()

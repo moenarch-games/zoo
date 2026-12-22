@@ -876,6 +876,35 @@ export type AnimalMarket = {
   reservations: AnimalReservation[]
 }
 
+/** A research project's state (#114); Rust decides it and enforces every unlock. */
+export type ResearchStatus = "available" | "locked" | "researching" | "completed"
+
+export type ResearchProject = {
+  id: string
+  branch: string
+  title: string
+  /** What finishing it lets the player do. */
+  benefit: string
+  cost_cents: number
+  duration_minutes: number
+  requires: string[]
+  unlocks: { kind: "species" | "facility"; key: string; label: string }[]
+  status: ResearchStatus
+  /** Why it cannot start now, if it cannot. */
+  reason: string | null
+  /** Already paid for: starting or resuming it costs nothing. */
+  paid: boolean
+  progress_minutes: number
+  completed_minute: number | null
+}
+
+/** A challenge park's research tree (#114); absent in every ordinary park. */
+export type Research = {
+  active: string | null
+  branches: { id: string; title: string }[]
+  projects: ResearchProject[]
+}
+
 export type FinanceBreakdown = {
   admissions_income_cents: number
   concession_income_cents: number
@@ -912,6 +941,8 @@ export type FinanceBreakdown = {
   utility_replacement_expense_cents: number
   /** Loan interest (an expense), proceeds and principal repayments (financing) (#115). */
   loan_interest_expense_cents: number
+  /** Research projects in challenge parks (#114). */
+  research_expense_cents: number
   loan_proceeds_cents: number
   loan_repayment_cents: number
 }
@@ -1172,6 +1203,8 @@ export type Snapshot = {
    * that adopt from the free, welcoming catalog.
    */
   market?: AnimalMarket
+  /** Research projects (#114); only in a challenge park whose scenario has a research tree. */
+  research?: Research
   /** Animals on the road between habitats or waiting in the holding pen (#110c). */
   transports: AnimalTransport[]
   /** Life rules, seniors and memorials (#110d). */

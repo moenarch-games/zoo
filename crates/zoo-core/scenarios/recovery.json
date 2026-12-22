@@ -12,6 +12,84 @@
   "loan": { "limit_cents": 1500000, "daily_interest_basis_points": 20, "starting_balance_cents": 1000000 },
   "unlocks": { "species": ["capybara", "flamingo"], "facilities": ["food", "drink", "toilet", "bench", "bin"] },
   "animal_market": {},
+  "research": {
+    "format": "zoo-research",
+    "version": 1,
+    "branches": [
+      { "id": "animal-care", "title": "Animal care" },
+      { "id": "guest-services", "title": "Guest services" },
+      { "id": "operations", "title": "Operations" }
+    ],
+    "projects": [
+      {
+        "id": "savanna-husbandry",
+        "branch": "animal-care",
+        "title": "Savanna husbandry",
+        "benefit": "Adopt zebras: a hardy grazing herd for a second habitat.",
+        "cost_cents": 150000,
+        "hours": 12,
+        "unlocks": { "species": ["zebra"] }
+      },
+      {
+        "id": "tall-browsers",
+        "branch": "animal-care",
+        "title": "Tall browsers",
+        "benefit": "Adopt giraffes, a big draw for guests that needs a roomy, tall-fenced habitat.",
+        "cost_cents": 300000,
+        "hours": 24,
+        "requires": ["savanna-husbandry"],
+        "unlocks": { "species": ["giraffe"] }
+      },
+      {
+        "id": "elephant-care",
+        "branch": "animal-care",
+        "title": "Elephant care",
+        "benefit": "Adopt elephants, the park's star attraction, for those with space and staff.",
+        "cost_cents": 600000,
+        "hours": 36,
+        "requires": ["tall-browsers"],
+        "unlocks": { "species": ["elephant"] }
+      },
+      {
+        "id": "visitor-education",
+        "branch": "guest-services",
+        "title": "Visitor education",
+        "benefit": "Build education signs so guests learn at the habitats they pass.",
+        "cost_cents": 100000,
+        "hours": 8,
+        "unlocks": { "facilities": ["sign"] }
+      },
+      {
+        "id": "water-engineering",
+        "branch": "operations",
+        "title": "Water engineering",
+        "benefit": "Build water pumps that supply habitats with running water.",
+        "cost_cents": 120000,
+        "hours": 12,
+        "unlocks": { "facilities": ["water_pump"] }
+      },
+      {
+        "id": "climate-control",
+        "branch": "operations",
+        "title": "Climate control",
+        "benefit": "Build climate plants that keep habitats cool.",
+        "cost_cents": 250000,
+        "hours": 18,
+        "requires": ["water-engineering"],
+        "unlocks": { "facilities": ["climate_plant"] }
+      },
+      {
+        "id": "polar-exhibit",
+        "branch": "animal-care",
+        "title": "Polar exhibit",
+        "benefit": "Adopt penguins, who need both a water pump and a climate plant nearby.",
+        "cost_cents": 300000,
+        "hours": 24,
+        "requires": ["climate-control"],
+        "unlocks": { "species": ["penguin"] }
+      }
+    ]
+  },
   "setup": [
     { "kind": "path", "from": { "x": 1, "y": 6 }, "to": { "x": 12, "y": 6 } },
     { "kind": "habitat", "from": { "x": 4, "y": 1 }, "to": { "x": 8, "y": 5 } },

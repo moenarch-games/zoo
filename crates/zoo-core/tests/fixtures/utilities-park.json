@@ -1258,6 +1258,7 @@
             "mechanic_wages_expense_cents": 0,
             "medicine_expense_cents": 0,
             "park_upkeep_expense_cents": 18032,
+            "research_expense_cents": 0,
             "stand_stock_expense_cents": 0,
             "utility_operation_expense_cents": 1660,
             "utility_replacement_expense_cents": 0,
@@ -1306,6 +1307,7 @@
       "mechanic_wages_expense_cents": 0,
       "medicine_expense_cents": 0,
       "park_upkeep_expense_cents": 6440,
+      "research_expense_cents": 0,
       "stand_stock_expense_cents": 0,
       "utility_operation_expense_cents": 650,
       "utility_replacement_expense_cents": 0,
@@ -2471,6 +2473,7 @@
         "turned_away_too_expensive": 0
       }
     },
+    "research": null,
     "ruleset": "unlock_all",
     "scenario": {
       "digest": "fnv1a64:e9e97c9902aadd9f",
@@ -2976,5 +2979,5 @@
       }
     ]
   },
-  "schema_version": 31
+  "schema_version": 32
 }

@@ -1436,6 +1436,7 @@
             "mechanic_wages_expense_cents": 0,
             "medicine_expense_cents": 0,
             "park_upkeep_expense_cents": 19180,
+            "research_expense_cents": 0,
             "stand_stock_expense_cents": 0,
             "utility_operation_expense_cents": 0,
             "utility_replacement_expense_cents": 0,
@@ -1473,6 +1474,7 @@
             "mechanic_wages_expense_cents": 0,
             "medicine_expense_cents": 0,
             "park_upkeep_expense_cents": 32880,
+            "research_expense_cents": 0,
             "stand_stock_expense_cents": 0,
             "utility_operation_expense_cents": 0,
             "utility_replacement_expense_cents": 0,
@@ -1510,6 +1512,7 @@
             "mechanic_wages_expense_cents": 0,
             "medicine_expense_cents": 0,
             "park_upkeep_expense_cents": 32880,
+            "research_expense_cents": 0,
             "stand_stock_expense_cents": 0,
             "utility_operation_expense_cents": 0,
             "utility_replacement_expense_cents": 0,
@@ -1547,6 +1550,7 @@
             "mechanic_wages_expense_cents": 0,
             "medicine_expense_cents": 0,
             "park_upkeep_expense_cents": 32880,
+            "research_expense_cents": 0,
             "stand_stock_expense_cents": 0,
             "utility_operation_expense_cents": 0,
             "utility_replacement_expense_cents": 0,
@@ -1584,6 +1588,7 @@
             "mechanic_wages_expense_cents": 0,
             "medicine_expense_cents": 0,
             "park_upkeep_expense_cents": 32880,
+            "research_expense_cents": 0,
             "stand_stock_expense_cents": 0,
             "utility_operation_expense_cents": 0,
             "utility_replacement_expense_cents": 0,
@@ -1632,6 +1637,7 @@
       "mechanic_wages_expense_cents": 0,
       "medicine_expense_cents": 0,
       "park_upkeep_expense_cents": 28770,
+      "research_expense_cents": 0,
       "stand_stock_expense_cents": 0,
       "utility_operation_expense_cents": 0,
       "utility_replacement_expense_cents": 0,
@@ -2830,9 +2836,179 @@
         "turned_away_too_expensive": 0
       }
     },
+    "research": {
+      "active": null,
+      "projects": [
+        {
+          "completed_minute": null,
+          "id": "savanna-husbandry",
+          "paid": false,
+          "progress_minutes": 0
+        },
+        {
+          "completed_minute": null,
+          "id": "tall-browsers",
+          "paid": false,
+          "progress_minutes": 0
+        },
+        {
+          "completed_minute": null,
+          "id": "elephant-care",
+          "paid": false,
+          "progress_minutes": 0
+        },
+        {
+          "completed_minute": null,
+          "id": "visitor-education",
+          "paid": false,
+          "progress_minutes": 0
+        },
+        {
+          "completed_minute": null,
+          "id": "water-engineering",
+          "paid": false,
+          "progress_minutes": 0
+        },
+        {
+          "completed_minute": null,
+          "id": "climate-control",
+          "paid": false,
+          "progress_minutes": 0
+        },
+        {
+          "completed_minute": null,
+          "id": "polar-exhibit",
+          "paid": false,
+          "progress_minutes": 0
+        }
+      ],
+      "tree": {
+        "branches": [
+          {
+            "id": "animal-care",
+            "title": "Animal care"
+          },
+          {
+            "id": "guest-services",
+            "title": "Guest services"
+          },
+          {
+            "id": "operations",
+            "title": "Operations"
+          }
+        ],
+        "format": "zoo-research",
+        "projects": [
+          {
+            "benefit": "Adopt zebras: a hardy grazing herd for a second habitat.",
+            "branch": "animal-care",
+            "cost_cents": 150000,
+            "hours": 12,
+            "id": "savanna-husbandry",
+            "title": "Savanna husbandry",
+            "unlocks": {
+              "species": [
+                "zebra"
+              ]
+            }
+          },
+          {
+            "benefit": "Adopt giraffes, a big draw for guests that needs a roomy, tall-fenced habitat.",
+            "branch": "animal-care",
+            "cost_cents": 300000,
+            "hours": 24,
+            "id": "tall-browsers",
+            "requires": [
+              "savanna-husbandry"
+            ],
+            "title": "Tall browsers",
+            "unlocks": {
+              "species": [
+                "giraffe"
+              ]
+            }
+          },
+          {
+            "benefit": "Adopt elephants, the park's star attraction, for those with space and staff.",
+            "branch": "animal-care",
+            "cost_cents": 600000,
+            "hours": 36,
+            "id": "elephant-care",
+            "requires": [
+              "tall-browsers"
+            ],
+            "title": "Elephant care",
+            "unlocks": {
+              "species": [
+                "elephant"
+              ]
+            }
+          },
+          {
+            "benefit": "Build education signs so guests learn at the habitats they pass.",
+            "branch": "guest-services",
+            "cost_cents": 100000,
+            "hours": 8,
+            "id": "visitor-education",
+            "title": "Visitor education",
+            "unlocks": {
+              "facilities": [
+                "sign"
+              ]
+            }
+          },
+          {
+            "benefit": "Build water pumps that supply habitats with running water.",
+            "branch": "operations",
+            "cost_cents": 120000,
+            "hours": 12,
+            "id": "water-engineering",
+            "title": "Water engineering",
+            "unlocks": {
+              "facilities": [
+                "water_pump"
+              ]
+            }
+          },
+          {
+            "benefit": "Build climate plants that keep habitats cool.",
+            "branch": "operations",
+            "cost_cents": 250000,
+            "hours": 18,
+            "id": "climate-control",
+            "requires": [
+              "water-engineering"
+            ],
+            "title": "Climate control",
+            "unlocks": {
+              "facilities": [
+                "climate_plant"
+              ]
+            }
+          },
+          {
+            "benefit": "Adopt penguins, who need both a water pump and a climate plant nearby.",
+            "branch": "animal-care",
+            "cost_cents": 300000,
+            "hours": 24,
+            "id": "polar-exhibit",
+            "requires": [
+              "climate-control"
+            ],
+            "title": "Polar exhibit",
+            "unlocks": {
+              "species": [
+                "penguin"
+              ]
+            }
+          }
+        ],
+        "version": 1
+      }
+    },
     "ruleset": "scenario:recovery",
     "scenario": {
-      "digest": "fnv1a64:dc2548241b655579",
+      "digest": "fnv1a64:b72f72ab5be26ab0",
       "id": "recovery",
       "opening_focus": {
         "x": 6,
@@ -3264,5 +3440,5 @@
       }
     ]
   },
-  "schema_version": 31
+  "schema_version": 32
 }
