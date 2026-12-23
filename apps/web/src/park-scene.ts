@@ -757,25 +757,11 @@ function pondNodes(snapshot: Snapshot, kit: SceneryKit): RendererSceneNode[] {
 // bushes and rocks (#59 S2). Each piece stands on its 1 m footprint centre, so a placement is
 // just the tile point, a yaw and a uniform scale; Zoo adds a blob shadow under each one.
 
-/** Blob-shadow radius per unit scale; rocks and bushes sit flat enough to need none. */
-const SCENERY_SHADOW: Record<SceneryPiece, number> = {
+/** Blob-shadow radius per unit scale; every other piece sits flat enough to need none. */
+const SCENERY_SHADOW: Partial<Record<SceneryPiece, number>> = {
   "tree-round": 0.45,
   "tree-pine": 0.38,
   "tree-acacia": 0.5,
-  "bush-round": 0,
-  "grass-tuft": 0,
-  "rock-round": 0,
-  "rock-boulder": 0,
-  "fence-wood": 0,
-  "fence-steel": 0,
-  "fence-boundary": 0,
-  "gate-service": 0,
-  "bench-park": 0,
-  "sign-education": 0,
-  "sign-post": 0,
-  "pond-edge": 0,
-  "pond-corner": 0,
-  "pond-reeds": 0,
 }
 
 /** Pieces whose foliage flutters leaves when someone walks past (#86). */
@@ -827,7 +813,7 @@ function sceneryPiece(
     },
   })
   const shadow = SCENERY_SHADOW[piece]
-  return shadow > 0
+  return shadow !== undefined
     ? [blobShadow(`${id}:shadow`, x, z, shadow * scale, 0.22, lift), ...nodes]
     : nodes
 }
@@ -1253,14 +1239,11 @@ function zoneNodes(snapshot: Snapshot, overlay: SceneOverlay): RendererSceneNode
 // ---------------------------------------------------------------------------------------------
 // Fences
 
-type FenceRun = {
-  id: string
-  start: Vec3
-  end: Vec3
-  kind: "boundary" | "habitat" | "preview"
-  /** A habitat fence's content material (#95); previews and the boundary have none. */
-  material?: FenceType["material"]
-}
+/** A committed fence's look: a habitat fence's content material (#95) or the park wall. */
+type FenceStyle = FenceType["material"] | "boundary"
+
+/** One fenced tile edge, from its north or west corner to its south or east one. */
+type FenceEdge = { start: Vec3; end: Vec3; style: FenceStyle }
 
 function tileCorners(x: number, z: number): [Vec3, Vec3, Vec3, Vec3] {
   return [
@@ -1328,42 +1311,32 @@ function yawFacing(side: FenceSide) {
   }
 }
 
-function fenceRuns(snapshot: Snapshot, placement: PlacementEvaluation | null): FenceRun[] {
-  const committed = new Map<string, FenceRun>()
-  const side = entranceSide(snapshot)
-  const push = (run: FenceRun) => {
-    const key = edgeKey(run.start, run.end)
-    const existing = committed.get(key)
-    if (!existing || run.kind === "boundary") {
-      committed.set(key, run)
+/** Every committed fenced edge. Where a habitat's fence lies on the park wall, the wall wins. */
+function fenceEdges(snapshot: Snapshot): FenceEdge[] {
+  const edges = new Map<string, FenceEdge>()
+  const push = (x: number, z: number, side: FenceSide, style: FenceStyle) => {
+    const [start, end] = fenceEndpoints(x, z, side)
+    const key = edgeKey(start, end)
+    if (style === "boundary" || !edges.has(key)) {
+      edges.set(key, { start, end, style })
     }
   }
 
   for (const habitat of snapshot.habitats) {
     const gate = habitat.service_gate
-    for (const segment of habitat.fence_segments) {
-      if (segment.x === gate.x && segment.y === gate.y && segment.side === gate.side) {
-        // The service gate is a gap in the fence; gateNodes marks it.
-        continue
+    for (const { x, y, side } of habitat.fence_segments) {
+      // The service gate is a gap in the fence; gateNodes marks it.
+      if (x !== gate.x || y !== gate.y || side !== gate.side) {
+        push(x, y, side, habitat.fence.material)
       }
-      const [start, end] = fenceEndpoints(segment.x, segment.y, segment.side)
-      push({
-        id: `habitat:${habitat.id}:${edgeKey(start, end)}`,
-        start,
-        end,
-        kind: "habitat",
-        material: habitat.fence.material,
-      })
     }
   }
 
-  const boundary = (x: number, z: number, edge: FenceSide) => {
-    const isGate = edge === side && x === snapshot.entrance.x && z === snapshot.entrance.y
-    if (isGate) {
-      return
+  const entrance = entranceSide(snapshot)
+  const boundary = (x: number, z: number, side: FenceSide) => {
+    if (side !== entrance || x !== snapshot.entrance.x || z !== snapshot.entrance.y) {
+      push(x, z, side, "boundary")
     }
-    const [start, end] = fenceEndpoints(x, z, edge)
-    push({ id: `boundary:${edge}:${x}:${z}`, start, end, kind: "boundary" })
   }
   for (let x = 0; x < snapshot.width; x += 1) {
     boundary(x, 0, "north")
@@ -1373,57 +1346,78 @@ function fenceRuns(snapshot: Snapshot, placement: PlacementEvaluation | null): F
     boundary(0, z, "west")
     boundary(snapshot.width - 1, z, "east")
   }
-
-  const preview = (placement?.fence_segments ?? []).map((segment, index) => {
-    const [start, end] = fenceEndpoints(segment.x, segment.y, segment.side)
-    return { id: `preview:${index}`, start, end, kind: "preview" } satisfies FenceRun
-  })
-  return [...committed.values(), ...preview]
+  return [...edges.values()]
 }
 
-/** The asset-tooling fence segment for a committed run (#190). */
-function fencePiece(run: FenceRun): SceneryPiece {
-  if (run.kind === "boundary") {
-    return "fence-boundary"
+/** The edges at a tile corner as port bits, in the order quarter turns (yaw +90°) take them. */
+const EAST = 1
+const NORTH = 2
+const WEST = 4
+const SOUTH = 8
+
+/** Each junction piece's ports before any turn (asset-tooling's `piece.ports`). */
+const JUNCTION_PORTS = [
+  ["end", EAST],
+  ["straight", EAST | WEST],
+  ["corner", EAST | NORTH],
+  ["tee", EAST | NORTH | WEST],
+  ["cross", EAST | NORTH | WEST | SOUTH],
+] as const
+
+/** The junction piece and quarter turns whose ports are exactly `ports` (one or more edges). */
+function fenceJunction(ports: number) {
+  for (const [junction, base] of JUNCTION_PORTS) {
+    for (let turns = 0; turns < 4; turns += 1) {
+      if ((((base << turns) | (base >> (4 - turns))) & 15) === ports) {
+        return { junction, turns }
+      }
+    }
   }
-  return run.material === "steel" ? "fence-steel" : "fence-wood"
+  throw new Error(`No fence junction has ports ${ports}`)
 }
 
 /**
- * Committed fences are asset-tooling `zoo-scenery` segments, one per tile edge (#190). Each
- * segment carries half a post at each end, so neighbours share one post and turned corners close
- * on their own. Placement previews stay Zoo-drawn so they can carry the ok/refused colour.
+ * Committed fences are asset-tooling's junction pieces (#258): one per tile corner and style, its
+ * arms reaching half way along each fenced edge that meets there, so ends, corners, tees and
+ * crosses each share one post. Where styles meet, each draws its own piece. This only presents
+ * zoo-core's segments. Placement previews stay Zoo-drawn so they can carry the ok/refused colour.
  */
 function fenceNodes(snapshot: Snapshot, placement: PlacementEvaluation | null, kit: SceneryKit) {
-  const runs = fenceRuns(snapshot, placement)
   const nodes: RendererSceneNode[] = []
+  const corners = new Map<string, { x: number; z: number; style: FenceStyle; ports: number }>()
+  const connect = ([x, , z]: Vec3, style: FenceStyle, port: number) => {
+    const key = `${style}:${x}:${z}`
+    const corner = corners.get(key) ?? { x, z, style, ports: 0 }
+    corner.ports |= port
+    corners.set(key, corner)
+  }
+  for (const { start, end, style } of fenceEdges(snapshot)) {
+    const alongX = start[2] === end[2]
+    connect(start, style, alongX ? EAST : SOUTH)
+    connect(end, style, alongX ? WEST : NORTH)
+  }
+  for (const [key, { x, z, style, ports }] of corners) {
+    const { junction, turns } = fenceJunction(ports)
+    const m = model(`fence:${key}`, { x, z }, (turns * Math.PI) / 2)
+    nodes.push(...m.piece(kit, `fence-${junction}-${style}`, junction))
+  }
+
   const posts = new Map<string, Vec3>()
   const previewColor: Hex = placement?.ok ? "#f1d66b" : "#d0584a"
-
-  for (const run of runs) {
-    const dx = run.end[0] - run.start[0]
-    const dz = run.end[2] - run.start[2]
-    const length = Math.hypot(dx, dz)
-    const alongX = Math.abs(dx) >= Math.abs(dz)
-    const cx = (run.start[0] + run.end[0]) / 2
-    const cz = (run.start[2] + run.end[2]) / 2
-
-    if (run.kind !== "preview") {
-      // Segments run along local X; east and west edges turn them a quarter.
-      const m = model(`fence:${run.id}`, { x: cx, z: cz }, alongX ? 0 : Math.PI / 2)
-      nodes.push(...m.piece(kit, fencePiece(run), "segment"))
-      continue
-    }
-    const rail: Vec3 = alongX ? [length, 0.06, 0.05] : [0.05, 0.06, length]
+  for (const [index, { x, y, side }] of (placement?.fence_segments ?? []).entries()) {
+    const [start, end] = fenceEndpoints(x, y, side)
+    const rail: Vec3 = start[2] === end[2] ? [1, 0.06, 0.05] : [0.05, 0.06, 1]
+    const cx = (start[0] + end[0]) / 2
+    const cz = (start[2] + end[2]) / 2
     nodes.push(
-      node(`fence:${run.id}:rail-low`, [cx, 0.2, cz], boxGeometry(rail), previewColor, {
+      node(`fence:preview:${index}:rail-low`, [cx, 0.2, cz], boxGeometry(rail), previewColor, {
         opacity: 0.85,
       }),
-      node(`fence:${run.id}:rail-high`, [cx, 0.42, cz], boxGeometry(rail), previewColor, {
+      node(`fence:preview:${index}:rail-high`, [cx, 0.42, cz], boxGeometry(rail), previewColor, {
         opacity: 0.85,
       }),
     )
-    for (const point of [run.start, run.end]) {
+    for (const point of [start, end]) {
       posts.set(pointKey(point), point)
     }
   }
