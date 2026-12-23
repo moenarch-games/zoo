@@ -432,7 +432,7 @@ impl GameState {
         tiles: &[Position],
     ) -> bool {
         self.gate_access_tile(segment)
-            .filter(|access| self.owns(*access) && self.decoration_at(*access).is_none())
+            .filter(|access| self.owns(*access) && !self.decoration_obstructs(*access))
             .is_some_and(|access| match self.tile(access.x, access.y) {
                 Some(TileKind::Grass | TileKind::Path(_) | TileKind::Entrance) => true,
                 Some(TileKind::Habitat(id)) => id == habitat_id && !shape::contains(tiles, access),

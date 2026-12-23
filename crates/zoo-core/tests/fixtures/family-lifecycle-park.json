@@ -110,6 +110,71 @@
         "key": "rock_boulder",
         "label": "Boulder",
         "theme": "natural_savanna"
+      },
+      {
+        "asset": "arch-entrance",
+        "build_cents": 1000,
+        "functional": "none",
+        "key": "entrance_arch",
+        "label": "Entrance arch",
+        "spans_path": true,
+        "theme": "visitor_plaza"
+      },
+      {
+        "asset": "frontage-wall",
+        "build_cents": 400,
+        "functional": "none",
+        "key": "plaza_wall",
+        "label": "Plaza wall",
+        "theme": "visitor_plaza"
+      },
+      {
+        "asset": "frontage-corner",
+        "build_cents": 500,
+        "functional": "none",
+        "key": "plaza_corner",
+        "label": "Plaza wall corner",
+        "theme": "visitor_plaza"
+      },
+      {
+        "asset": "frontage-ticket",
+        "build_cents": 900,
+        "functional": "none",
+        "key": "ticket_front",
+        "label": "Ticket front",
+        "theme": "visitor_plaza"
+      },
+      {
+        "asset": "frontage-kiosk",
+        "build_cents": 900,
+        "functional": "none",
+        "key": "kiosk_front",
+        "label": "Kiosk front",
+        "theme": "visitor_plaza"
+      },
+      {
+        "asset": "planter-small",
+        "build_cents": 300,
+        "functional": "none",
+        "key": "topiary_tub",
+        "label": "Topiary tub",
+        "theme": "visitor_plaza"
+      },
+      {
+        "asset": "planter-large",
+        "build_cents": 500,
+        "functional": "none",
+        "key": "flower_trough",
+        "label": "Flower trough",
+        "theme": "visitor_plaza"
+      },
+      {
+        "asset": "sign-post",
+        "build_cents": 200,
+        "functional": "none",
+        "key": "signpost",
+        "label": "Signpost",
+        "theme": "visitor_plaza"
       }
     ],
     "facilities": [
@@ -3855,5 +3920,5 @@
       }
     ]
   },
-  "schema_version": 32
+  "schema_version": 33
 }

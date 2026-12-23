@@ -74,7 +74,15 @@ export type SceneOverlay = {
   selectedDecorationIds: number[]
   /** The rectangle being dragged with the Decorate tool, for selection or blueprint capture. */
   decorateArea: { a: Point; b: Point } | null
+  /** The decoration the next tap would place, while zoo-core accepts it there. */
+  decorateGhost: DecorationPose | null
 }
+
+/** What is drawn of a decoration: its piece, tile, cosmetic offset and rotation. */
+export type DecorationPose = Pick<
+  Decoration,
+  "asset" | "x" | "y" | "offset_x" | "offset_y" | "rotation"
+>
 
 /** Resolves the presented (smoothed) ground position for a moving actor. */
 export type ActorResolver = (key: string, x: number, z: number) => [number, number]
@@ -762,6 +770,7 @@ const SCENERY_SHADOW: Partial<Record<SceneryPiece, number>> = {
   "tree-round": 0.45,
   "tree-pine": 0.38,
   "tree-acacia": 0.5,
+  "planter-small": 0.27,
 }
 
 /** Pieces whose foliage flutters leaves when someone walks past (#86). */
@@ -1007,13 +1016,13 @@ function sceneryNodes(snapshot: Snapshot, kit: SceneryKit): RendererSceneNode[] 
 const isSceneryPiece = (asset: string): asset is SceneryPiece =>
   (SCENERY_PIECES as readonly string[]).includes(asset)
 
-function decorationPlacement(decoration: Decoration): SceneryPlacement | null {
+function decorationPlacement(decoration: DecorationPose, id: string): SceneryPlacement | null {
   if (!isSceneryPiece(decoration.asset)) {
     return null
   }
   return {
     piece: decoration.asset,
-    id: `decoration:${decoration.id}`,
+    id,
     x: decoration.x + 0.5 + decoration.offset_x * 0.25,
     z: decoration.y + 0.5 + decoration.offset_y * 0.25,
     scale: 1,
@@ -1029,7 +1038,7 @@ function decorationNodes(
   const cells = environmentCells(snapshot)
   const chosen = new Set(selected)
   return snapshot.decorations.flatMap((decoration) => {
-    const placement = decorationPlacement(decoration)
+    const placement = decorationPlacement(decoration, `decoration:${decoration.id}`)
     if (!placement) {
       return []
     }
@@ -1049,6 +1058,22 @@ function decorationNodes(
     }
     return nodes
   })
+}
+
+/** The piece the next tap places (#252), turned and nudged as it will stand, so which way an
+ * arch or a frontage faces shows before it is paid for. */
+function decorateGhostNodes(
+  snapshot: Snapshot,
+  kit: SceneryKit,
+  ghost: DecorationPose | null,
+): RendererSceneNode[] {
+  const placement = ghost && decorationPlacement(ghost, "overlay:decorate-ghost")
+  if (!placement) {
+    return []
+  }
+  const { piece, id, x, z, scale, yaw } = placement
+  const lift = standingLift(environmentCells(snapshot), ghost.x, ghost.y)
+  return sceneryPiece(kit, piece, id, x, z, scale, yaw, lift)
 }
 
 /** The Decorate tool's dragged rectangle: a translucent frame over the covered tiles. */
@@ -1615,8 +1640,8 @@ function concessionNodes(snapshot: Snapshot, kit: SceneryKit): RendererSceneNode
   return nodes
 }
 
-/** Toilets and bins (#101), composed from primitives like the stands, and asset-tooling's park
- * bench (#190). Closed toilets and full bins show it; the state itself is zoo-core's. */
+/** Toilets (#101), composed from primitives like the stands, and asset-tooling's park bench
+ * (#190) and bin (#252). Closed toilets and full bins show it; the state itself is zoo-core's. */
 function comfortFacilityNodes(
   m: ReturnType<typeof model>,
   comfort: NonNullable<Snapshot["concessions"][number]["comfort"]>,
@@ -1640,12 +1665,9 @@ function comfortFacilityNodes(
     case "bench":
       return m.piece(kit, "bench-park", "bench")
     case "bin": {
-      const nodes = [
-        m.cylinder("can", [0, 0.2, 0.12], 0.13, 0.4, "#3f7f52"),
-        m.cylinder("lid", [0, 0.415, 0.12], 0.14, 0.03, "#2f5f3e"),
-      ]
+      const nodes = m.piece(kit, "bin-park", "bin", [0, 0, 0.12])
       if (comfort.fill !== null && comfort.fill >= comfort.capacity) {
-        nodes.push(m.sphere("overflow", [0.02, 0.46, 0.12], 0.08, "#e8d9a8"))
+        nodes.push(m.sphere("overflow", [0.02, 0.56, 0.12], 0.08, "#e8d9a8"))
       }
       return nodes
     }
@@ -2503,7 +2525,9 @@ export function effectSources(snapshot: Snapshot): EffectSources {
   const foliage = [
     ...sceneryPlacements(snapshot).filter((placement) => !placement.id.startsWith("scenery:far:")),
     ...snapshot.habitats.flatMap(habitatPlacements),
-    ...snapshot.decorations.flatMap((decoration) => decorationPlacement(decoration) ?? []),
+    ...snapshot.decorations.flatMap(
+      (decoration) => decorationPlacement(decoration, `decoration:${decoration.id}`) ?? [],
+    ),
   ]
     .filter((placement) => LEAFY.has(placement.piece))
     .map(({ id, x, z, piece, scale }) => ({
@@ -2541,6 +2565,7 @@ export function buildStaticNodes(
     ...concessionNodes(snapshot, kit),
     ...decorationNodes(snapshot, kit, overlay.selectedDecorationIds),
     ...litterNodes(snapshot),
+    ...decorateGhostNodes(snapshot, kit, overlay.decorateGhost),
     ...decorateAreaNodes(overlay.decorateArea),
     ...overlayNodes(overlay),
     ...managementNodes(overlay.management),

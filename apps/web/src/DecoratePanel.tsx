@@ -48,6 +48,12 @@ const MODES: { mode: DecorateMode; label: string }[] = [
   { mode: "blueprint", label: "Blueprint" },
 ]
 
+const PLAZA_THEME = "visitor_plaza"
+const THEME_LABELS: Record<string, string> = {
+  natural_savanna: "Nature",
+  [PLAZA_THEME]: "Visitor plaza",
+}
+
 export function DecoratePanel({
   snapshot,
   state,
@@ -56,6 +62,7 @@ export function DecoratePanel({
   onDelete,
   onCapture,
   onImport,
+  onFurnishing,
 }: {
   snapshot: Snapshot
   state: DecorateState
@@ -64,9 +71,19 @@ export function DecoratePanel({
   onDelete: () => void
   onCapture: () => void
   onImport: (document: string) => void
+  /** Switches to the build tool of a facility guests use. */
+  onFurnishing: (key: string) => void
 }) {
   const catalog = snapshot.decoration_catalog
   const [draft, setDraft] = useState("")
+  const themes = [...new Set(catalog.pieces.map((piece) => piece.theme))]
+  const theme = catalog.pieces.find((piece) => piece.key === state.piece)?.theme
+  const pieces = catalog.pieces.filter((piece) => piece.theme === theme)
+  // Benches, bins and signs are facilities with a function (#101, #116): the plaza offers them
+  // beside its decorations, and zoo-core's facility rules place them.
+  const furnishings = snapshot.facility_catalog.filter((offer) =>
+    catalog.blueprint.furnishings.includes(offer.key),
+  )
   const limit = catalog.max_offset_quarters
   const nudge = (axis: "offsetX" | "offsetY", by: number) =>
     onChange({ [axis]: Math.max(-limit, Math.min(limit, state[axis] + by)) })
@@ -98,8 +115,28 @@ export function DecoratePanel({
       </div>
       {state.mode === "place" && (
         <>
-          <div className="decorate-pieces">
-            {catalog.pieces.map((piece) => (
+          {themes.length > 1 && (
+            <div className="decorate-themes" role="group" aria-label="Theme">
+              {themes.map((key) => (
+                <button
+                  key={key}
+                  data-decorate-theme={key}
+                  className={key === theme ? "active" : ""}
+                  aria-pressed={key === theme}
+                  onClick={() => {
+                    const first = catalog.pieces.find((piece) => piece.theme === key)
+                    if (first) {
+                      onChange({ piece: first.key })
+                    }
+                  }}
+                >
+                  {THEME_LABELS[key] ?? key}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="decorate-pieces" role="group" aria-label="Decorations, looks only">
+            {pieces.map((piece) => (
               <button
                 key={piece.key}
                 data-decoration={piece.key}
@@ -111,6 +148,20 @@ export function DecoratePanel({
               </button>
             ))}
           </div>
+          {theme === PLAZA_THEME && furnishings.length > 0 && (
+            <div className="decorate-furnishings" role="group" aria-label="Used by guests">
+              <span>Used by guests:</span>
+              {furnishings.map((offer) => (
+                <button
+                  key={offer.key}
+                  data-furnishing={offer.key}
+                  onClick={() => onFurnishing(offer.key)}
+                >
+                  {offer.label} · {money(offer.build_cost_cents)}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="decorate-transform">
             <button
               aria-label="Rotate left 45°"

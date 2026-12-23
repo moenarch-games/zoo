@@ -6,7 +6,9 @@
 //! object, a habitat's service gate tile or the tile outside a service gate. Animals walk past
 //! decorations, and nothing (welfare, guests, staff, routing) reads them, so a decoration can
 //! neither satisfy nor block a requirement. Other construction that would cover a decorated tile
-//! is rejected and names the decoration; nothing is ever removed silently.
+//! is rejected and names the decoration; nothing is ever removed silently. The one exception is
+//! a piece whose content says `spans_path`, the entrance arch (#252): it is open to walk through,
+//! so it may also stand over a path or gate access tile, and paths may be laid under it.
 //!
 //! The cosmetic offset (quarter-tile steps, at most [`MAX_OFFSET_QUARTERS`]) and rotation
 //! (45° steps) are presentation data the player chooses: they never feed back into the
@@ -17,13 +19,15 @@
 //! ledger and undoable like any other build (#92).
 //!
 //! A blueprint is a bounded, versioned JSON document of static items inside a rectangle:
-//! paths, decorations and habitat objects, with coordinates relative to its north-west corner.
-//! It never holds guests, animals, staff, stock, money or tasks. Placing it, optionally rotated
-//! in 90° steps, is one validated transaction that mints new stable IDs.
+//! paths, decorations, habitat objects and visitor furnishings (benches, bins and education
+//! signs, #252), with coordinates relative to its north-west corner. It never holds guests,
+//! animals, staff, stock, money, tasks or a facility's use and condition; stands, toilets and
+//! utility plants stay out because they need staffing and service of their own. Placing it,
+//! optionally rotated in 90° steps, is one validated transaction that mints new stable IDs.
 use super::{
-    ActionResult, ExpenseCategory, GameState, PathAccess, Position, TileKind,
+    ActionResult, ConcessionKind, ExpenseCategory, GameState, PathAccess, Position, TileKind,
     construction::{Change, ConstructionPreview, dollars, plural},
-    content::DecorationType,
+    content::{DecorationType, Facility},
     environment::{HabitatObject, MAX_OBJECTS},
     gate::gate_access_message,
     normalized_rect,
@@ -81,6 +85,14 @@ pub(crate) struct PlacedObject {
     pub object: HabitatObject,
 }
 
+/// A visitor furnishing placed by a blueprint, by its facility catalog key.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct PlacedFacility {
+    pub id: u32,
+    pub key: String,
+    pub position: Position,
+}
+
 /// The static items one decoration or blueprint transaction adds (or a delete removes).
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Items {
@@ -88,17 +100,66 @@ pub(crate) struct Items {
     pub paths: Vec<(Position, PathAccess)>,
     pub decorations: Vec<Decoration>,
     pub objects: Vec<PlacedObject>,
+    pub facilities: Vec<PlacedFacility>,
 }
 
 impl Items {
+    /// The tiles the items stand on, each once: an arch may share its tile with a path.
     fn tiles(&self) -> Vec<Position> {
+        let mut seen = HashSet::new();
         self.paths
             .iter()
             .map(|(tile, _)| *tile)
             .chain(self.decorations.iter().map(Decoration::position))
             .chain(self.objects.iter().map(|placed| placed.object.position))
+            .chain(self.facilities.iter().map(|placed| placed.position))
+            .filter(|tile| seen.insert((tile.x, tile.y)))
             .collect()
     }
+}
+
+/// The first tile two items would share. Only a decoration that spans paths may share its tile,
+/// and only with a path.
+fn shared_tile(
+    paths: impl Iterator<Item = (u32, u32)>,
+    spanning: impl Iterator<Item = (u32, u32)>,
+    others: impl Iterator<Item = (u32, u32)>,
+) -> Option<(u32, u32)> {
+    let mut path_tiles = HashSet::new();
+    for tile in paths {
+        if !path_tiles.insert(tile) {
+            return Some(tile);
+        }
+    }
+    let mut standing = HashSet::new();
+    for tile in others {
+        if path_tiles.contains(&tile) || !standing.insert(tile) {
+            return Some(tile);
+        }
+    }
+    spanning.into_iter().find(|tile| !standing.insert(*tile))
+}
+
+/// Whether a blueprint may carry this facility: the plain visitor furnishings only.
+fn is_furnishing(definition: &Facility) -> bool {
+    matches!(
+        ConcessionKind::parse(&definition.service),
+        Some(ConcessionKind::Bench | ConcessionKind::Bin | ConcessionKind::Sign)
+    )
+}
+
+/// "3 path tiles, 1 decoration, 0 habitat objects", with the furnishings when there are any.
+fn item_counts(paths: usize, decorations: usize, objects: usize, facilities: usize) -> String {
+    let mut text = format!(
+        "{paths} path tile{}, {decorations} decoration{}, {objects} habitat object{}",
+        plural(paths),
+        plural(decorations),
+        plural(objects),
+    );
+    if facilities > 0 {
+        text.push_str(&format!(", {facilities} furnishing{}", plural(facilities)));
+    }
+    text
 }
 
 /// Why a set of items cannot be placed, with the tiles responsible.
@@ -138,6 +199,8 @@ pub(crate) struct BlueprintLimits {
     max_side: u32,
     max_items: usize,
     max_bytes: usize,
+    /// Facility catalog keys a blueprint carries: the furnishings guests use (#252).
+    furnishings: Vec<String>,
 }
 
 /// What a player can decorate with, and the limits the commands enforce.
@@ -183,6 +246,14 @@ pub(crate) struct BlueprintObject {
     y: u32,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct BlueprintFurnishing {
+    key: String,
+    x: u32,
+    y: u32,
+}
+
 /// A versioned blueprint document; coordinates are relative to its north-west corner.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -197,11 +268,25 @@ pub(crate) struct Blueprint {
     decorations: Vec<BlueprintDecoration>,
     #[serde(default)]
     habitat_objects: Vec<BlueprintObject>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    furnishings: Vec<BlueprintFurnishing>,
 }
 
 impl Blueprint {
     fn item_count(&self) -> usize {
-        self.paths.len() + self.decorations.len() + self.habitat_objects.len()
+        self.paths.len()
+            + self.decorations.len()
+            + self.habitat_objects.len()
+            + self.furnishings.len()
+    }
+
+    fn describe_items(&self) -> String {
+        item_counts(
+            self.paths.len(),
+            self.decorations.len(),
+            self.habitat_objects.len(),
+            self.furnishings.len(),
+        )
     }
 
     /// The blueprint turned `quarters` × 90° clockwise (seen from above), still anchored at
@@ -222,6 +307,9 @@ impl Blueprint {
             for object in &mut self.habitat_objects {
                 (object.x, object.y) = turn(object.x, object.y);
             }
+            for furnishing in &mut self.furnishings {
+                (furnishing.x, furnishing.y) = turn(furnishing.x, furnishing.y);
+            }
             (self.width, self.height) = (self.height, self.width);
         }
         self
@@ -234,6 +322,8 @@ pub(crate) struct CaptureResult {
     ok: bool,
     message: String,
     blueprint: Option<Blueprint>,
+    /// Buildings in the rectangle a blueprint does not carry, such as stands and toilets.
+    left_out: usize,
 }
 
 /// What an imported blueprint document holds, or why this park cannot use it.
@@ -246,6 +336,7 @@ pub(crate) struct BlueprintSummary {
     paths: usize,
     decorations: usize,
     habitat_objects: usize,
+    furnishings: usize,
 }
 
 fn offsets_valid(offset_x: i32, offset_y: i32, rotation: u32) -> bool {
@@ -275,6 +366,13 @@ impl GameState {
             .find(|definition| definition.key == key)
     }
 
+    fn facility_definition(&self, key: &str) -> Option<&Facility> {
+        self.catalog
+            .facilities
+            .iter()
+            .find(|definition| definition.key == key)
+    }
+
     fn decoration_label(&self, decoration: &Decoration) -> String {
         self.decoration_definition(&decoration.key).map_or_else(
             || decoration.key.clone(),
@@ -291,6 +389,24 @@ impl GameState {
                 decoration.id
             )
         })
+    }
+
+    fn spans_path(&self, key: &str) -> bool {
+        self.decoration_definition(key)
+            .is_some_and(|definition| definition.spans_path)
+    }
+
+    /// Whether a decoration on `tile` is in the way of a path, a service gate or an animal
+    /// walking there. An arch that spans paths is not.
+    pub(crate) fn decoration_obstructs(&self, tile: Position) -> bool {
+        self.decoration_at(tile)
+            .is_some_and(|decoration| !self.spans_path(&decoration.key))
+    }
+
+    /// Why a path cannot be laid on `tile`: a decoration stands in the way.
+    pub(crate) fn decoration_blocks_path(&self, tile: Position) -> Option<String> {
+        self.decoration_blocks(tile)
+            .filter(|_| self.decoration_obstructs(tile))
     }
 
     /// A decoration inside `habitat` (as it would be after an edit) that its layout no longer
@@ -319,9 +435,9 @@ impl GameState {
         })
     }
 
-    /// Why a decoration cannot stand on `tile` in the current park; existing decorations with
-    /// an ID in `ignore` do not count.
-    fn decoration_problem(&self, tile: Position, ignore: &[u32]) -> Option<String> {
+    /// Why decoration `key` cannot stand on `tile` in the current park; existing decorations
+    /// with an ID in `ignore` do not count.
+    fn decoration_problem(&self, key: &str, tile: Position, ignore: &[u32]) -> Option<String> {
         let Some(kind) = self.tile(tile.x, tile.y) else {
             return Some("That tile is outside the park".to_owned());
         };
@@ -339,6 +455,7 @@ impl GameState {
             ));
         }
         match kind {
+            TileKind::Grass | TileKind::Path(_) if self.spans_path(key) => None,
             TileKind::Grass => self.service_gate_owner(tile).map(gate_access_message),
             TileKind::Habitat(id) => {
                 let habitat = self.habitats.iter().find(|habitat| habitat.id == id)?;
@@ -368,20 +485,30 @@ impl GameState {
 
     /// Checks that `items` can all be added to the park as it is now and returns their price.
     fn check_items(&self, items: &Items) -> Result<i64, Blocked> {
-        let mut seen = HashSet::new();
-        for tile in items.tiles() {
-            if !seen.insert((tile.x, tile.y)) {
-                return Err(Blocked::new(
-                    format!("Two items would share tile {},{}", tile.x, tile.y),
-                    vec![tile],
-                ));
-            }
+        let at = |tile: Position| (tile.x, tile.y);
+        let (spanning, standing): (Vec<&Decoration>, Vec<&Decoration>) = items
+            .decorations
+            .iter()
+            .partition(|decoration| self.spans_path(&decoration.key));
+        if let Some((x, y)) = shared_tile(
+            items.paths.iter().map(|(tile, _)| at(*tile)),
+            spanning.iter().map(|d| at(d.position())),
+            standing
+                .iter()
+                .map(|d| at(d.position()))
+                .chain(items.objects.iter().map(|o| at(o.object.position)))
+                .chain(items.facilities.iter().map(|f| at(f.position))),
+        ) {
+            return Err(Blocked::new(
+                format!("Two items would share tile {x},{y}"),
+                vec![Position { x, y }],
+            ));
         }
         for &(tile, _) in &items.paths {
             let problem = match self.tile(tile.x, tile.y) {
                 None => Some("The path leaves the park".to_owned()),
                 Some(TileKind::Grass) if !self.owns(tile) => Some("Buy this land first".to_owned()),
-                Some(TileKind::Grass) => self.decoration_blocks(tile),
+                Some(TileKind::Grass) => self.decoration_blocks_path(tile),
                 Some(_) => Some(format!(
                     "Tile {},{} is no longer clear grass",
                     tile.x, tile.y
@@ -422,7 +549,7 @@ impl GameState {
                     vec![tile],
                 ));
             }
-            if let Some(problem) = self.decoration_problem(tile, &[]) {
+            if let Some(problem) = self.decoration_problem(&decoration.key, tile, &[]) {
                 return Err(Blocked::new(problem, vec![tile]));
             }
             cost = cost.saturating_add(definition.build_cents);
@@ -492,6 +619,40 @@ impl GameState {
                 return Err(Blocked::new(message, tiles));
             }
         }
+        for placed in &items.facilities {
+            let tile = placed.position;
+            let Some(definition) = self.facility_definition(&placed.key) else {
+                return Err(Blocked::new(
+                    format!("This park's content has no facility \"{}\"", placed.key),
+                    vec![tile],
+                ));
+            };
+            if !self.facility_unlocked(&definition.key) {
+                return Err(Blocked::new(
+                    self.locked_reason(false, &definition.key, &definition.label),
+                    vec![tile],
+                ));
+            }
+            if self.concessions.iter().any(|stand| stand.id == placed.id) {
+                return Err(Blocked::new(
+                    format!("Facility #{} already exists", placed.id),
+                    vec![tile],
+                ));
+            }
+            let problem = match ConcessionKind::parse(&definition.service) {
+                Some(kind) => {
+                    self.facility_site_problem(tile, kind, &definition.label, &items.paths)
+                }
+                None => Some(format!("{} cannot be built", definition.label)),
+            };
+            if let Some(problem) = problem {
+                return Err(Blocked::new(
+                    format!("{}: {problem}", definition.label),
+                    vec![tile],
+                ));
+            }
+            cost = cost.saturating_add(definition.build_cost_cents);
+        }
         Ok(cost)
     }
 
@@ -526,6 +687,10 @@ impl GameState {
             let mut environment = self.habitats[index].environment.clone();
             environment.objects.extend(objects.into_iter().cloned());
             self.replace_environment(habitat_id, environment);
+        }
+        for placed in &items.facilities {
+            self.next_concession_id = self.next_concession_id.max(placed.id + 1);
+            self.insert_concession(placed.id, placed.position.x, placed.position.y, &placed.key);
         }
     }
 
@@ -564,11 +729,17 @@ impl GameState {
                 ));
             }
         }
+        for placed in &items.facilities {
+            self.check_facility_unused(placed.id)?;
+        }
         Ok(())
     }
 
     /// Removes items `check_items_present` accepted.
     fn remove_items(&mut self, items: &Items) {
+        for placed in &items.facilities {
+            self.remove_concession(placed.id);
+        }
         let ids: HashSet<u32> = items.decorations.iter().map(|d| d.id).collect();
         self.decorations
             .retain(|decoration| !ids.contains(&decoration.id));
@@ -886,6 +1057,7 @@ impl GameState {
             ok: false,
             message,
             blueprint: None,
+            left_out: 0,
         };
         let (x0, y0, width, height) = normalized_rect(ax, ay, bx, by);
         if width > MAX_BLUEPRINT_SIDE || height > MAX_BLUEPRINT_SIDE {
@@ -906,6 +1078,7 @@ impl GameState {
             paths: Vec::new(),
             decorations: Vec::new(),
             habitat_objects: Vec::new(),
+            furnishings: Vec::new(),
         };
         for y in y0..y0 + height {
             for x in x0..x0 + width {
@@ -943,9 +1116,27 @@ impl GameState {
         blueprint
             .habitat_objects
             .sort_by_key(|object| (object.y, object.x));
+        let mut left_out = 0;
+        for stand in self.concessions.iter().filter(|s| inside(s.x, s.y)) {
+            if is_furnishing(&stand.definition) {
+                blueprint.furnishings.push(BlueprintFurnishing {
+                    key: stand.definition.key.clone(),
+                    x: stand.x - x0,
+                    y: stand.y - y0,
+                });
+            } else {
+                left_out += 1;
+            }
+        }
+        blueprint
+            .furnishings
+            .sort_by_key(|furnishing| (furnishing.y, furnishing.x));
         let count = blueprint.item_count();
         if count == 0 {
-            return fail("Nothing to capture: no paths, decorations or habitat objects".to_owned());
+            return fail(
+                "Nothing to capture: no paths, decorations, habitat objects or furnishings"
+                    .to_owned(),
+            );
         }
         if count > MAX_BLUEPRINT_ITEMS {
             return fail(format!(
@@ -955,15 +1146,16 @@ impl GameState {
         CaptureResult {
             ok: true,
             message: format!(
-                "Captured {width} × {height}: {} path tile{}, {} decoration{}, {} habitat object{}",
-                blueprint.paths.len(),
-                plural(blueprint.paths.len()),
-                blueprint.decorations.len(),
-                plural(blueprint.decorations.len()),
-                blueprint.habitat_objects.len(),
-                plural(blueprint.habitat_objects.len()),
+                "Captured {width} × {height}: {}{}",
+                blueprint.describe_items(),
+                if left_out > 0 {
+                    format!(" · {left_out} other building{} left out", plural(left_out))
+                } else {
+                    String::new()
+                },
             ),
             blueprint: Some(blueprint),
+            left_out,
         }
     }
 
@@ -1007,23 +1199,31 @@ impl GameState {
                 "Blueprint too large: at most {MAX_BLUEPRINT_ITEMS} items, this one has {count}"
             ));
         }
-        let mut seen = HashSet::new();
-        let tiles = blueprint
-            .paths
+        let (spanning, standing): (Vec<_>, Vec<_>) = blueprint
+            .decorations
             .iter()
-            .map(|p| (p.x, p.y))
-            .chain(blueprint.decorations.iter().map(|d| (d.x, d.y)))
-            .chain(blueprint.habitat_objects.iter().map(|o| (o.x, o.y)));
-        for (x, y) in tiles {
-            if x >= blueprint.width || y >= blueprint.height {
-                return Err(format!(
-                    "Blueprint item at {x},{y} lies outside its {} × {} area",
-                    blueprint.width, blueprint.height
-                ));
-            }
-            if !seen.insert((x, y)) {
-                return Err(format!("Blueprint items overlap at {x},{y}"));
-            }
+            .partition(|decoration| self.spans_path(&decoration.key));
+        let paths = || blueprint.paths.iter().map(|p| (p.x, p.y));
+        let spanning = || spanning.iter().map(|d| (d.x, d.y));
+        let others = || {
+            standing
+                .iter()
+                .map(|d| (d.x, d.y))
+                .chain(blueprint.habitat_objects.iter().map(|o| (o.x, o.y)))
+                .chain(blueprint.furnishings.iter().map(|f| (f.x, f.y)))
+        };
+        if let Some((x, y)) = paths()
+            .chain(spanning())
+            .chain(others())
+            .find(|&(x, y)| x >= blueprint.width || y >= blueprint.height)
+        {
+            return Err(format!(
+                "Blueprint item at {x},{y} lies outside its {} × {} area",
+                blueprint.width, blueprint.height
+            ));
+        }
+        if let Some((x, y)) = shared_tile(paths(), spanning(), others()) {
+            return Err(format!("Blueprint items overlap at {x},{y}"));
         }
         for decoration in &blueprint.decorations {
             if self.decoration_definition(&decoration.key).is_none() {
@@ -1051,6 +1251,23 @@ impl GameState {
                     "Missing content: this park has no habitat object \"{}\"",
                     object.key
                 ));
+            }
+        }
+        for furnishing in &blueprint.furnishings {
+            match self.facility_definition(&furnishing.key) {
+                None => {
+                    return Err(format!(
+                        "Missing content: this park has no furnishing \"{}\"",
+                        furnishing.key
+                    ));
+                }
+                Some(definition) if !is_furnishing(definition) => {
+                    return Err(format!(
+                        "Blueprints carry benches, bins and education signs, not {}",
+                        definition.label
+                    ));
+                }
+                Some(_) => {}
             }
         }
         Ok(blueprint)
@@ -1161,7 +1378,14 @@ impl GameState {
                 },
             });
         }
-        if items.paths.is_empty() && items.decorations.is_empty() && items.objects.is_empty() {
+        for (next, furnishing) in (self.next_concession_id..).zip(&blueprint.furnishings) {
+            items.facilities.push(PlacedFacility {
+                id: next,
+                key: furnishing.key.clone(),
+                position: at(furnishing.x, furnishing.y),
+            });
+        }
+        if items.tiles().is_empty() {
             return (
                 ConstructionPreview::unchanged(
                     "blueprint",
@@ -1170,20 +1394,15 @@ impl GameState {
                 None,
             );
         }
-        let (paths, decorations, objects) = (
+        let counts = item_counts(
             items.paths.len(),
             items.decorations.len(),
             items.objects.len(),
+            items.facilities.len(),
         );
         let (width, height) = (blueprint.width, blueprint.height);
         self.plan_items("blueprint", items, |cost| {
-            format!(
-                "Blueprint {width} × {height}: {paths} path tile{}, {decorations} decoration{}, {objects} habitat object{} · {}",
-                plural(paths),
-                plural(decorations),
-                plural(objects),
-                dollars(cost)
-            )
+            format!("Blueprint {width} × {height}: {counts} · {}", dollars(cost))
         })
     }
 
@@ -1193,21 +1412,17 @@ impl GameState {
             Ok(blueprint) => BlueprintSummary {
                 ok: true,
                 message: format!(
-                    "Blueprint {} × {}: {} path tile{}, {} decoration{}, {} habitat object{}",
+                    "Blueprint {} × {}: {}",
                     blueprint.width,
                     blueprint.height,
-                    blueprint.paths.len(),
-                    plural(blueprint.paths.len()),
-                    blueprint.decorations.len(),
-                    plural(blueprint.decorations.len()),
-                    blueprint.habitat_objects.len(),
-                    plural(blueprint.habitat_objects.len()),
+                    blueprint.describe_items(),
                 ),
                 width: blueprint.width,
                 height: blueprint.height,
                 paths: blueprint.paths.len(),
                 decorations: blueprint.decorations.len(),
                 habitat_objects: blueprint.habitat_objects.len(),
+                furnishings: blueprint.furnishings.len(),
             },
             Err(message) => BlueprintSummary {
                 ok: false,
@@ -1217,6 +1432,7 @@ impl GameState {
                 paths: 0,
                 decorations: 0,
                 habitat_objects: 0,
+                furnishings: 0,
             },
         }
     }
@@ -1281,6 +1497,13 @@ impl GameState {
                 max_side: MAX_BLUEPRINT_SIDE,
                 max_items: MAX_BLUEPRINT_ITEMS,
                 max_bytes: MAX_BLUEPRINT_BYTES,
+                furnishings: self
+                    .catalog
+                    .facilities
+                    .iter()
+                    .filter(|definition| is_furnishing(definition))
+                    .map(|definition| definition.key.clone())
+                    .collect(),
             },
         }
     }
@@ -1312,7 +1535,9 @@ impl GameState {
             ) {
                 return Some(format!("decoration {id} has an out-of-range transform"));
             }
-            if let Some(problem) = self.decoration_problem(decoration.position(), &[id]) {
+            if let Some(problem) =
+                self.decoration_problem(&decoration.key, decoration.position(), &[id])
+            {
                 return Some(format!("decoration {id}: {problem}"));
             }
         }
