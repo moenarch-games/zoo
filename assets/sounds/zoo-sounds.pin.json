@@ -1,0 +1,11 @@
+{
+  "release": "zoo-sounds",
+  "tarUrl": "https://github.com/moritzbrantner/asset-tooling/releases/download/zoo-sounds-v1/zoo-sounds.tar",
+  "tarSha256": "232d0e76afbe84240a205ffafd22e729544470454e7f86678c5f3ca6ed428b75",
+  "assetToolingCommit": "179a67981fdd3d314c33a28850a2cb4fd897603c",
+  "profile": "audio-wav-v1",
+  "pieces": {
+    "manifest": { "key": "zoo-sounds.sound-manifest", "variant": "default" },
+    "descriptor": { "key": "zoo-sounds.descriptor", "variant": "default" }
+  }
+}

@@ -110,6 +110,7 @@ import {
   type SceneryManifest,
   type SceneryPiece,
 } from "./scenery-manifest"
+import { loadSoundKit, type SoundKit } from "./sound-kit"
 import { StaffPanel, type StaffCommands } from "./StaffPanel"
 import { StandActions, StandRows } from "./StandPanel"
 import { loadTerrainManifest, TERRAIN_MATERIALS, type TerrainManifest } from "./terrain-manifest"
@@ -4521,11 +4522,12 @@ const EFFECT_LABELS: Record<EffectPiece, string> = {
   splash: "Pond splash",
 }
 
-/** Lineage of the asset-tooling scenery around the park, as pinned and verified at build time. */
+/** Lineage of the asset-tooling scenery and sounds, as pinned and verified at build time. */
 function SceneryCredits() {
   const [manifest, setManifest] = useState<SceneryManifest | null>(null)
   const [effects, setEffects] = useState<EffectsManifest | null>(null)
   const [ground, setGround] = useState<TerrainManifest | null>(null)
+  const [sounds, setSounds] = useState<SoundKit | null>(null)
   useEffect(() => {
     let cancelled = false
     // A failed load is reported by the park view, which cannot render without the scenery.
@@ -4541,6 +4543,11 @@ function SceneryCredits() {
       (loaded) => !cancelled && setGround(loaded),
       () => undefined,
     )
+    // Without the clips the park plays generated tones, which need no credit.
+    loadSoundKit().then(
+      (loaded) => !cancelled && setSounds(loaded),
+      () => undefined,
+    )
     return () => {
       cancelled = true
     }
@@ -4550,8 +4557,8 @@ function SceneryCredits() {
   }
   const commit = manifest.assetToolingCommit
   return (
-    <details className="scenery-credits" aria-label="Scenery credits">
-      <summary>Scenery credits</summary>
+    <details className="scenery-credits" aria-label="Scenery and sound credits">
+      <summary>Scenery and sound credits</summary>
       <p>
         Trees, bushes, grass and rocks around and inside the park come from the asset-tooling{" "}
         <a
@@ -4661,6 +4668,46 @@ function SceneryCredits() {
                 <code title={effects.pieces[piece].sha256}>
                   {effects.pieces[piece].sha256.slice(0, 12)}
                 </code>
+              </Fragment>
+            ))}
+          </div>
+        </>
+      )}
+      {sounds && (
+        <>
+          <p>
+            Sounds come from the asset-tooling{" "}
+            <a
+              href={`https://github.com/moritzbrantner/asset-tooling/releases/tag/${sounds.release}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {sounds.release}
+            </a>{" "}
+            release, made from these recordings:
+          </p>
+          <ul>
+            {sounds.origins.map((origin) => (
+              <li key={origin.id}>
+                <a href={origin.evidenceUrl} target="_blank" rel="noreferrer">
+                  {origin.title}
+                </a>{" "}
+                by {origin.author}, {origin.license}
+              </li>
+            ))}
+          </ul>
+          <p>Provenance: {sounds.provenance}.</p>
+          <div className="finance-grid">
+            <span>Release tar</span>
+            <code title={sounds.tarSha256}>{sounds.tarSha256.slice(0, 12)}</code>
+            <span>Recipe</span>
+            <code title={sounds.recipe.sha256}>{sounds.recipe.sha256.slice(0, 12)}</code>
+            {sounds.clips.map((clip) => (
+              <Fragment key={clip.id}>
+                <span>
+                  {clip.id} · {clip.sources.join(" + ")}
+                </span>
+                <code title={clip.sha256}>{clip.sha256.slice(0, 12)}</code>
               </Fragment>
             ))}
           </div>

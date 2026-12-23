@@ -1,6 +1,6 @@
-// Stages the pinned asset-tooling releases for the web build (#59 S2, #86, #112, #205):
-// `zoo-scenery` meshes, `zoo-effects` particle flipbooks, the animated `zoo-animals` characters
-// and the `procedural-materials` ground materials.
+// Stages the pinned asset-tooling releases for the web build (#59 S2, #86, #112, #205, #121):
+// `zoo-scenery` meshes, `zoo-effects` particle flipbooks, the animated `zoo-animals` characters,
+// the `procedural-materials` ground materials and the `zoo-sounds` clips.
 //
 // Per release Zoo pins one immutable `<release>-v<N>` build in assets/<dir>/<release>.pin.json: its
 // tar URL and SHA-256, which Renovate moves to newer builds (asset-tooling's
@@ -10,9 +10,12 @@
 // `zoo-animals` and `procedural-materials` are `gltf-resources-v1` bundles, and their staged
 // directories keep the verified bundle layout (manifest.json, each pinned scene and its resources)
 // so 3d-lab's bundle adapter reads them unchanged. The materials' textures are KTX2, so three.js'
-// Basis transcoder is staged beside them. This script downloads each tar and release file (cached under .artifacts/), checks
-// the pinned SHA-256, verifies the tar with asset-tooling's own `pack-asset-bundle.ts --verify
-// --ref` at the pinned asset-tooling commit, and writes the files plus a provenance manifest to
+// Basis transcoder is staged beside them. `zoo-sounds` is an `audio-wav-v1` bundle whose own sound
+// manifest names the clips to stage.
+//
+// This script downloads each tar and release file (cached under .artifacts/), checks the pinned
+// SHA-256, verifies the tar with asset-tooling's own `pack-asset-bundle.ts --verify --ref` at the
+// pinned asset-tooling commit, and writes the files plus a provenance manifest to
 // apps/web/public/<release>/. Any mismatch fails the build.
 //
 //   bun scripts/stage-asset-releases.ts
@@ -77,6 +80,19 @@ type MaterialDescriptor = {
   generator: { name: string; version: number }
   materials: { key: string; label: string; presetSha256: string }[]
 }
+type SoundLineage = { release: string; recipe: Record<string, string>; provenance: string }
+type SoundManifest = { clips: { id: string; source: { url: string } }[]; cues: unknown[] }
+type SoundDescriptor = {
+  schema: string
+  archives: {
+    id: string
+    title: string
+    author: string
+    license: string
+    evidenceUrl: string
+  }[]
+  cues: { clips: { id: string; sha256: string; layers: { title: string; license: string }[] }[] }[]
+}
 type EffectDescriptor = {
   schema: string
   effects: {
@@ -91,6 +107,8 @@ type EffectDescriptor = {
 }
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..")
+/** The page fetches every sound clip at start, so their total size is capped. */
+const SOUND_BUDGET_BYTES = 1_500_000
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex")
 
 function run(command: string, args: string[], cwd?: string) {
@@ -130,6 +148,7 @@ const releases = [
     pinFile: "procedural-materials.pin.json",
     extension: "gltf",
   },
+  { dir: path.join(root, "assets/sounds"), pinFile: "zoo-sounds.pin.json", extension: "wav" },
 ] as const
 const pins = await Promise.all(
   releases.map(({ dir, pinFile }) => readJson<Pin>(path.join(dir, pinFile))),
@@ -176,9 +195,13 @@ for (const [index, { extension }] of releases.entries()) {
   const pin = pins[index]!
   const name = pin.release
   if (!/\/releases\/download\/[a-z0-9-]+-v\d+\/[^/]+\.tar$/.test(pin.tarUrl)) {
-    throw new Error(`${name}: tarUrl must name an immutable ${name}-v<N> release, not ${pin.tarUrl}`)
+    throw new Error(
+      `${name}: tarUrl must name an immutable ${name}-v<N> release, not ${pin.tarUrl}`,
+    )
   }
-  const lineage = await readJson<Lineage | AnimalLineage>(await releaseFile(pin, "lineage.json"))
+  const lineage = await readJson<Lineage | AnimalLineage | SoundLineage>(
+    await releaseFile(pin, "lineage.json"),
+  )
   const refPath = await releaseFile(pin, "export.ref.json")
   if (lineage.release !== name) {
     throw new Error(`${name}: lineage.json is for release ${lineage.release}`)
@@ -220,6 +243,10 @@ for (const [index, { extension }] of releases.entries()) {
 
   // Extract the verified closure with asset-tooling's own strict tar reader.
   const files = new Map(readAssetBundleTar(tar).map((entry) => [entry.path, entry.bytes]))
+  if (extension === "wav") {
+    await stageSoundBundle(pin, lineage as SoundLineage, ref.sha256, files)
+    continue
+  }
   if (extension === "gltf") {
     if ("animals" in lineage) {
       await stageCharacterBundle(pin, lineage, ref.sha256, files)
@@ -398,6 +425,93 @@ async function stageMaterialBundle(
   }
   console.log(
     `Staged ${entries.size} ${name} materials from release ${name} (tar ${pin.tarSha256.slice(0, 12)})`,
+  )
+}
+
+/**
+ * Stages the pinned sounds (#121): every clip the bundle's own sound manifest names, at its
+ * bundle-relative path, and a provenance manifest with that sound manifest and the clip credits
+ * from the bundle's descriptor.
+ */
+async function stageSoundBundle(
+  pin: Pin,
+  lineage: SoundLineage,
+  manifestSha256: string,
+  files: Map<string, Uint8Array>,
+) {
+  const name = pin.release
+  const { assets } = JSON.parse(Buffer.from(files.get("manifest.json")!).toString("utf8")) as {
+    assets: ManifestEntry[]
+  }
+  const pinnedJson = <T>(piece: string) => {
+    const wanted = pin.pieces[piece]
+    const entry = assets.find(
+      (asset) => asset.key === wanted?.key && asset.variant === wanted.variant,
+    )
+    if (!entry) {
+      throw new Error(`${name}: the release has no pinned ${piece}`)
+    }
+    return JSON.parse(Buffer.from(files.get(entry.path)!).toString("utf8")) as T
+  }
+  const manifest = pinnedJson<SoundManifest>("manifest")
+  const descriptor = pinnedJson<SoundDescriptor>("descriptor")
+  if (descriptor.schema !== "sound-bundle-descriptor-v1") {
+    throw new Error(`${name}: unsupported descriptor ${descriptor.schema}`)
+  }
+  const described = new Map(
+    descriptor.cues.flatMap((cue) => cue.clips).map((clip) => [clip.id, clip]),
+  )
+
+  const out = path.join(root, `apps/web/public/${name}`)
+  await rm(out, { recursive: true, force: true })
+  await mkdir(path.join(out, "assets"), { recursive: true })
+  const clips: { id: string; sha256: string; sources: string[] }[] = []
+  let byteLength = 0
+  for (const { id, source } of manifest.clips) {
+    const bytes = files.get(source.url)
+    const clip = described.get(id)
+    if (!bytes || !clip || sha256(bytes) !== clip.sha256) {
+      throw new Error(`${name}: ${id} does not match the pinned descriptor`)
+    }
+    if (clip.layers.some((layer) => layer.license !== "CC0-1.0")) {
+      throw new Error(`${name}: ${id} has a source that is not CC0-1.0`)
+    }
+    await writeFile(path.join(out, source.url), bytes)
+    byteLength += bytes.length
+    const sources = [...new Set(clip.layers.map((layer) => layer.title))]
+    clips.push({ id, sha256: clip.sha256, sources })
+  }
+  if (byteLength > SOUND_BUDGET_BYTES) {
+    throw new Error(`${name}: ${byteLength} clip bytes exceed the ${SOUND_BUDGET_BYTES} budget`)
+  }
+  await writeFile(
+    path.join(out, "sounds.json"),
+    `${JSON.stringify(
+      {
+        schemaVersion: 1,
+        release: name,
+        tarSha256: pin.tarSha256,
+        manifestSha256,
+        assetToolingCommit: pin.assetToolingCommit,
+        profile: pin.profile,
+        recipe: lineage.recipe,
+        provenance: lineage.provenance,
+        manifest,
+        origins: descriptor.archives.map(({ id, title, author, license, evidenceUrl }) => ({
+          id,
+          title,
+          author,
+          license,
+          evidenceUrl,
+        })),
+        clips,
+      },
+      null,
+      2,
+    )}\n`,
+  )
+  console.log(
+    `Staged ${clips.length} ${name} clips from release ${name} (tar ${pin.tarSha256.slice(0, 12)})`,
   )
 }
 
