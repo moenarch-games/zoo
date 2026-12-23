@@ -5,7 +5,7 @@
     "": {
       "name": "@zoo/web",
       "dependencies": {
-        "@moritzbrantner/game-audio": "github:moritzbrantner/game-audio#be7ba8387a479babe0974c3e3612c987117db87f",
+        "@moritzbrantner/game-audio": "github:moritzbrantner/game-audio#d6c8441613e714d8515040064436b50f5e81e793",
         "@moritzbrantner/three-d-renderer": "github:moritzbrantner/3d-lab#88c13c74b4185b3af6944594f0aefcd24a4ff41d",
         "react": "19.3.1",
         "react-dom": "19.3.1",
@@ -33,7 +33,7 @@
 
     "@emnapi/wasi-threads": ["@emnapi/wasi-threads@2.2.0", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw=="],
 
-    "@moritzbrantner/game-audio": ["@moritzbrantner/game-audio@github:moritzbrantner/game-audio#be7ba83", {}, "moritzbrantner-game-audio-be7ba83", "sha512-vP7LdtfetQ8jzMNYyh/eBxlrCEgyZE8ZYBMUu22xbG8++Z4GX9YebLAP1TlpP/Q59Oj0Ov7ASPXmKUUC65uyaw=="],
+    "@moritzbrantner/game-audio": ["@moritzbrantner/game-audio@github:moritzbrantner/game-audio#d6c8441", {}, "moritzbrantner-game-audio-d6c8441", "sha512-e/N8VV8VzxRKL+/ePKwE/g5MyPI8xn464g8tpgGF4C6vtnPXMTzcOxCyqzFexyMIZemVdEi274oZXIdVrO94AQ=="],
 
     "@moritzbrantner/three-d-renderer": ["@moritzbrantner/three-d-renderer@github:moritzbrantner/3d-lab#88c13c7", { "dependencies": { "three": "0.187.0" } }, "moritzbrantner-3d-lab-88c13c7", "sha512-1fjeqtgingkyj5aFqEntBABLTz8w+m5S7fSliizRckU4ne+ykpZU2uSr527A7GdkUlcd7+ocBNhVNdwB4FAL2g=="],
 

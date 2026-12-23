@@ -4,8 +4,9 @@
 // a shelter and a play boulder) and checks every capybara requirement turns met, with the scene
 // showing zoo-core's water, height and furnishings. It then sees a bad edit (flooding the service
 // gate) refused with nothing spent, makes an unsuitable edit (removing the boulder) and recovers
-// from it, paints sand into the textured ground (#205), paints a tile by touch on a phone-sized
-// viewport and captures the finished ground close up.
+// from it, checks those actions played the recorded zoo-sounds clips (#121), paints sand into the
+// textured ground (#205), paints a tile by touch on a phone-sized viewport and captures the
+// finished ground close up.
 import { enterNewPark } from "./park-library-proof.mjs"
 
 const LAYOUT_PARTS = ["shelter", "enrichment", "ground_cover", "shallow_water", "deep_water"]
@@ -88,6 +89,16 @@ export async function runHabitatDesignAcceptance(context) {
   assert(await clickButton("Ⅱ"), "#97: pause control missing")
   await key("Home")
   await settleCamera()
+  // From here on, note every sound that starts: its length and loudest sample (#121).
+  await evaluate(`(() => {
+    const started = (window.__zooSounds = [])
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const peak = this.buffer.getChannelData(0).reduce((max, sample) => Math.max(max, Math.abs(sample)), 0)
+      started.push({ seconds: this.buffer.duration, peak })
+      return start.apply(this, args)
+    }
+  })()`)
 
   // Inspect the capybara habitat through its fence-side corner tile.
   assert(await clickButton("Inspect"), "#97: inspect tool missing")
@@ -175,6 +186,27 @@ export async function runHabitatDesignAcceptance(context) {
   await waitFor("the recovered habitat", metAll(LAYOUT_PARTS))
   await screenshot("test-results/habitat-design-recovered.png")
 
+  // --- Sounds (#121) -------------------------------------------------------------------------
+  // Building, the refusal and the removal played the pinned zoo-sounds clips, never the
+  // generated fallback tones. A clip is recognised by its length.
+  const heard = await evaluate(`(async () => {
+    const kit = await (await fetch('zoo-sounds/sounds.json')).json()
+    const seconds = new Map(await Promise.all(kit.manifest.clips.map(async (clip) => {
+      const wav = new DataView(await (await fetch('zoo-sounds/' + clip.source.url)).arrayBuffer())
+      return [clip.id, (wav.byteLength - 44) / wav.getUint32(28, true)]
+    })))
+    return window.__zooSounds.map((sound) => ({
+      ...sound,
+      cues: kit.manifest.cues
+        .filter((cue) => cue.clips.some((id) => Math.abs(seconds.get(id) - sound.seconds) < 0.0005))
+        .map((cue) => cue.kind),
+    }))
+  })()`)
+  for (const kind of ["build.placed", "build.removed", "ui.denied"]) {
+    assert(heard.some((sound) => sound.cues.includes(kind)), `#121: no ${kind} clip played`, heard)
+  }
+  assert(heard.every((sound) => sound.cues.length > 0 && sound.peak > 0.1), "#121: a sound was silent or not a zoo-sounds clip", heard)
+
   // --- Textured ground (#205) ----------------------------------------------------------------
   // Grass, sand and bare earth wear the pinned asset-tooling materials exactly where zoo-core's
   // cells say so: painting two grass tiles sand moves two faces from one material to the other.
@@ -212,10 +244,10 @@ export async function runHabitatDesignAcceptance(context) {
   // The finished ground up close, without the design tool or the selection tint (#205).
   assert(await clickButton("Inspect"), "#205: inspect tool missing")
   await evaluate("document.querySelector('.window-title button')?.click()")
-  // With nothing inspected, the Park manager panel credits the ground materials.
-  await waitFor("the ground material credits", `(() => {
+  // With nothing inspected, the Park manager panel credits the ground materials and the sounds.
+  await waitFor("the ground material and sound credits", `(() => {
     const credits = document.querySelector('.scenery-credits')?.textContent ?? ''
-    return ['procedural-materials', 'procedural.ground.grass', 'procedural.ground.sand', 'procedural.ground.dirt']
+    return ['procedural-materials', 'procedural.ground.grass', 'procedural.ground.sand', 'procedural.ground.dirt', 'zoo-sounds', 'build.placed.1', 'Kenney']
       .every((text) => credits.includes(text))
   })()`)
   await key("Home")
@@ -225,6 +257,6 @@ export async function runHabitatDesignAcceptance(context) {
   await screenshot("test-results/habitat-design-terrain.png")
 
   console.log(
-    "Habitat design acceptance passed: built a suitable capybara habitat (wading water, deep pool, raised tile, shelter, play boulder) with every requirement met and matching scene tiles and furnishings, saw flooding the gate refused with nothing spent, removed the boulder (enrichment unmet) and recovered, saw painted sand replace grass in the textured, credited ground (#205), and painted sand by touch on a phone.",
+    "Habitat design acceptance passed: built a suitable capybara habitat (wading water, deep pool, raised tile, shelter, play boulder) with every requirement met and matching scene tiles and furnishings, saw flooding the gate refused with nothing spent, removed the boulder (enrichment unmet) and recovered, heard the recorded build, removal and refusal clips (#121), saw painted sand replace grass in the textured, credited ground (#205), and painted sand by touch on a phone.",
   )
 }

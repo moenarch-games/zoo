@@ -8,14 +8,15 @@
 // saves. Every sound duplicates information the HUD already shows (message bar, alerts,
 // panels); muted play loses nothing.
 //
-// This first slice uses generated tones so it ships without audio files. Recorded CC0 clips,
-// ambience beds and music replace or extend the catalog's clips later without changing the
-// policy. Cues are not spatial yet: positional playback waits for the shared scene contract
+// The clips are asset-tooling's CC0 `zoo-sounds` release (sound-kit.ts). The catalog's generated
+// tones stand in for any cue the release does not cover, and for every cue when the staged kit
+// fails to load. Ambience beds and music come later without changing the policy. Cues are not spatial yet: positional playback waits for the shared scene contract
 // (#59).
 import { createGameAudio, type GameAudioHandle } from "@moritzbrantner/game-audio"
 import { useCallback, useEffect, useRef } from "react"
 
 import type { Alert } from "./game-types"
+import { loadSoundKit, soundUrl, type SoundKit } from "./sound-kit"
 
 /** Browser-only sound settings: linear 0..1 slider positions and mute. Never game state. */
 export type SoundSettings = {
@@ -77,8 +78,8 @@ const tone = (
 })
 
 /**
- * Zoo's cue catalog. Soft sine/triangle tones, quiet by default; only alerts use the brighter
- * square wave. Cooldowns and voice limits keep a busy or fast-forwarded park from stacking
+ * Zoo's cue catalog with its fallback tones: soft sine/triangle, quiet by default; only alerts
+ * use the brighter square wave. Cooldowns and voice limits keep a busy or fast-forwarded park from stacking
  * sounds, and alerts outrank everything else when the global voice limit is reached.
  */
 export const ZOO_SOUND_MANIFEST = {
@@ -202,6 +203,26 @@ export const ZOO_SOUND_MANIFEST = {
   ],
 }
 
+/**
+ * The catalog playing the release's clips, with the gain and pitch variation tuned for them.
+ * Zoo's buses, priorities, cooldowns and voice limits stay. A cue without clips keeps its tones.
+ */
+function manifestWithClips(kit: SoundKit) {
+  const recorded = new Map(kit.manifest.cues.map((cue) => [cue.kind, cue]))
+  return {
+    clips: [...ZOO_SOUND_MANIFEST.clips, ...kit.manifest.clips],
+    cues: ZOO_SOUND_MANIFEST.cues.map((cue) => {
+      const release = recorded.get(cue.kind)
+      if (!release?.clips.length) {
+        console.warn(`zoo-sounds has no ${cue.kind} clip; playing its generated tone`)
+        return cue
+      }
+      const { clips, gain_db, pitch_jitter } = release
+      return { ...cue, clips, gain_db, pitch_jitter }
+    }),
+  }
+}
+
 const MAX_VOICES = 8
 
 /** Successful commands that build something in the park. */
@@ -318,22 +339,36 @@ export function useZooAudio(settings: SoundSettings) {
     let handle: GameAudioHandle | null = null
     const unavailable = (error: unknown) =>
       console.warn("Zoo audio is unavailable; play continues silently", error)
-    createGameAudio({
-      manifest: ZOO_SOUND_MANIFEST,
-      config: { max_voices: MAX_VOICES },
-      onError: unavailable,
-    })
-      .then((created) => {
-        if (disposed) {
-          created.dispose()
-          return
-        }
-        handle = created
-        audioRef.current = created
-        created.applySettings(settingsRef.current)
+    const start = async () => {
+      const manifest = await loadSoundKit().then(manifestWithClips, (error: unknown) => {
+        console.warn("Zoo's sound clips are unavailable; playing generated tones", error)
+        return ZOO_SOUND_MANIFEST
       })
-      .catch(unavailable)
-    const pump = window.setInterval(() => audioRef.current?.pump(), 100)
+      if (disposed) {
+        return
+      }
+      const created = await createGameAudio({
+        manifest,
+        config: { max_voices: MAX_VOICES },
+        baseUrl: soundUrl("").href,
+        onError: unavailable,
+      })
+      if (disposed) {
+        created.dispose()
+        return
+      }
+      handle = created
+      audioRef.current = created
+      created.applySettings(settingsRef.current)
+    }
+    start().catch(unavailable)
+    const pump = window.setInterval(() => {
+      audioRef.current?.pump()
+      // A clip that failed to load leaves its cue silent; the others keep playing.
+      for (const error of audioRef.current?.takeErrors() ?? []) {
+        console.warn("A Zoo sound clip failed to load", error)
+      }
+    }, 100)
     return () => {
       disposed = true
       window.clearInterval(pump)
