@@ -4,7 +4,8 @@
 // a shelter and a play boulder) and checks every capybara requirement turns met, with the scene
 // showing zoo-core's water, height and furnishings. It then sees a bad edit (flooding the service
 // gate) refused with nothing spent, makes an unsuitable edit (removing the boulder) and recovers
-// from it, and paints a tile by touch on a phone-sized viewport.
+// from it, paints sand into the textured ground (#205), paints a tile by touch on a phone-sized
+// viewport and captures the finished ground close up.
 import { enterNewPark } from "./park-library-proof.mjs"
 
 const LAYOUT_PARTS = ["shelter", "enrichment", "ground_cover", "shallow_water", "deep_water"]
@@ -174,6 +175,22 @@ export async function runHabitatDesignAcceptance(context) {
   await waitFor("the recovered habitat", metAll(LAYOUT_PARTS))
   await screenshot("test-results/habitat-design-recovered.png")
 
+  // --- Textured ground (#205) ----------------------------------------------------------------
+  // Grass, sand and bare earth wear the pinned asset-tooling materials exactly where zoo-core's
+  // cells say so: painting two grass tiles sand moves two faces from one material to the other.
+  const terrain = () => evaluate("window.__zooParkView.terrain()")
+  const planted = await terrain()
+  for (const material of ["grass", "sand", "dirt"]) {
+    assert(planted?.[material].textured, `#205: the ${material} ground has no texture`, planted)
+  }
+  assert(planted.sand.quads === 0 && planted.dirt.quads > 0, "#205: unexpected ground before painting sand", planted)
+  await brush("surface:sand")
+  await drag([6, 7], [7, 7])
+  await expectMessage("Paint 2 tiles sand")
+  await waitFor("two sand tiles", "window.__zooParkView.terrain().sand.quads === 2")
+  const sanded = await terrain()
+  assert(sanded.grass.quads === planted.grass.quads - 2, "#205: sand did not replace grass", { planted, sanded })
+
   // --- Phone: a touch tap paints one tile ----------------------------------------------------
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 })
@@ -192,7 +209,22 @@ export async function runHabitatDesignAcceptance(context) {
   await cdp.send("Emulation.clearDeviceMetricsOverride")
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false })
 
+  // The finished ground up close, without the design tool or the selection tint (#205).
+  assert(await clickButton("Inspect"), "#205: inspect tool missing")
+  await evaluate("document.querySelector('.window-title button')?.click()")
+  // With nothing inspected, the Park manager panel credits the ground materials.
+  await waitFor("the ground material credits", `(() => {
+    const credits = document.querySelector('.scenery-credits')?.textContent ?? ''
+    return ['procedural-materials', 'procedural.ground.grass', 'procedural.ground.sand', 'procedural.ground.dirt']
+      .every((text) => credits.includes(text))
+  })()`)
+  await key("Home")
+  await settleCamera()
+  await mouse("mouseWheel", await tile(8, 7), { deltaX: 0, deltaY: -900 })
+  await settleCamera()
+  await screenshot("test-results/habitat-design-terrain.png")
+
   console.log(
-    "Habitat design acceptance passed: built a suitable capybara habitat (wading water, deep pool, raised tile, shelter, play boulder) with every requirement met and matching scene tiles and furnishings, saw flooding the gate refused with nothing spent, removed the boulder (enrichment unmet) and recovered, and painted sand by touch on a phone.",
+    "Habitat design acceptance passed: built a suitable capybara habitat (wading water, deep pool, raised tile, shelter, play boulder) with every requirement met and matching scene tiles and furnishings, saw flooding the gate refused with nothing spent, removed the boulder (enrichment unmet) and recovered, saw painted sand replace grass in the textured, credited ground (#205), and painted sand by touch on a phone.",
   )
 }

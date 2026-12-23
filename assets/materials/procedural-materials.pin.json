@@ -1,0 +1,12 @@
+{
+  "release": "procedural-materials",
+  "tarUrl": "https://github.com/moritzbrantner/asset-tooling/releases/download/procedural-materials-v1/procedural-materials.tar",
+  "tarSha256": "2412eb8ecf5f87ecf2e2d8e69cb34750c5c0490eeb4be91d66889faf65a5c42d",
+  "assetToolingCommit": "179a67981fdd3d314c33a28850a2cb4fd897603c",
+  "profile": "gltf-resources-v1",
+  "pieces": {
+    "grass": { "key": "procedural.ground.grass", "variant": "1024" },
+    "sand": { "key": "procedural.ground.sand", "variant": "1024" },
+    "dirt": { "key": "procedural.ground.dirt", "variant": "1024" }
+  }
+}
