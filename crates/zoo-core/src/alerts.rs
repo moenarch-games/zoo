@@ -179,7 +179,7 @@ impl GameState {
             }
         }
         while let Some(current) = queue.pop_front() {
-            for next in self.neighbors(current) {
+            for next in self.adjacent(current) {
                 if let Some(index) = self.index(next.x, next.y)
                     && !reached[index]
                     && self.walkable(mover, next)
@@ -440,7 +440,10 @@ impl GameState {
             let subject = Subject::Habitat(habitat.id);
             let center = Self::habitat_center(habitat);
             let gate_access = self.gate_access_tile(habitat.service_gate);
-            if !self.service_gate_reachable(habitat) {
+            // The depot flood above already answers every gate (#123): paths are undirected,
+            // so a gate reaches the depot exactly when the depot reaches the gate. One search
+            // per habitat per minute here was the largest measured simulation cost.
+            if !gate_access.is_some_and(|access| staff.contains(self, access)) {
                 raise(
                     AlertCode::GateUnreachable,
                     Severity::Critical,

@@ -6,7 +6,7 @@
       "name": "@zoo/web",
       "dependencies": {
         "@moritzbrantner/game-audio": "github:moritzbrantner/game-audio#be7ba8387a479babe0974c3e3612c987117db87f",
-        "@moritzbrantner/three-d-renderer": "github:moritzbrantner/3d-lab#237de181a194874a8136059956d472123a91e888",
+        "@moritzbrantner/three-d-renderer": "github:moritzbrantner/3d-lab#88c13c74b4185b3af6944594f0aefcd24a4ff41d",
         "react": "19.3.1",
         "react-dom": "19.3.1",
       },
@@ -31,7 +31,7 @@
 
     "@moritzbrantner/game-audio": ["@moritzbrantner/game-audio@github:moritzbrantner/game-audio#be7ba83", {}, "moritzbrantner-game-audio-be7ba83", "sha512-vP7LdtfetQ8jzMNYyh/eBxlrCEgyZE8ZYBMUu22xbG8++Z4GX9YebLAP1TlpP/Q59Oj0Ov7ASPXmKUUC65uyaw=="],
 
-    "@moritzbrantner/three-d-renderer": ["@moritzbrantner/three-d-renderer@github:moritzbrantner/3d-lab#237de18", { "dependencies": { "three": "0.187.0" } }, "moritzbrantner-3d-lab-237de18", "sha512-Ou2qKrqa8pMqkKlvnnbwy2PS8j3vwX7wKtAOUFgaO0Q7Ed1Yl9NshIf9jRP9iJ1MisRYAD1ItYTRcxZt75jz9w=="],
+    "@moritzbrantner/three-d-renderer": ["@moritzbrantner/three-d-renderer@github:moritzbrantner/3d-lab#88c13c7", { "dependencies": { "three": "0.187.0" } }, "moritzbrantner-3d-lab-88c13c7", "sha512-1fjeqtgingkyj5aFqEntBABLTz8w+m5S7fSliizRckU4ne+ykpZU2uSr527A7GdkUlcd7+ocBNhVNdwB4FAL2g=="],
 
     "@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@1.2.6", "", { "dependencies": { "@tybys/wasm-util": "^0.10.3" }, "peerDependencies": { "@emnapi/core": "^1.7.1 || 2.0.0-beta.2", "@emnapi/runtime": "^1.7.1 || 2.0.0-beta.2" } }, "sha512-mRyDmEw9/fCDXCGfL1sbgIw/GUK0PVxRW4YwgPN61F3LQ+fSyoBFarJVzgGyhF6kRzEQZ0FejDqm4WLXSeqQmw=="],
 

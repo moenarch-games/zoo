@@ -1161,6 +1161,7 @@ impl GameState {
             } = habitat;
             let mut peers: Vec<Peer> = animals.iter().map(Peer::of).collect();
             let mut stocks = Stocks { food, water };
+            self.work.animal_updates += animals.len() as u64;
             for (index, animal) in animals.iter_mut().enumerate() {
                 animal.step(&world, &peers, &mut stocks, now, &mut events);
                 peers[index] = Peer::of(animal);

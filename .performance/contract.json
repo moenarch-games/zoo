@@ -58,21 +58,50 @@
     {
       "id": "quiescent-park",
       "kind": "idle",
-      "description": "A future idle scenario must prove that an unchanged park avoids unnecessary simulation and presentation work.",
+      "description": "An empty starter park: no guest, animal, staff or task-matching work, and only one trivial arrival search per arriving group (#123).",
       "dimensions": {
-        "simulated_minutes": 0
+        "simulated_minutes": 2880
       },
       "correctnessEvidence": [
-        "unchanged snapshot"
+        "crates/zoo-core/tests/performance_workloads.rs::an_idle_park_does_almost_no_routing_work"
       ],
       "metrics": [
         {
-          "name": "simulation_work",
+          "name": "guest_updates, animal_updates, staff_updates, task_matching_attempts",
           "unit": "operations",
           "direction": "lower",
           "signal": "operation-count",
+          "blocking": true,
+          "notes": "Must stay zero; path_searches is bounded by itinerary_decisions + 1."
+        }
+      ]
+    },
+    {
+      "id": "operating-park-workloads",
+      "kind": "journey",
+      "description": "Generated small (24x20), medium (40x40) and large (64x64, the map maximum) operating parks from crates/zoo-core/src/workload.rs, built through scenario setup rules and the real gate (#123). Large attempts 1,000 guests / 200 animals / 50 staff; it is a stress fixture, not a supported-capacity claim (#248 owns device limits).",
+      "correctnessEvidence": [
+        "repeated runs give byte-identical snapshot, save and work counters",
+        "saving midway and continuing from the loaded save gives the uninterrupted save",
+        "repeated loads of one save start identical bounded collections",
+        "collections stay bounded over two simulated days"
+      ],
+      "metrics": [
+        {
+          "name": "work counters (path_searches, path_nodes_expanded, guest_updates, animal_updates, staff_updates, task_matching_attempts, itinerary_candidates)",
+          "unit": "operations",
+          "direction": "lower",
+          "signal": "operation-count",
+          "blocking": true,
+          "notes": "Small and medium budgets in crates/zoo-core/tests/performance_workloads.rs, run by make test / Verify."
+        },
+        {
+          "name": "native and browser phase timings",
+          "unit": "ms",
+          "direction": "lower",
+          "signal": "wall-clock",
           "blocking": false,
-          "notes": "Instrumentation prerequisite: expose deterministic zero/no-op work counters before enabling a blocking idle budget."
+          "notes": "make perf and the manual Performance workloads workflow; advisory shared-runner/SwiftShader numbers."
         }
       ]
     }

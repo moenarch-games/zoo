@@ -90,7 +90,7 @@ The park calendar is `zoo-core` state too (#118, `crates/zoo-core/src/conditions
 
 Cross-repository dependencies must be pinned to exact accepted revisions. If a required shared contract is unavailable or incompatible, validation should fail closed rather than silently falling back to a second local implementation.
 
-Both `zoo-scene` and the browser renderer consumer pin the accepted `3d-lab` revision. A pin moves only to another reviewed/accepted revision; it must not become a branch-tip dependency.
+Both `zoo-scene` and the browser renderer consumer pin the accepted `3d-lab` revision: the crates pin the `main` commit, and the npm renderer pins the `dist/three-d-renderer` commit built from it (its message names the source commit). A pin moves only to another reviewed/accepted revision; it must not become a branch-tip dependency.
 
 A local substitute is acceptable only when all of the following hold:
 
