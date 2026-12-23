@@ -6,12 +6,23 @@
   ],
   "packageRules": [
     {
-      "description": "3d-lab is one accepted revision: the Cargo crates share types (split pins compile two incompatible copies of three-d-core) and the npm renderer must match the crates zoo-scene computes camera frames with, so all of them move together in one update.",
+      "description": "3d-lab is one accepted revision: the Cargo crates share types (split pins compile two incompatible copies of three-d-core) and the npm renderer must match the crates zoo-scene computes camera frames with. The npm package is pinned to the dist/three-d-renderer commit built from the crates' revision; Renovate follows the default branch and cannot pair the two, so digest moves are made by hand.",
       "matchPackageNames": [
         "three-d-*",
         "@moritzbrantner/three-d-renderer"
       ],
       "groupName": "3d-lab revision"
+    },
+    {
+      "description": "See the 3d-lab rule above: crates and npm renderer move together, by hand.",
+      "matchPackageNames": [
+        "three-d-*",
+        "@moritzbrantner/three-d-renderer"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "enabled": false
     },
     {
       "description": "Crates from one git repository must move together; single-crate digest bumps split the graph across revisions.",

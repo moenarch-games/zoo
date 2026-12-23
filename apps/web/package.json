@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@moritzbrantner/game-audio": "github:moritzbrantner/game-audio#be7ba8387a479babe0974c3e3612c987117db87f",
-    "@moritzbrantner/three-d-renderer": "github:moritzbrantner/3d-lab#237de181a194874a8136059956d472123a91e888",
+    "@moritzbrantner/three-d-renderer": "github:moritzbrantner/3d-lab#88c13c74b4185b3af6944594f0aefcd24a4ff41d",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
