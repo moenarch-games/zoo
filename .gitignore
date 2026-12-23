@@ -8,6 +8,7 @@
 /apps/web/public/zoo-scenery/
 /apps/web/public/zoo-effects/
 /apps/web/public/zoo-animals/
+/apps/web/public/procedural-materials/
 .DS_Store
 
 # Disposable dependencies, builds, and browser evidence.

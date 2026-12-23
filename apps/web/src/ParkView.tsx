@@ -8,7 +8,6 @@ import {
   type RendererWorkObservations,
   type ThreeSceneRenderer,
 } from "@moritzbrantner/three-d-renderer"
-import { renderImportedCharacterInstances } from "@moritzbrantner/three-d-renderer/imported-character"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { loadAnimalKit } from "./animal-kit"
@@ -24,16 +23,19 @@ import {
   buildSceneryNodes,
   buildStaticNodes,
   effectSources,
+  habitatTerrainQuads,
   sceneryKey,
   type EffectSources,
   type PickAnchor,
   type SceneOverlay,
   type Vec3,
 } from "./park-scene"
+import { ParkTerrain, type ParkTerrainState } from "./park-terrain"
 import { perf } from "./perf-phases"
 import { batchNodes } from "./scene-batching"
 import initScene, { ParkCameraBridge } from "./scene-wasm/zoo_scene"
 import { loadSceneryKit, type SceneryKit } from "./scenery-kit"
+import { loadTerrainBundle, loadTerrainKit } from "./terrain-kit"
 
 // Browser adapter for the Zoo park view. It owns pointer/touch/keyboard gesture interpretation
 // and the render loop. Camera policy and picking come from zoo-scene (over 3d-lab camera and
@@ -141,6 +143,8 @@ type ViewDebugHook = {
   /** Scene parts submitted, counting each instance. */
   /** Static nodes whose ID starts with `prefix` (e.g. one decoration's GLB drawables). */
   staticNodeCount: (prefix: string) => number
+  /** The textured habitat ground (#205): faces per ground material, and whether it has a texture. */
+  terrain: () => ParkTerrainState | null
   nodeCount: () => number
   /** Renderer objects submitted: individual nodes plus one per instance batch. */
   drawCount: () => number
@@ -256,6 +260,9 @@ export default function ParkView(props: Props) {
     let drawCount = 0
     let staticKey: { snapshot: Snapshot; overlay: SceneOverlay } | null = null
     let staticGeneration = 0
+    let terrain: ParkTerrain | null = null
+    // The renderer keeps its imported roots (terrain, animals) until it is handed a new set.
+    let rootsChanged = true
     let staticBatches: RendererInstanceBatch[] = []
     let staticNodes: RendererSceneNode[] = []
     let scenery: { key: string; batches: RendererInstanceBatch[] } | null = null
@@ -364,6 +371,8 @@ export default function ParkView(props: Props) {
       // release the GPU copies it made of them.
       animals?.dispose()
       animals = null
+      terrain?.dispose()
+      terrain = null
       renderer.dispose()
       renderer = null
       work = null
@@ -463,6 +472,7 @@ export default function ParkView(props: Props) {
               (staticNodes = buildStaticNodes(current.snapshot, current.overlay, kit)),
               String(staticGeneration),
             )
+            terrain?.update(habitatTerrainQuads(current.snapshot))
             sources = effectSources(current.snapshot)
             const key = sceneryKey(current.snapshot)
             if (scenery?.key !== key) {
@@ -522,14 +532,22 @@ export default function ParkView(props: Props) {
                 pixelHeight: Math.hypot(top.x - base.x, top.y - base.y),
               }
             }
-            const changed = animals.update(frame.animals, animate ? dt : 0, {
+            const animalsChanged = animals.update(frame.animals, animate ? dt : 0, {
               still: reducedMotion.matches,
               visibility,
             })
-            if (changed) {
-              // Hands the renderer the new set of character roots; `render` below draws them.
-              renderImportedCharacterInstances(renderer, { camera, instances: animals.instances() })
-            }
+            rootsChanged ||= animalsChanged
+          }
+          if (rootsChanged) {
+            rootsChanged = false
+            // Hands the renderer the new set of roots; `render` below draws them.
+            renderer.renderImportedRoots({
+              camera,
+              roots: [
+                ...(terrain ? [terrain.root] : []),
+                ...(animals?.instances() ?? []).map((instance) => instance.root),
+              ],
+            })
           }
           const startedRender = performance.now()
           work = renderer.render({
@@ -1031,6 +1049,7 @@ export default function ParkView(props: Props) {
             reducedMotion: reducedMotion.matches,
             liveAtlases: work?.liveEffectAtlasCount ?? 0,
           },
+        terrain: () => terrain?.state ?? null,
         environment: () => environment ?? null,
         animals: () =>
           animals && animalHeights
@@ -1044,6 +1063,12 @@ export default function ParkView(props: Props) {
       failClosed(new Error("WebGL context lost"))
     }
 
+    const terrainFailed = (error: unknown): never => {
+      throw new Error(
+        `Zoo ground materials failed to load (${error instanceof Error ? error.message : String(error)})`,
+      )
+    }
+
     // The scenery pieces are required content: a missing or mismatched asset fails the view closed.
     // The particle effects are cosmetic: without them the park still plays, so a load failure only
     // warns and the view runs effect-free. The animated animals (#112) fall back to the readable
@@ -1055,6 +1080,8 @@ export default function ParkView(props: Props) {
           `Zoo scenery assets failed to load (${error instanceof Error ? error.message : String(error)})`,
         )
       }),
+      // So are the ground materials (#205); they are decoded once this mount's renderer exists.
+      loadTerrainBundle().catch(terrainFailed),
       loadEffectsKit().catch((error: unknown) => {
         console.warn("Zoo particle effects failed to load; running without them", error)
         return null
@@ -1065,7 +1092,7 @@ export default function ParkView(props: Props) {
         return null
       }),
     ])
-      .then(([, loaded, effectsKit, animalKit]) => {
+      .then(async ([, loaded, , effectsKit, animalKit]) => {
         if (disposed) {
           animalKit?.dispose()
           return
@@ -1093,6 +1120,12 @@ export default function ParkView(props: Props) {
         })
         lifetime.mounts += 1
         window.__zooRendererLifetime = lifetime
+        const terrainKit = await loadTerrainKit(renderer).catch(terrainFailed)
+        if (disposed) {
+          terrainKit.dispose()
+          return
+        }
+        terrain = new ParkTerrain(terrainKit)
         resizeObserver.observe(container)
         resize()
         canvas.addEventListener("pointerdown", onPointerDown)

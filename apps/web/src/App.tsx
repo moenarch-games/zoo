@@ -112,6 +112,7 @@ import {
 } from "./scenery-manifest"
 import { StaffPanel, type StaffCommands } from "./StaffPanel"
 import { StandActions, StandRows } from "./StandPanel"
+import { loadTerrainManifest, TERRAIN_MATERIALS, type TerrainManifest } from "./terrain-manifest"
 import { type LoadCheck, useParkLibrary } from "./use-park-library"
 import { HabitatUtilitiesPanel, UtilityPlantActions, UtilityPlantRows } from "./UtilityPanel"
 import init, { scenario_catalog_json, ZooGame } from "./wasm/zoo_core"
@@ -4524,6 +4525,7 @@ const EFFECT_LABELS: Record<EffectPiece, string> = {
 function SceneryCredits() {
   const [manifest, setManifest] = useState<SceneryManifest | null>(null)
   const [effects, setEffects] = useState<EffectsManifest | null>(null)
+  const [ground, setGround] = useState<TerrainManifest | null>(null)
   useEffect(() => {
     let cancelled = false
     // A failed load is reported by the park view, which cannot render without the scenery.
@@ -4533,6 +4535,10 @@ function SceneryCredits() {
     )
     loadEffectsManifest().then(
       (loaded) => !cancelled && setEffects(loaded),
+      () => undefined,
+    )
+    loadTerrainManifest().then(
+      (loaded) => !cancelled && setGround(loaded),
       () => undefined,
     )
     return () => {
@@ -4584,6 +4590,40 @@ function SceneryCredits() {
           </Fragment>
         ))}
       </div>
+      {ground && (
+        <>
+          <p>
+            Habitat grass, sand and bare earth come from the asset-tooling{" "}
+            <a
+              href={`https://github.com/moritzbrantner/asset-tooling/releases/tag/${ground.release}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {ground.release}
+            </a>{" "}
+            release.
+          </p>
+          <p>
+            Provenance: generated from seeded presets by {ground.generator.name} version{" "}
+            {ground.generator.version}, without third-party images.
+          </p>
+          <div className="finance-grid">
+            <span>Release tar</span>
+            <code title={ground.tarSha256}>{ground.tarSha256.slice(0, 12)}</code>
+            {TERRAIN_MATERIALS.map((material) => (
+              <Fragment key={material}>
+                <span>
+                  {ground.pieces[material].label} · {ground.pieces[material].key}/
+                  {ground.pieces[material].variant}
+                </span>
+                <code title={ground.pieces[material].sceneSha256}>
+                  {ground.pieces[material].sceneSha256.slice(0, 12)}
+                </code>
+              </Fragment>
+            ))}
+          </div>
+        </>
+      )}
       {effects && (
         <>
           <p>

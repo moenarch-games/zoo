@@ -33,6 +33,14 @@
         "digest"
       ],
       "groupName": "git-pinned crate revisions"
+    },
+    {
+      "description": "three must stay the exact version @moritzbrantner/three-d-renderer depends on, so the bundle holds one copy; move it by hand with the 3d-lab revision.",
+      "matchPackageNames": [
+        "three",
+        "@types/three"
+      ],
+      "enabled": false
     }
   ],
   "platformAutomerge": true
