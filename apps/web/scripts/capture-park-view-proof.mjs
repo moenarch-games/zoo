@@ -23,6 +23,7 @@ import {runFinancesAcceptance} from "./finances-proof.mjs"
 import {runEducationAcceptance} from "./education-proof.mjs"
 import {runConditionsAcceptance} from "./conditions-proof.mjs"
 import {runHabitatShapesAcceptance} from "./habitat-shapes-proof.mjs"
+import {runFenceJunctionsAcceptance} from "./fence-junctions-proof.mjs"
 import {enterNewPark, runParkLibraryAcceptance} from "./park-library-proof.mjs"
 import {runRendererLifetimeAcceptance} from "./renderer-lifetime-proof.mjs"
 import {runSessionRecorderAcceptance} from "./session-recorder-proof.mjs"
@@ -526,6 +527,9 @@ try {
 
   // #95 non-rectangular habitats: draw an L outline, inspect, move its gate, reshape, cancel, undo.
   await runHabitatShapesAcceptance({cdp, evaluate, assert, sleep, previewUrl, project, tile, clickButton, mouse, key, frame, screenshot})
+
+  // #258 fence junctions: four habitats meet in a cross, with tees, corners and the park wall.
+  await runFenceJunctionsAcceptance({cdp, evaluate, assert, sleep, previewUrl, tile, clickButton, mouse, key, frame, screenshot})
 
   // #96 individual animals and #141 watch/follow: watch, follow through orbit, distinct second
   // animal, inspect, rename, locate, reload, follow a walker, phone tap and touch stop.

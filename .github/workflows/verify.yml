@@ -104,6 +104,7 @@ jobs:
             apps/web/test-results/session-recovery-*.png
             apps/web/test-results/management-*.png
             apps/web/test-results/habitat-design-*.png
+            apps/web/test-results/fence-junctions-*.png
             apps/web/test-results/land-*.png
             apps/web/test-results/stands-*.png
             apps/web/test-results/visits-*.png
