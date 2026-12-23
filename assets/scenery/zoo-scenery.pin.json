@@ -11,6 +11,16 @@
     "bush-round": { "key": "bush.mesh", "variant": "round" },
     "grass-tuft": { "key": "grass.mesh", "variant": "tuft" },
     "rock-round": { "key": "rock.mesh", "variant": "round" },
-    "rock-boulder": { "key": "rock.mesh", "variant": "boulder" }
+    "rock-boulder": { "key": "rock.mesh", "variant": "boulder" },
+    "fence-wood": { "key": "fence.mesh", "variant": "wood" },
+    "fence-steel": { "key": "fence.mesh", "variant": "steel" },
+    "fence-boundary": { "key": "fence.mesh", "variant": "boundary" },
+    "gate-service": { "key": "gate.mesh", "variant": "service" },
+    "bench-park": { "key": "bench.mesh", "variant": "park" },
+    "sign-education": { "key": "sign.mesh", "variant": "education" },
+    "sign-post": { "key": "sign.mesh", "variant": "post" },
+    "pond-edge": { "key": "pond.mesh", "variant": "edge" },
+    "pond-corner": { "key": "pond.mesh", "variant": "corner" },
+    "pond-reeds": { "key": "pond.mesh", "variant": "reeds" }
   }
 }

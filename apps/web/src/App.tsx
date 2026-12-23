@@ -4502,6 +4502,16 @@ const SCENERY_LABELS: Record<SceneryPiece, string> = {
   "grass-tuft": "Grass tuft",
   "rock-round": "Rock",
   "rock-boulder": "Boulder",
+  "fence-wood": "Wooden fence",
+  "fence-steel": "Steel fence",
+  "fence-boundary": "Park wall",
+  "gate-service": "Service gate",
+  "bench-park": "Bench",
+  "sign-education": "Education sign",
+  "sign-post": "Signpost",
+  "pond-edge": "Pond rim",
+  "pond-corner": "Pond corner",
+  "pond-reeds": "Reeds",
 }
 
 const EFFECT_LABELS: Record<EffectPiece, string> = {
