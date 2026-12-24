@@ -9,12 +9,11 @@
 // three-day-old #8 is about to grow into a juvenile. The player picks the expecting mother in
 // the 3D park and reads her pregnancy, runs the park at 4× through dawn, sees the baby born and
 // the older baby grow, opens the newborn from its mother's offspring list, and turns on birth
-// control for the habitat. Babies and juveniles are drawn as smaller adult models, labelled
+// control for the habitat. Young capybaras are drawn as smaller adult models, labelled
 // provisional. Every stage, relation and reason comes from zoo-core's snapshot.
 
-import { readFileSync, writeFileSync } from "node:fs"
+import { openFixturePark } from "./open-fixture-park.mjs"
 
-const MENU = `[aria-label="Park menu"][role="dialog"]`
 const FAMILY = `.animal-card section[aria-label="Family"]`
 const FIXTURE = new URL("../../../crates/zoo-core/tests/fixtures/family-lifecycle-park.json", import.meta.url)
 
@@ -49,44 +48,11 @@ export async function runFamilyLifecycleAcceptance(context) {
   const scales = () => evaluate(`window.__zooParkView?.animals?.()?.scales ?? null`)
 
   // --- Open the family park through the real import ------------------------------------------
-  await cdp.send("Emulation.clearDeviceMetricsOverride")
-  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false })
-  const name = "family-lifecycle"
-  const path = `${process.cwd()}/test-results/${name}.zoo-save.json`
-  writeFileSync(path, readFileSync(FIXTURE, "utf8"))
-  assert(await clickButton("Park menu"), "#110: park menu control missing")
-  await waitFor("the park menu", `Boolean(document.querySelector('${MENU}'))`, 30)
-  await evaluate(`[...document.querySelectorAll('${MENU} button')].find((b) => b.textContent.startsWith('Load park'))?.click()`)
-  await sleep(150)
-  const { root } = await cdp.send("DOM.getDocument", { depth: -1 })
-  const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: 'input[type="file"]' })
-  assert(nodeId, "#110: the park file input is missing")
-  await cdp.send("DOM.setFileInputFiles", { nodeId, files: [path] })
-  await waitFor(
-    "the import",
-    `[...document.querySelectorAll('.library-slots > li')].some((item) => item.dataset.slot === ${JSON.stringify(name)})`,
-    60,
-  )
-  // Load the imported slot (confirming the discard of the open park) until the family park is the
-  // one zoo-core runs: a click made while the library is still re-rendering can be lost.
-  const opened = `(() => { const view = JSON.parse(window.__zooSimulation.snapshotJson() ?? 'null'); return view?.animals?.some((a) => a.id === 7 && a.family?.pregnancy) ?? false })()`
-  for (let attempt = 0; attempt < 20 && !(await evaluate(opened)); attempt += 1) {
-    if (!(await evaluate(`Boolean(document.querySelector('${MENU}'))`))) {
-      await clickButton("Park menu")
-      await sleep(150)
-    }
-    await evaluate(`(() => {
-      const item = [...document.querySelectorAll('.library-slots > li')].find((entry) => entry.dataset.slot === ${JSON.stringify(name)})
-      ;[...(item?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'Load')?.click()
-    })()`)
-    await sleep(200)
-    await evaluate(`[...document.querySelectorAll('${MENU} button')].find((b) => b.textContent === 'Discard changes')?.click()`)
-    await sleep(300)
-  }
-  await waitFor("the family park", opened, 50)
-  await waitFor("the renderer", `Boolean(window.__zooParkView?.ready && window.__zooParkView.camera())`, 200)
-  assert(await clickButton("Ⅱ"), "#110: pause control missing")
-  await frame()
+  await openFixturePark(context, {
+    name: "family-lifecycle",
+    fixture: FIXTURE,
+    opened: `view.animals.some((a) => a.id === 7 && a.family?.pregnancy)`,
+  })
 
   // --- Before dawn: #7 is expecting, #8 is a baby drawn small ---------------------------------
   const mother = await animal(7)

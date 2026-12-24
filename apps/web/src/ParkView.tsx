@@ -14,6 +14,7 @@ import { loadAnimalKit } from "./animal-kit"
 import type { DisplaySettings } from "./ConditionsPanel"
 import { loadEffectsKit } from "./effects-kit"
 import type { Point, Snapshot } from "./game-types"
+import { YOUNG_CHARACTERS } from "./life-stage"
 import { ParkAnimals, type AnimalVisibility, type ParkAnimalsState } from "./park-animals"
 import { ParkEffects, type ParkEffectsState } from "./park-effects"
 import { DAY_BACKGROUND, parkEnvironment } from "./park-lighting"
@@ -518,7 +519,7 @@ export default function ParkView(props: Props) {
             const heights = animalHeights
             const project = createWorldProjector(camera, viewport)
             const visibility: AnimalVisibility = (pose) => {
-              const height = (heights.get(pose.species) ?? 1) * ANIMAL_SCALE * pose.scale
+              const height = (heights.get(pose.character) ?? 1) * ANIMAL_SCALE * pose.scale
               const base = project([pose.x, pose.lift, pose.z])
               const top = project([pose.x, pose.lift + height, pose.z])
               const inside = (point: typeof base) =>
@@ -1053,7 +1054,13 @@ export default function ParkView(props: Props) {
         environment: () => environment ?? null,
         animals: () =>
           animals && animalHeights
-            ? { loaded: true, species: [...animalHeights.keys()], ...animals.state }
+            ? {
+                loaded: true,
+                species: [...animalHeights.keys()].filter(
+                  (name) => !YOUNG_CHARACTERS.includes(name),
+                ),
+                ...animals.state,
+              }
             : { loaded: false, error: animalError },
       }
     }

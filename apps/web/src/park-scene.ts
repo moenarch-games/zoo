@@ -24,7 +24,7 @@ import type {
   WorkZoneEvaluation,
   ZoneBounds,
 } from "./game-types"
-import { PROVISIONAL_STAGE_SCALE } from "./life-stage"
+import { STAGE_SIZE, stageArt } from "./life-stage"
 import { OVERLAY_COLORS } from "./overlay-colors"
 import type { SceneryKit } from "./scenery-kit"
 import { SCENERY_PIECES, type SceneryPiece } from "./scenery-manifest"
@@ -94,8 +94,8 @@ export type SceneFrameInput = {
   animate: boolean
   resolveActor: ActorResolver
   /**
-   * Full-size height in metres of each loaded `zoo-animals` character, keyed by the species'
-   * presentation `asset_ref` (#112). Null when the characters failed to load: the animals then
+   * Full-size height in metres of each loaded `zoo-animals` character, keyed by its character
+   * name (#112, `stageArt`). Null when the characters failed to load: the animals then
    * fall back to the readable low-poly figures.
    */
   animalHeights: ReadonlyMap<string, number> | null
@@ -110,15 +110,15 @@ export type AnimalClip = "idle" | "walk" | "feed" | "rest"
 /** One animal presented by an imported `zoo-animals` character. */
 export type AnimalPose = {
   id: number
-  /** The species' presentation `asset_ref`. */
-  species: SpeciesKey
+  /** The `zoo-animals` character that draws its species and life stage (life-stage.ts). */
+  character: string
   x: number
   z: number
   lift: number
   /** Yaw (about +y, 0 facing +z) of the animal's presented travel; null keeps its last facing. */
   heading: number | null
   clip: AnimalClip
-  /** Provisional life-stage scale (#110): babies and juveniles draw a smaller adult model. */
+  /** Below 1 for a young animal without its own model: a smaller adult stands in (#110). */
   scale: number
   /** Cosmetic seed: desynchronizes clip phases between animals. */
   seed: number
@@ -1939,10 +1939,10 @@ function animalNodes(animals: Animal[], input: SceneFrameInput, presence: Presen
     const goalZ = animal.y + 0.5 + slotZ
     const [x, z] = input.resolveActor(`animal:${animal.id}`, goalX, goalZ)
     const lift = standingLift(cells, x, z)
-    const stageScale = PROVISIONAL_STAGE_SCALE[animal.life_stage]
-    const size = (ANIMAL_SHADOW_SIZE[animal.species] ?? 0.22) * stageScale
+    const size = (ANIMAL_SHADOW_SIZE[animal.species] ?? 0.22) * STAGE_SIZE[animal.life_stage]
     nodes.push(blobShadow(`animal:${animal.id}:shadow`, x, z, size, 0.22, lift))
-    const height = input.animalHeights?.get(animal.species)
+    const { character, scale } = stageArt(animal.species, animal.life_stage)
+    const height = input.animalHeights?.get(character)
     let pickHeight = ANIMAL_PICK_HEIGHT[animal.species] ?? 0.25
     let pickRadius = size + 0.1
     if (height !== undefined) {
@@ -1957,17 +1957,17 @@ function animalNodes(animals: Animal[], input: SceneFrameInput, presence: Presen
       }
       poses.push({
         id: animal.id,
-        species: animal.species,
+        character,
         x,
         z,
         lift,
         heading,
         clip: animalClip(animal),
-        scale: stageScale,
+        scale,
         seed: animal.cosmetic_seed,
       })
-      pickHeight = height * ANIMAL_SCALE * stageScale * 0.55
-      pickRadius = Math.max(pickRadius, height * ANIMAL_SCALE * stageScale * 0.45)
+      pickHeight = height * ANIMAL_SCALE * scale * 0.55
+      pickRadius = Math.max(pickRadius, height * ANIMAL_SCALE * scale * 0.45)
     } else {
       const phase = animal.animation_phase * 0.37 + animal.id
       const wander = input.animate ? Math.sin(input.timeSeconds * 0.35 + phase) * 0.8 : 0
