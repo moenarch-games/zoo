@@ -13,6 +13,8 @@ const STEP_MARGIN = 1.2
 const FIRST_MINUTE_SECONDS = 0.25
 /** A bigger jump of the clock is another park, not the simulation running. */
 const LONGEST_ADVANCE_MINUTES = 30
+/** A slower minute is a device that slept or a tab that was hidden, not the simulation's speed. */
+const LONGEST_MINUTE_SECONDS = 5
 /** How far one advance moves the estimate: at a low frame rate single gaps vary widely. */
 const LEARNING = 0.3
 const MINUTES_PER_DAY = 24 * 60
@@ -35,8 +37,9 @@ export function observeMinutes(clock: MinuteClock, minuteOfDay: number, dt: numb
   }
   if (clock.minuteOfDay !== null && clock.sinceAdvance > 0) {
     const advanced = (minuteOfDay - clock.minuteOfDay + MINUTES_PER_DAY) % MINUTES_PER_DAY
-    if (advanced <= LONGEST_ADVANCE_MINUTES) {
-      clock.seconds += (clock.sinceAdvance / advanced - clock.seconds) * LEARNING
+    const observed = clock.sinceAdvance / advanced
+    if (advanced <= LONGEST_ADVANCE_MINUTES && observed <= LONGEST_MINUTE_SECONDS) {
+      clock.seconds += (observed - clock.seconds) * LEARNING
     }
   }
   clock.minuteOfDay = minuteOfDay
