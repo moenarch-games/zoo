@@ -335,7 +335,8 @@ fn plaza_decorations_never_comfort_guests_but_a_blueprint_bench_does() {
             });
             ok(game.place_blueprint(document.to_string(), 9, 6, 0));
         }
-        for _ in 0..80 {
+        // Long enough to stop while guests are about, not in a lull between two groups.
+        for _ in 0..60 {
             game.tick(5);
             // Everyone in the park is tired, so a bench on their way gets used.
             let mut save = json(&game.save_json());
