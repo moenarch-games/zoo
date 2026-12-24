@@ -1835,6 +1835,8 @@ export type DecorationPiece = {
   /** The asset-tooling `zoo-scenery` piece drawn for it. */
   asset: string
   functional: "none"
+  /** Present on pieces open to walk through, which may stand over a path (#252). */
+  spans_path?: true
   build_cents: number
 }
 
@@ -1864,6 +1866,8 @@ export type DecorationCatalog = {
     max_side: number
     max_items: number
     max_bytes: number
+    /** Facility keys a blueprint carries: the benches, bins and signs guests use (#252). */
+    furnishings: string[]
   }
 }
 
@@ -1872,6 +1876,8 @@ export type BlueprintCapture = {
   ok: boolean
   message: string
   blueprint: Record<string, unknown> | null
+  /** Buildings in the rectangle a blueprint does not carry, such as stands and toilets. */
+  left_out: number
 }
 
 export type BlueprintSummary = {
@@ -1882,4 +1888,5 @@ export type BlueprintSummary = {
   paths: number
   decorations: number
   habitat_objects: number
+  furnishings: number
 }

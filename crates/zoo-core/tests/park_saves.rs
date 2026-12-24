@@ -35,6 +35,7 @@ const FIXTURE_V29: &str = "tests/fixtures/save-v29.json";
 const FIXTURE_V30: &str = "tests/fixtures/save-v30.json";
 const FIXTURE_V31: &str = "tests/fixtures/save-v31.json";
 const FIXTURE_V32: &str = "tests/fixtures/save-v32.json";
+const FIXTURE_V33: &str = "tests/fixtures/save-v33.json";
 
 /// Undoes the schema 9 catalog change (#97) on a catalog document: the basic shelter's price
 /// becomes the flat shelter price again and environment content disappears.
@@ -119,7 +120,13 @@ fn decorations_removed(value: &mut Value) {
     let park = value["park"].as_object_mut().unwrap();
     assert_eq!(park.remove("decorations").unwrap(), serde_json::json!([]));
     assert_eq!(park.remove("next_decoration_id").unwrap(), 1);
-    let built_in: Value = serde_json::from_str(include_str!("../content/catalog.json")).unwrap();
+    let mut built_in: Value =
+        serde_json::from_str(include_str!("../content/catalog.json")).unwrap();
+    // The later plaza migration was undone first, so only the natural pieces are left.
+    built_in["decorations"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|piece| piece["theme"] == "natural_savanna");
     let content = value["content"].as_object_mut().unwrap();
     assert_eq!(
         content.remove("decorations").unwrap(),
@@ -170,9 +177,21 @@ fn life_rules_removed(value: &mut Value) {
     value["schema_version"] = 30.into();
 }
 
+/// Undoes the schema 32 → 33 migration (#252) on a document saved straight after loading: the
+/// catalog loses the built-in visitor plaza pieces it gained.
+fn visitor_plaza_removed(value: &mut Value) {
+    if let Some(pieces) = value["content"]["decorations"].as_array_mut() {
+        let before = pieces.len();
+        pieces.retain(|piece| piece["theme"] != "visitor_plaza");
+        assert_eq!(before - pieces.len(), 8, "the built-in plaza pieces");
+    }
+    value["schema_version"] = 32.into();
+}
+
 /// Undoes the schema 31 → 32 migration (#114) on a document saved straight after loading: the
 /// park loses its empty research and every ledger its zero research line.
 fn research_removed(value: &mut Value) {
+    visitor_plaza_removed(value);
     let park = value["park"].as_object_mut().unwrap();
     assert_eq!(park.remove("research").unwrap(), Value::Null);
     let remove_line = |ledger: &mut Value| {
@@ -1988,7 +2007,7 @@ fn the_schema_v22_fixture_migrates_to_parks_without_decorations() {
             .as_array()
             .unwrap()
             .len(),
-        7
+        15
     );
     game.tick(60);
 }
@@ -2008,6 +2027,7 @@ fn current_fixture_park() -> ZooGame {
         })
         .expect("a grass tile takes a decoration");
     ok(game.place_decoration("tree_acacia".to_owned(), x, y, 1, -1, 3));
+    ok(arch_over_a_path(&mut game));
     let janitor = json(&game.snapshot_json())["animal_care_depot"]["janitors"][0]["id"]
         .as_u64()
         .unwrap() as u32;
@@ -2312,6 +2332,56 @@ fn the_schema_v31_fixture_migrates_without_research() {
     assert!(json(&game.snapshot_json()).get("research").is_none());
 }
 
+/// Schema 32 parks offered the seven natural pieces (#252): they gain the visitor plaza ones,
+/// keep every decoration and can place an entrance arch; a catalog without decorations still
+/// offers none.
+#[test]
+fn the_schema_v32_fixture_migrates_to_the_visitor_plaza() {
+    let fixture = std::fs::read_to_string(FIXTURE_V32).unwrap();
+    let original = json(&fixture);
+    let mut game = ZooGame::new();
+    ok(game.load_save(&fixture));
+    let saved = json(&game.save_json());
+    let mut unchanged = saved.clone();
+    visitor_plaza_removed(&mut unchanged);
+    assert_eq!(unchanged, original, "migration changes nothing else");
+    let mut again = ZooGame::new();
+    ok(again.load_save(&game.save_json()));
+    assert_eq!(json(&again.save_json()), saved, "a fixed point");
+    ok(arch_over_a_path(&mut game));
+    let mut bare = original;
+    bare["content"]["decorations"] = serde_json::json!([]);
+    bare["park"]["decorations"] = serde_json::json!([]);
+    ok(game.load_save(&bare.to_string()));
+    let view = json(&game.snapshot_json());
+    assert_eq!(
+        view["decoration_catalog"]["pieces"],
+        serde_json::json!([]),
+        "a catalog without decorations keeps offering none"
+    );
+}
+
+/// Stands an entrance arch over the first path tile that takes one.
+fn arch_over_a_path(game: &mut ZooGame) -> String {
+    let view = json(&game.snapshot_json());
+    let (x, y) = view["tiles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|tile| tile["kind"] == "path")
+        .map(|tile| {
+            (
+                tile["x"].as_u64().unwrap() as u32,
+                tile["y"].as_u64().unwrap() as u32,
+            )
+        })
+        .find(|&(x, y)| {
+            parse_ok(&game.evaluate_decoration("entrance_arch".to_owned(), x, y, 0, 0, 2))
+        })
+        .expect("a path tile takes an arch");
+    game.place_decoration("entrance_arch".to_owned(), x, y, 0, 0, 2)
+}
+
 /// A schema 31 challenge park keeps its ruleset and unlocks and gains no research tree, so a
 /// migration never locks or resets anything it could already do.
 #[test]
@@ -2355,13 +2425,17 @@ fn the_current_schema_fixture_still_loads_unchanged() {
     if std::env::var_os("ZOO_WRITE_SAVE_FIXTURE").is_some() {
         let value = json(&current_fixture_park().save_json());
         std::fs::write(
-            FIXTURE_V32,
+            FIXTURE_V33,
             serde_json::to_string_pretty(&value).unwrap() + "\n",
         )
         .unwrap();
     }
-    let fixture = std::fs::read_to_string(FIXTURE_V32).unwrap();
+    let fixture = std::fs::read_to_string(FIXTURE_V33).unwrap();
     let saved = json(&fixture);
+    assert_eq!(
+        saved["park"]["decorations"][1]["key"], "entrance_arch",
+        "the fixture holds an arch over a path (#252)"
+    );
     assert_eq!(
         saved["park"]["life_rules"],
         serde_json::json!({"aging": true, "breeding": false, "natural_passing": true}),

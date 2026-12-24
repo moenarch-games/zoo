@@ -1,7 +1,7 @@
 {
   "release": "zoo-scenery",
-  "tarUrl": "https://github.com/moritzbrantner/asset-tooling/releases/download/zoo-scenery-v3/zoo-scenery.tar",
-  "tarSha256": "e9214254eea76c596bfef1d750b7f11b7f433c82d48aca494c0046623e7c6ece",
+  "tarUrl": "https://github.com/moritzbrantner/asset-tooling/releases/download/zoo-scenery-v4/zoo-scenery.tar",
+  "tarSha256": "9292d86e9128e54ccba242681f7a59a510ea6206d1d8a7ec67abf27dec2d303a",
   "assetToolingCommit": "179a67981fdd3d314c33a28850a2cb4fd897603c",
   "profile": "static-glb-png-v1",
   "pieces": {
@@ -31,6 +31,14 @@
     "bench-park": { "key": "bench.mesh", "variant": "park" },
     "sign-education": { "key": "sign.mesh", "variant": "education" },
     "sign-post": { "key": "sign.mesh", "variant": "post" },
+    "arch-entrance": { "key": "arch.mesh", "variant": "entrance" },
+    "frontage-wall": { "key": "frontage.mesh", "variant": "wall" },
+    "frontage-corner": { "key": "frontage.mesh", "variant": "corner" },
+    "frontage-ticket": { "key": "frontage.mesh", "variant": "ticket" },
+    "frontage-kiosk": { "key": "frontage.mesh", "variant": "kiosk" },
+    "planter-small": { "key": "planter.mesh", "variant": "small" },
+    "planter-large": { "key": "planter.mesh", "variant": "large" },
+    "bin-park": { "key": "bin.mesh", "variant": "park" },
     "pond-edge": { "key": "pond.mesh", "variant": "edge" },
     "pond-corner": { "key": "pond.mesh", "variant": "corner" },
     "pond-reeds": { "key": "pond.mesh", "variant": "reeds" }

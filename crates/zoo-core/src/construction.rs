@@ -538,7 +538,7 @@ impl GameState {
                         && self.guests.iter().any(|g| g.x == tile.x && g.y == tile.y))
                     .then_some("A guest is standing on that path tile")
                 }
-                Some(TileKind::Grass) if self.decoration_at(tile).is_some() => {
+                Some(TileKind::Grass) if self.decoration_obstructs(tile) => {
                     Some("A decoration blocks the path; delete it first")
                 }
                 Some(TileKind::Grass) => {
@@ -696,9 +696,9 @@ impl GameState {
         else {
             return reject("Unknown concession type".to_owned());
         };
-        if ConcessionKind::parse(&definition.service).is_none() {
+        let Some(kind) = ConcessionKind::parse(&definition.service) else {
             return reject("Unknown concession type".to_owned());
-        }
+        };
         if !self.facility_unlocked(&definition.key) {
             return reject(self.locked_reason(false, &definition.key, &definition.label));
         }
@@ -710,47 +710,19 @@ impl GameState {
                 definition.build_cost_cents,
             );
         }
-        match self.tile(x, y) {
-            None => return reject("That tile is outside the park".to_owned()),
-            Some(TileKind::Concession(id)) => {
-                let Some(existing) = self.concessions.iter().find(|stand| stand.id == id) else {
-                    return reject("The concession tile is inconsistent".to_owned());
-                };
-                if existing.definition.key == definition.key {
-                    return ConstructionPreview::unchanged(
-                        "facility",
-                        format!("{} already stands here", definition.label),
-                    );
-                }
-                return reject(
-                    "A different concession stand already occupies that tile".to_owned(),
-                );
-            }
-            Some(TileKind::Path(_) | TileKind::Entrance) => {
-                return reject("Build the stand on grass beside the path".to_owned());
-            }
-            Some(TileKind::Water) => return reject("Water covers that tile".to_owned()),
-            Some(TileKind::Habitat(_)) => return reject("A habitat occupies that tile".to_owned()),
-            Some(TileKind::AnimalCareDepot) => {
-                return reject("The central animal-care depot occupies that tile".to_owned());
-            }
-            Some(TileKind::Grass) => {
-                if let Some(problem) = self.decoration_blocks(Position { x, y }) {
-                    return reject(problem);
-                }
-            }
-        }
         let position = Position { x, y };
-        if let Some(habitat_id) = self.service_gate_owner(position) {
-            return reject(gate_access_message(habitat_id));
+        if self
+            .concessions
+            .iter()
+            .any(|stand| (stand.x, stand.y) == (x, y) && stand.definition.key == definition.key)
+        {
+            return ConstructionPreview::unchanged(
+                "facility",
+                format!("{} already stands here", definition.label),
+            );
         }
-        let kind = ConcessionKind::parse(&definition.service).expect("checked concession kind");
-        if !self.touches_required_path(position, kind) {
-            return reject(if kind.is_utility() {
-                format!("{} must touch a path mechanics can walk", definition.label)
-            } else {
-                "Concession stands must touch a public guest path".to_owned()
-            });
+        if let Some(problem) = self.facility_site_problem(position, kind, &definition.label, &[]) {
+            return reject(problem);
         }
         let cost = definition.build_cost_cents;
         if self.cash_cents < cost {
@@ -768,16 +740,65 @@ impl GameState {
         )
     }
 
+    /// Why a facility cannot stand on `position`. `planned_paths` are the paths the same
+    /// transaction lays first, so a blueprint's bench may stand beside its own new path.
+    pub(crate) fn facility_site_problem(
+        &self,
+        position: Position,
+        kind: ConcessionKind,
+        label: &str,
+        planned_paths: &[(Position, PathAccess)],
+    ) -> Option<String> {
+        match self.tile(position.x, position.y) {
+            None => return Some("That tile is outside the park".to_owned()),
+            Some(TileKind::Concession(_)) => {
+                return Some("Another facility already occupies that tile".to_owned());
+            }
+            Some(TileKind::Path(_) | TileKind::Entrance) => {
+                return Some("Build the stand on grass beside the path".to_owned());
+            }
+            Some(TileKind::Water) => return Some("Water covers that tile".to_owned()),
+            Some(TileKind::Habitat(_)) => return Some("A habitat occupies that tile".to_owned()),
+            Some(TileKind::AnimalCareDepot) => {
+                return Some("The central animal-care depot occupies that tile".to_owned());
+            }
+            Some(TileKind::Grass) => {
+                if let Some(problem) = self.decoration_blocks(position) {
+                    return Some(problem);
+                }
+            }
+        }
+        if let Some(habitat_id) = self.service_gate_owner(position) {
+            return Some(gate_access_message(habitat_id));
+        }
+        if self.touches_required_path(position, kind, planned_paths) {
+            return None;
+        }
+        Some(if kind.is_utility() {
+            format!("{label} must touch a path mechanics can walk")
+        } else {
+            "Concession stands must touch a public guest path".to_owned()
+        })
+    }
+
     /// Guest facilities need a public path; utility plants only a staff-walkable one (#113).
-    fn touches_required_path(&self, position: Position, kind: ConcessionKind) -> bool {
+    fn touches_required_path(
+        &self,
+        position: Position,
+        kind: ConcessionKind,
+        planned_paths: &[(Position, PathAccess)],
+    ) -> bool {
         let mover = if kind.is_utility() {
             Mover::Staff
         } else {
             Mover::Guest
         };
-        self.neighbors(position)
-            .into_iter()
-            .any(|neighbor| self.walkable(mover, neighbor))
+        self.neighbors(position).into_iter().any(|neighbor| {
+            self.walkable(mover, neighbor)
+                || planned_paths.iter().any(|(tile, access)| {
+                    *tile == neighbor && (kind.is_utility() || *access == PathAccess::Public)
+                })
+        })
     }
 
     pub(crate) fn place_concession(&mut self, x: u32, y: u32, kind_name: &str) -> ActionResult {
@@ -808,7 +829,7 @@ impl GameState {
     }
 
     /// Places a planned stand under `id`; returns its label.
-    fn insert_concession(&mut self, id: u32, x: u32, y: u32, key: &str) -> String {
+    pub(crate) fn insert_concession(&mut self, id: u32, x: u32, y: u32, key: &str) -> String {
         let definition = self
             .catalog
             .facilities
@@ -1350,7 +1371,7 @@ impl GameState {
         self.topology_changed();
     }
 
-    fn remove_concession(&mut self, id: u32) -> Concession {
+    pub(crate) fn remove_concession(&mut self, id: u32) -> Concession {
         let index = self
             .concessions
             .iter()
@@ -1425,6 +1446,29 @@ impl GameState {
         self.cash_cents += cents;
     }
 
+    /// Whether facility `id` still stands and nobody has used, stocked or worn it, so undoing
+    /// its construction loses nothing.
+    pub(crate) fn check_facility_unused(&self, id: u32) -> Result<(), String> {
+        let used = |reason: String| Err(format!("{reason}; demolish it instead"));
+        let Some(stand) = self.concessions.iter().find(|stand| stand.id == id) else {
+            return Err(format!("stand #{id} no longer exists"));
+        };
+        if stand.total_sales > 0 || stand.total_uses > 0 || self.facility_in_use(id) {
+            return used(format!("stand #{id} has served guests"));
+        }
+        if stand
+            .stand
+            .as_ref()
+            .is_some_and(|ops| ops.total.stock_cost_cents > 0 || ops.delivery_due.is_some())
+        {
+            return used(format!("stand #{id} has taken stock deliveries"));
+        }
+        if self.maintenance.iter().any(|task| task.concession_id == id) {
+            return used(format!("stand #{id} needs maintenance"));
+        }
+        Ok(())
+    }
+
     fn check_undo(&self, transaction: &Transaction) -> Result<(), String> {
         let used = |reason: String| Err(format!("{reason}; demolish it instead"));
         match &transaction.change {
@@ -1461,28 +1505,7 @@ impl GameState {
                     }
                 }
             }
-            Change::BuildConcession { id, .. } => {
-                let Some(stand) = self.concessions.iter().find(|stand| stand.id == *id) else {
-                    return Err(format!("stand #{id} no longer exists"));
-                };
-                if stand.total_sales > 0 || stand.total_uses > 0 || self.facility_in_use(*id) {
-                    return used(format!("stand #{id} has served guests"));
-                }
-                if stand
-                    .stand
-                    .as_ref()
-                    .is_some_and(|ops| ops.total.stock_cost_cents > 0 || ops.delivery_due.is_some())
-                {
-                    return used(format!("stand #{id} has taken stock deliveries"));
-                }
-                if self
-                    .maintenance
-                    .iter()
-                    .any(|task| task.concession_id == *id)
-                {
-                    return used(format!("stand #{id} needs maintenance"));
-                }
-            }
+            Change::BuildConcession { id, .. } => self.check_facility_unused(*id)?,
             Change::BuildHabitat { id, .. } => {
                 let Some(habitat) = self.habitats.iter().find(|habitat| habitat.id == *id) else {
                     return Err(format!("habitat #{id} no longer exists"));
@@ -1533,7 +1556,7 @@ impl GameState {
                 if self.tile(tile.x, tile.y) != Some(TileKind::Grass) {
                     return Err("something else now stands on that tile".to_owned());
                 }
-                if let Some(problem) = self.decoration_blocks(*tile) {
+                if let Some(problem) = self.decoration_blocks_path(*tile) {
                     return Err(problem.to_lowercase());
                 }
             }
@@ -1551,7 +1574,7 @@ impl GameState {
                 if let Some(habitat_id) = self.service_gate_owner(position) {
                     return Err(gate_access_message(habitat_id));
                 }
-                if !self.touches_required_path(position, stand.kind) {
+                if !self.touches_required_path(position, stand.kind, &[]) {
                     return Err("the stand would no longer touch a guest path".to_owned());
                 }
             }
@@ -1623,7 +1646,7 @@ impl GameState {
                 if built
                     .iter()
                     .any(|tile| self.tile(tile.x, tile.y) != Some(TileKind::Grass))
-                    || built.iter().any(|tile| self.decoration_at(*tile).is_some())
+                    || built.iter().any(|tile| self.decoration_obstructs(*tile))
                 {
                     return Err("those tiles are no longer clear grass".to_owned());
                 }

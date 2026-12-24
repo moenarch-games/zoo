@@ -332,13 +332,14 @@ impl GameState {
         count
     }
 
-    /// Open ground a loose animal may stand on: owned grass or path, no decoration.
+    /// Open ground a loose animal may stand on: owned grass or path, no decoration
+    /// standing in the way.
     fn roamable(&self, position: Position) -> bool {
         matches!(
             self.tile(position.x, position.y),
             Some(TileKind::Grass | TileKind::Path(_))
         ) && self.owns(position)
-            && self.decoration_at(position).is_none()
+            && !self.decoration_obstructs(position)
     }
 
     /// One minute of containment: wear, breaches, roaming, recapture and closures. Does nothing

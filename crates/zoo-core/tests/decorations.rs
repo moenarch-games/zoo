@@ -66,11 +66,307 @@ fn gate(game: &ZooGame) -> (u32, u32) {
     )
 }
 
+/// Benches, bins and signs in the park: `(id, key, x, y)`.
+fn furnishings(game: &ZooGame) -> Vec<Value> {
+    snapshot(game)["concessions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|stand| json!([stand["id"], stand["kind"], stand["x"], stand["y"]]))
+        .collect()
+}
+
+/// A plaza frontage on both sides of an arch over a short path (x 11, y 4..=7) that leaves the
+/// public path on row 7: corners, ticket front, kiosk front, tubs, and the bench and bin guests
+/// use. Its blueprint covers 9,4 to 13,6.
+fn plaza() -> ZooGame {
+    let mut game = park();
+    ok(game.build_path_stroke(vec![11, 7, 11, 4], 1, "public".to_owned()));
+    for (key, x, y, rotation) in [
+        ("plaza_corner", 9, 5, 0),
+        ("ticket_front", 10, 5, 0),
+        ("entrance_arch", 11, 5, 0),
+        ("kiosk_front", 12, 5, 0),
+        ("plaza_corner", 13, 5, 6),
+        ("topiary_tub", 10, 4, 0),
+        ("flower_trough", 9, 6, 0),
+    ] {
+        ok(game.place_decoration(key.to_owned(), x, y, 0, 0, rotation));
+    }
+    ok(game.place_concession(12, 4, "bench".to_owned()));
+    ok(game.place_concession(12, 6, "bin".to_owned()));
+    game
+}
+
+#[test]
+fn the_visitor_plaza_is_a_second_decorative_theme() {
+    let game = ZooGame::new();
+    let catalog = &snapshot(&game)["decoration_catalog"];
+    let plaza: Vec<&Value> = catalog["pieces"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|piece| piece["theme"] == "visitor_plaza")
+        .collect();
+    let assets: Vec<&str> = plaza.iter().map(|p| p["asset"].as_str().unwrap()).collect();
+    assert_eq!(
+        assets,
+        [
+            "arch-entrance",
+            "frontage-wall",
+            "frontage-corner",
+            "frontage-ticket",
+            "frontage-kiosk",
+            "planter-small",
+            "planter-large",
+            "sign-post"
+        ]
+    );
+    for piece in &plaza {
+        assert_eq!(piece["functional"], "none");
+        let cents = piece["build_cents"].as_i64().unwrap();
+        assert!((1..=1_000).contains(&cents), "small price: {piece}");
+        assert_eq!(
+            piece["spans_path"] == true,
+            piece["asset"] == "arch-entrance",
+            "only the arch stands over a path: {piece}"
+        );
+    }
+    // The furnishings guests use are facilities, and no decoration can be drawn as one.
+    assert_eq!(
+        catalog["blueprint"]["furnishings"],
+        json!(["bench", "bin", "sign"])
+    );
+    for asset in ["bench-park", "bin-park", "sign-education"] {
+        let mut content = json(&game.content_json());
+        content["decorations"][0]["asset"] = asset.into();
+        assert!(ZooGame::from_content_json(&content.to_string()).is_err());
+    }
+}
+
+#[test]
+fn an_arch_stands_over_a_path_without_closing_it() {
+    let mut game = park();
+    let row = |game: &ZooGame| {
+        snapshot(game)["tiles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|tile| tile["y"] == 7)
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    let before = row(&game);
+    let gate_before = habitat(&game, 1)["service_gate"].clone();
+    ok(game.place_decoration("entrance_arch".to_owned(), 10, 7, 0, 0, 2));
+    // Over the path tile outside the habitat's service gate, too.
+    assert_eq!(
+        gate_before["access"]["y"], 7,
+        "the gate opens onto the path"
+    );
+    let access = gate_before["access"]["x"].as_u64().unwrap() as u32;
+    ok(place(&mut game, "entrance_arch", access, 7));
+    assert_eq!(row(&game), before, "the path is still a public path");
+    assert_eq!(habitat(&game, 1)["service_gate"], gate_before);
+    // The other pieces still stand beside paths, and only one decoration fits a tile.
+    let wall = rejected(place(&mut game, "plaza_wall", 9, 7));
+    assert!(wall["message"].as_str().unwrap().contains("beside paths"));
+    rejected(place(&mut game, "entrance_arch", 10, 7));
+    // Path under an arch is built, removed, undone and redone like any other.
+    ok(place(&mut game, "entrance_arch", 12, 6));
+    ok(game.build_path_stroke(vec![12, 7, 12, 5], 1, "public".to_owned()));
+    ok(game.undo_construction());
+    ok(game.redo_construction());
+    ok(game.bulldoze(12, 6));
+    ok(game.undo_construction());
+    // A stand needs the tile to itself.
+    ok(place(&mut game, "entrance_arch", 14, 6));
+    let stand = rejected(game.place_concession(14, 6, "bench".to_owned()));
+    assert!(
+        stand["message"]
+            .as_str()
+            .unwrap()
+            .contains("Entrance arch #4"),
+        "{stand}"
+    );
+    let saved = game.save_json();
+    let mut loaded = ZooGame::new();
+    ok(loaded.load_save(&saved));
+    assert_eq!(loaded.save_json(), saved);
+}
+
+#[test]
+fn a_plaza_blueprint_carries_its_arch_path_and_furnishings_rotated() {
+    let mut game = plaza();
+    let guests = snapshot(&game)["guests"].clone();
+    let capture = json(&game.capture_blueprint(9, 4, 13, 6));
+    assert_eq!(capture["ok"], true, "{capture}");
+    assert_eq!(
+        capture["message"],
+        "Captured 5 × 3: 3 path tiles, 7 decorations, 0 habitat objects, 2 furnishings"
+    );
+    let blueprint = capture["blueprint"].clone();
+    assert_eq!(
+        blueprint["furnishings"],
+        json!([{ "key": "bench", "x": 3, "y": 0 }, { "key": "bin", "x": 3, "y": 2 }]),
+        "only what stands where: no fill, uses or condition"
+    );
+    let document = blueprint.to_string();
+    assert_eq!(
+        json(&game.inspect_blueprint(document.clone()))["furnishings"],
+        2
+    );
+    // A quarter turn clockwise: 5×3 becomes 3×5, anchored at 16,1.
+    let before = cash(&game);
+    let cost = 3 * 1_000 + 500 + 900 + 1_000 + 900 + 500 + 300 + 500 + 1_500 + 800;
+    let preview = json(&game.evaluate_blueprint(document.clone(), 16, 1, 1));
+    assert_eq!(preview["ok"], true, "{preview}");
+    assert_eq!(preview["cost_cents"], cost);
+    assert_eq!(
+        preview["tiles"].as_array().unwrap().len(),
+        11,
+        "the arch and its path share a tile"
+    );
+    ok(game.place_blueprint(document.clone(), 16, 1, 1));
+    assert_eq!(cash(&game), before - cost, "charged once");
+    // Relative (x, y) → (2 - y, x).
+    assert_eq!(
+        furnishings(&game),
+        [
+            json!([1, "bench", 12, 4]),
+            json!([2, "bin", 12, 6]),
+            json!([3, "bench", 18, 4]),
+            json!([4, "bin", 16, 4]),
+        ],
+        "new stable IDs beside the blueprint's own path"
+    );
+    let arch = decorations(&game)
+        .into_iter()
+        .rfind(|d| d["key"] == "entrance_arch")
+        .unwrap();
+    assert_eq!(
+        (&arch["x"], &arch["y"], &arch["rotation"]),
+        (&json!(17), &json!(3), &json!(2)),
+        "the arch turned with its path"
+    );
+    assert_eq!(snapshot(&game)["guests"], guests, "nobody was cloned");
+    // Save, load, undo and redo keep it exact.
+    let placed = game.save_json();
+    let mut loaded = ZooGame::new();
+    ok(loaded.load_save(&placed));
+    assert_eq!(loaded.save_json(), placed);
+    ok(game.undo_construction());
+    assert_eq!(cash(&game), before);
+    assert_eq!(furnishings(&game).len(), 2);
+    ok(game.redo_construction());
+    assert_eq!(furnishings(&game).len(), 4);
+    assert_eq!(cash(&game), before - cost);
+}
+
+#[test]
+fn a_blueprint_places_furnishings_only_where_the_facility_rules_allow() {
+    let mut game = plaza();
+    let bench = |key: &str, x: u32| {
+        json!({
+            "format": "zoo-blueprint", "version": 1, "width": 2, "height": 1,
+            "furnishings": [{ "key": key, "x": x, "y": 0 }],
+        })
+        .to_string()
+    };
+    let saved = game.save_json();
+    for (document, x, y, reason) in [
+        (bench("bench", 0), 2, 2, "public guest path"),
+        (bench("bench", 0), 13, 5, "Plaza wall corner"),
+        (bench("bench", 0), 11, 6, "beside the path"),
+        (bench("bench", 0), 12, 4, "already occupies"),
+        (bench("food", 0), 14, 6, "not Food stand"),
+        (bench("fountain", 0), 14, 6, "Missing content"),
+        (bench("bench", 2), 14, 6, "outside its"),
+    ] {
+        let result = rejected(game.place_blueprint(document, x, y, 0));
+        assert!(
+            result["message"].as_str().unwrap().contains(reason),
+            "{reason}: {result}"
+        );
+    }
+    // Only an arch may share a tile, and only with a path.
+    let shared = json!({
+        "format": "zoo-blueprint", "version": 1, "width": 1, "height": 1,
+        "decorations": [{ "key": "entrance_arch", "x": 0, "y": 0 }],
+        "furnishings": [{ "key": "bench", "x": 0, "y": 0 }],
+    });
+    let result = rejected(game.place_blueprint(shared.to_string(), 14, 6, 0));
+    assert!(result["message"].as_str().unwrap().contains("overlap"));
+    assert_eq!(game.save_json(), saved, "nothing was mutated");
+    // Stands are left out of a capture and the message says so.
+    ok(game.place_concession(14, 6, "food".to_owned()));
+    let capture = json(&game.capture_blueprint(12, 6, 14, 7));
+    assert!(
+        capture["message"]
+            .as_str()
+            .unwrap()
+            .ends_with("1 furnishing · 1 other building left out"),
+        "{capture}"
+    );
+}
+
+#[test]
+fn plaza_decorations_never_comfort_guests_but_a_blueprint_bench_does() {
+    let run = |decorated: bool, bench: bool| {
+        let mut game = park();
+        ok(game.skip_tutorial());
+        ok(game.place_habitat_object(1, "basic_shelter".to_owned(), 7, 12));
+        ok(game.adopt(1, "zebra".to_owned()));
+        if decorated {
+            for (key, x) in [
+                ("topiary_tub", 5),
+                ("kiosk_front", 6),
+                ("ticket_front", 7),
+                ("signpost", 8),
+            ] {
+                ok(place(&mut game, key, x, 6));
+            }
+            ok(place(&mut game, "entrance_arch", 6, 7));
+        }
+        if bench {
+            let document = json!({
+                "format": "zoo-blueprint", "version": 1, "width": 1, "height": 1,
+                "furnishings": [{ "key": "bench", "x": 0, "y": 0 }],
+            });
+            ok(game.place_blueprint(document.to_string(), 9, 6, 0));
+        }
+        for _ in 0..80 {
+            game.tick(5);
+            // Everyone in the park is tired, so a bench on their way gets used.
+            let mut save = json(&game.save_json());
+            for guest in save["park"]["guests"].as_array_mut().unwrap() {
+                guest["energy"] = 45.into();
+            }
+            ok(game.load_save(&save.to_string()));
+        }
+        let view = snapshot(&game);
+        (
+            view["guests"].clone(),
+            view["habitats"][0]["welfare_parts"].clone(),
+            view["concessions"][0]["comfort"]["total_uses"].as_u64(),
+        )
+    };
+    let plain = run(false, false);
+    assert!(!plain.0.as_array().unwrap().is_empty(), "guests visited");
+    assert_eq!(run(true, false), plain, "decorations change nothing");
+    assert!(run(false, true).2 >= Some(1), "tired guests use the bench");
+}
+
 #[test]
 fn the_seven_natural_pieces_are_decorative_only() {
     let game = ZooGame::new();
     let catalog = &snapshot(&game)["decoration_catalog"];
-    let pieces = catalog["pieces"].as_array().unwrap();
+    let pieces: Vec<&Value> = catalog["pieces"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|piece| piece["theme"] == "natural_savanna")
+        .collect();
     let assets: Vec<&str> = pieces
         .iter()
         .map(|p| p["asset"].as_str().unwrap())
@@ -89,7 +385,6 @@ fn the_seven_natural_pieces_are_decorative_only() {
     );
     for piece in pieces {
         assert_eq!(piece["functional"], "none");
-        assert_eq!(piece["theme"], "natural_savanna");
         let cents = piece["build_cents"].as_i64().unwrap();
         assert!((1..=1_000).contains(&cents), "small price: {piece}");
     }

@@ -76,6 +76,7 @@ const MIGRATIONS: &[Migration] = &[
     v29_add_ruleset,
     v30_add_life_rules,
     v31_add_research,
+    v32_add_visitor_plaza,
 ];
 /// Derived, never hand-written: two PRs that each add a migration both append after the same
 /// last entry of [`MIGRATIONS`], so git refuses to merge them silently.
@@ -446,6 +447,31 @@ fn v30_add_life_rules(mut value: Value) -> Result<Value, SaveError> {
         serde_json::to_value(super::life::LifeRules::default()).expect("life rules serialization"),
     );
     park.insert("memorials".to_owned(), json!([]));
+    Ok(value)
+}
+
+/// Schema 33 (#252) adds the visitor plaza decorations. The embedded catalog gains the built-in
+/// plaza pieces it does not define; a catalog that offers no decorations keeps offering none.
+/// Nothing in the park changes.
+fn v32_add_visitor_plaza(mut value: Value) -> Result<Value, SaveError> {
+    let built_in = Catalog::parse(content::DEFAULT_DOCUMENT).expect("valid built-in catalog");
+    let Some(decorations) = value
+        .get_mut("content")
+        .and_then(|content| content.get_mut("decorations"))
+        .and_then(Value::as_array_mut)
+        .filter(|decorations| !decorations.is_empty())
+    else {
+        return Ok(value);
+    };
+    for piece in built_in
+        .decorations
+        .iter()
+        .filter(|piece| piece.theme == "visitor_plaza")
+    {
+        if !decorations.iter().any(|own| own["key"] == *piece.key) {
+            decorations.push(serde_json::to_value(piece).expect("decoration serialization"));
+        }
+    }
     Ok(value)
 }
 

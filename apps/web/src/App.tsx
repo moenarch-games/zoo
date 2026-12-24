@@ -1204,6 +1204,26 @@ export default function App() {
     decorateAreaOverlay = fenceStart && fenceEnd ? { a: fenceStart, b: fenceEnd } : decorate.area
   }
 
+  // The chosen decoration on the hovered tile, once zoo-core accepts it there.
+  const ghostPiece =
+    tool === "decorate" && decorate.mode === "place" && scenePreview?.ok
+      ? decoratePieces?.find((piece) => piece.key === decoratePiece)
+      : undefined
+  const decorateGhost = useMemo<SceneOverlay["decorateGhost"]>(
+    () =>
+      ghostPiece && hoveredTile
+        ? {
+            asset: ghostPiece.asset,
+            x: hoveredTile.x,
+            y: hoveredTile.y,
+            offset_x: decorate.offsetX,
+            offset_y: decorate.offsetY,
+            rotation: decorate.rotation,
+          }
+        : null,
+    [ghostPiece, hoveredTile, decorate.offsetX, decorate.offsetY, decorate.rotation],
+  )
+
   const overlay = useMemo<SceneOverlay>(
     () => ({
       tool,
@@ -1231,9 +1251,11 @@ export default function App() {
       })),
       selectedDecorationIds: tool === "decorate" ? decorateSelection : [],
       decorateArea: decorateAreaOverlay,
+      decorateGhost,
     }),
     [
       decorateAreaOverlay,
+      decorateGhost,
       decorateSelection,
       landSelection,
       planEvaluations,
@@ -1510,6 +1532,9 @@ export default function App() {
       return
     }
     loadBlueprint(JSON.stringify(capture.blueprint, null, 2))
+    if (capture.left_out > 0) {
+      inform(capture.message)
+    }
   }
 
   // One gesture commits at most one construction transaction; a cancelled gesture commits none.
@@ -4282,6 +4307,7 @@ export default function App() {
                 onDelete={deleteDecorations}
                 onCapture={captureBlueprint}
                 onImport={loadBlueprint}
+                onFurnishing={(key) => setTool(`facility:${key}`)}
               />
             )}
             {tool === "path" && (
@@ -4523,6 +4549,14 @@ const SCENERY_LABELS: Record<SceneryPiece, string> = {
   "bench-park": "Bench",
   "sign-education": "Education sign",
   "sign-post": "Signpost",
+  "arch-entrance": "Entrance arch",
+  "frontage-wall": "Plaza wall",
+  "frontage-corner": "Plaza wall corner",
+  "frontage-ticket": "Ticket front",
+  "frontage-kiosk": "Kiosk front",
+  "planter-small": "Topiary tub",
+  "planter-large": "Flower trough",
+  "bin-park": "Litter bin",
   "pond-edge": "Pond rim",
   "pond-corner": "Pond corner",
   "pond-reeds": "Reeds",
