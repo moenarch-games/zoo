@@ -30,7 +30,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: moritzbrantner/asset-tooling
-          ref: 179a67981fdd3d314c33a28850a2cb4fd897603c # = assetToolingCommit in the assets/scenery, assets/effects and assets/animals pins
+          ref: e43a6c28180fcfef9113d12e0aa42a67c4b802a5 # = assetToolingCommit in the assets/scenery, assets/effects and assets/animals pins
           path: .consumer-tools/asset-tooling
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
