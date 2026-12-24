@@ -376,6 +376,8 @@ export type Animal = Point & {
   moving: boolean
   /** Where a walking animal is heading. */
   target: Point | null
+  /** Simulated minutes it takes to walk one tile (#112). */
+  minutes_per_tile: number
   energy: number
   /** 0–100 (#107): it goes to eat at 40. */
   hunger: number

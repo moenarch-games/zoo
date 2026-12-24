@@ -127,12 +127,13 @@ export type AnimalPose = {
 }
 
 /**
- * zoo-core's activity → clip (#107): a moving animal walks, an eating or drinking one feeds,
- * one resting in a shelter or unwell (zoo-core rests it in place until treated, #109) lies
- * down, and every other animal stands idle. The clip only presents zoo-core's activity.
+ * zoo-core's activity → clip (#107): an animal walks for as long as it is presented `travelling`,
+ * so never on the spot while its first tile is due; an eating or drinking one feeds, one resting
+ * in a shelter or unwell (zoo-core rests it in place until treated, #109) lies down, and every
+ * other animal stands idle. The clip only presents zoo-core's activity.
  */
-export function animalClip(animal: Animal): AnimalClip {
-  if (animal.moving) {
+export function animalClip(animal: Animal, travelling: boolean): AnimalClip {
+  if (travelling) {
     return "walk"
   }
   if (animal.activity === "eating" || animal.activity === "drinking") {
@@ -1940,6 +1941,7 @@ function animalNodes(animals: Animal[], input: SceneFrameInput, presence: Presen
     const goalX = animal.x + 0.5 + slotX
     const goalZ = animal.y + 0.5 + slotZ
     const [x, z] = input.resolveAnimal(animal, goalX, goalZ)
+    const travelling = x !== goalX || z !== goalZ
     const lift = standingLift(cells, x, z)
     const size = (ANIMAL_SHADOW_SIZE[animal.species] ?? 0.22) * STAGE_SIZE[animal.life_stage]
     nodes.push(blobShadow(`animal:${animal.id}:shadow`, x, z, size, 0.22, lift))
@@ -1964,7 +1966,7 @@ function animalNodes(animals: Animal[], input: SceneFrameInput, presence: Presen
         z,
         lift,
         heading,
-        clip: animalClip(animal),
+        clip: animalClip(animal, travelling),
         scale,
         seed: animal.cosmetic_seed,
       })
@@ -1973,8 +1975,7 @@ function animalNodes(animals: Animal[], input: SceneFrameInput, presence: Presen
     } else {
       const phase = animal.animation_phase * 0.37 + animal.id
       const wander = input.animate ? Math.sin(input.timeSeconds * 0.35 + phase) * 0.8 : 0
-      const walking = animal.moving
-      const stride = input.animate && walking ? Math.sin(input.timeSeconds * 4 + phase) : 0
+      const stride = input.animate && travelling ? Math.sin(input.timeSeconds * 4 + phase) : 0
       const m = model(`animal:${animal.id}`, { x, z }, phase + wander, lift)
       nodes.push(...animalFigure(m, animal.species, stride))
     }
