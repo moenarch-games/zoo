@@ -13,7 +13,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { loadAnimalKit } from "./animal-kit"
 import type { DisplaySettings } from "./ConditionsPanel"
 import { loadEffectsKit } from "./effects-kit"
-import type { Point, Snapshot } from "./game-types"
+import type { Animal, Point, Snapshot } from "./game-types"
 import { YOUNG_CHARACTERS } from "./life-stage"
 import { ParkAnimals, type AnimalVisibility, type ParkAnimalsState } from "./park-animals"
 import { ParkEffects, type ParkEffectsState } from "./park-effects"
@@ -37,6 +37,7 @@ import { batchNodes } from "./scene-batching"
 import initScene, { ParkCameraBridge } from "./scene-wasm/zoo_scene"
 import { loadSceneryKit, type SceneryKit } from "./scenery-kit"
 import { loadTerrainBundle, loadTerrainKit } from "./terrain-kit"
+import { advanceGlide, startGlide, type WalkGlide } from "./walk-glide"
 
 // Browser adapter for the Zoo park view. It owns pointer/touch/keyboard gesture interpretation
 // and the render loop. Camera policy and picking come from zoo-scene (over 3d-lab camera and
@@ -127,6 +128,8 @@ const WHEEL_SCALE_BY_DELTA_MODE: Record<number, number> = { 0: 0.0015, 1: 0.05, 
 const ORBIT_DEGREES_PER_PIXEL = 0.35
 const TILT_DEGREES_PER_PIXEL = 0.25
 const ACTOR_SMOOTHING_PER_SECOND = 7
+/** An actor further than this (tiles) from its presented position is put in place at once. */
+const ACTOR_JUMP = 3
 /** Two-finger movement (px) before deciding between tilt and pan/zoom/rotate. */
 const MULTI_TOUCH_DECISION_PX = 14
 
@@ -275,6 +278,7 @@ export default function ParkView(props: Props) {
     let gesture: Gesture | null = null
     const pointers = new Map<number, { x: number; y: number; type: string }>()
     const actors = new Map<string, { x: number; z: number; seen: boolean }>()
+    const walks = new Map<number, WalkGlide>()
     let actorsMoving = false
     // The animal zoo-scene is following, and one whose follow the view itself ended (so it is
     // not re-engaged before the app clears its request).
@@ -350,7 +354,7 @@ export default function ParkView(props: Props) {
 
     const resolveActor = (key: string, x: number, z: number, dt: number): [number, number] => {
       const current = actors.get(key)
-      if (!current || Math.hypot(current.x - x, current.z - z) > 3) {
+      if (!current || Math.hypot(current.x - x, current.z - z) > ACTOR_JUMP) {
         actors.set(key, { x, z, seen: true })
         return [x, z]
       }
@@ -362,6 +366,18 @@ export default function ParkView(props: Props) {
         actorsMoving = true
       }
       return [current.x, current.z]
+    }
+
+    const resolveAnimal = (animal: Animal, x: number, z: number, dt: number): [number, number] => {
+      let glide = walks.get(animal.id)
+      if (!glide || Math.hypot(glide.x - x, glide.z - z) > ACTOR_JUMP) {
+        glide = startGlide(x, z)
+        walks.set(animal.id, glide)
+      }
+      if (advanceGlide(glide, x, z, animal.moving, dt)) {
+        actorsMoving = true
+      }
+      return [glide.x, glide.z]
     }
 
     // Disposes the shared renderer and releases this mount's WebGL context rather than waiting for
@@ -446,7 +462,8 @@ export default function ParkView(props: Props) {
         return
       }
       perf.record("frame", now - lastTime)
-      const dt = Math.min((now - lastTime) / 1000, 0.1)
+      const elapsed = (now - lastTime) / 1000
+      const dt = Math.min(elapsed, 0.1)
       lastTime = now
       const current = propsRef.current
       try {
@@ -499,12 +516,20 @@ export default function ParkView(props: Props) {
               timeSeconds: now / 1000,
               animate,
               resolveActor: (key, x, z) => resolveActor(key, x, z, dt),
+              // Real time: capped, a slow device would fall behind the simulation and lurch.
+              resolveAnimal: (animal, x, z) => resolveAnimal(animal, x, z, elapsed),
               animalHeights,
             }),
           )
           for (const [key, actor] of actors) {
             if (!actor.seen) {
               actors.delete(key)
+            }
+          }
+          const animalIds = new Set(current.snapshot.animals.map((animal) => animal.id))
+          for (const id of walks.keys()) {
+            if (!animalIds.has(id)) {
+              walks.delete(id)
             }
           }
           anchors = frame.anchors

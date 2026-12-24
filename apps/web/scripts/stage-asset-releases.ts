@@ -30,6 +30,10 @@ import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { adaptImportedCharacterBundle } from "@moritzbrantner/three-d-renderer/imported-character"
+
+import { measureWalkPace } from "./walk-pace"
+
 type Pin = {
   release: string
   tarUrl: string
@@ -528,7 +532,7 @@ async function stageSoundBundle(
 
 /**
  * Stages the pinned animals: their bundle members and a provenance manifest with the lineage
- * facts the park view needs (clip names, full-size height).
+ * facts the park view needs (clip names, full-size height), plus each walk clip's measured pace.
  */
 async function stageCharacterBundle(
   pin: Pin,
@@ -548,11 +552,20 @@ async function stageCharacterBundle(
     if (animal?.imported.sha256 !== entry.source.sha256) {
       throw new Error(`${name}: ${piece} does not match the pinned lineage`)
     }
+    const character = await adaptImportedCharacterBundle({
+      manifest: JSON.parse(Buffer.from(files.get("manifest.json")!).toString("utf8")),
+      key,
+      variant,
+      readResource: async (file) => files.get(file)!,
+    })
+    const walkPace = Number(measureWalkPace(character).toFixed(3))
+    character.dispose()
     pieces[piece] = {
       key,
       variant,
       sceneSha256: entry.sha256,
       height: animal.observations.size.height,
+      walkPace,
       clips: Object.keys(animal.observations.clips),
       issue: animal.provenance.issue,
       recipe: animal.provenance.recipe,

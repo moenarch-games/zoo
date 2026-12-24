@@ -37,6 +37,8 @@ export type AnimalsManifest = {
       sceneSha256: string
       /** Full-size height in metres, from the release lineage. */
       height: number
+      /** Full-size ground speed of the walk clip in m/s, measured by scripts/walk-pace.ts. */
+      walkPace: number
       clips: string[]
       issue: string
       recipe: Record<string, string>
@@ -48,6 +50,8 @@ export type AnimalCharacter = {
   asset: ImportedCharacterAsset
   /** Full-size height in metres; the park scales every animal uniformly. */
   height: number
+  /** Full-size speed in m/s at which the `walk` clip's feet stay put on the ground. */
+  walkPace: number
   /** Clip name → duration in seconds. */
   clips: ReadonlyMap<string, number>
 }
@@ -106,7 +110,8 @@ export async function loadAnimalKit(): Promise<AnimalKit> {
     characters.clear()
   }
   try {
-    for (const [piece, { key, variant, sceneSha256, height }] of Object.entries(manifest.pieces)) {
+    for (const [piece, staging] of Object.entries(manifest.pieces)) {
+      const { key, variant, sceneSha256, height, walkPace } = staging
       const asset = await adaptImportedCharacterBundle({
         manifest: staged.bundle,
         key,
@@ -116,6 +121,7 @@ export async function loadAnimalKit(): Promise<AnimalKit> {
       characters.set(piece, {
         asset,
         height,
+        walkPace,
         clips: new Map(asset.clips.map((clip) => [clip.name, clip.duration])),
       })
       if (asset.resourceKey !== `bundle:${key}/${variant}:${sceneSha256}`) {
