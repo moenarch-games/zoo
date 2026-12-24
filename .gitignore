@@ -10,6 +10,7 @@
 /apps/web/public/zoo-animals/
 /apps/web/public/procedural-materials/
 /apps/web/public/zoo-sounds/
+/apps/web/public/zoo-ambience/
 .DS_Store
 
 # Disposable dependencies, builds, and browser evidence.

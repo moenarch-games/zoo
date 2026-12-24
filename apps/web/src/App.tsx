@@ -110,7 +110,7 @@ import {
   type SceneryManifest,
   type SceneryPiece,
 } from "./scenery-manifest"
-import { loadSoundKit, type SoundKit } from "./sound-kit"
+import { loadSoundKit, SOUND_RELEASES, type SoundKit, type SoundRelease } from "./sound-kit"
 import { StaffPanel, type StaffCommands } from "./StaffPanel"
 import { StandActions, StandRows } from "./StandPanel"
 import { loadTerrainManifest, TERRAIN_MATERIALS, type TerrainManifest } from "./terrain-manifest"
@@ -679,9 +679,15 @@ export default function App() {
     followAudio(
       (afterEvent, afterCommand) =>
         callGame((game) => game.presentation_feed(afterEvent, afterCommand)),
-      snapshot.alerts,
+      snapshot,
     )
   }, [callGame, followAudio, screen, snapshot])
+
+  // Ambience and music follow the park on screen; paused, only the music plays on.
+  const setAudioScene = zooAudio.setScene
+  useEffect(() => {
+    setAudioScene(snapshot && screen === "play" ? { snapshot, paused: speed === 0 } : null)
+  }, [screen, setAudioScene, snapshot, speed])
 
   const clearStroke = useCallback(() => {
     strokeRef.current = []
@@ -3009,6 +3015,7 @@ export default function App() {
             onToolGestureEnd={onToolGestureEnd}
             onHover={setHoveredTile}
             onPick={onPick}
+            onListener={zooAudio.setListener}
             onRendererFailure={onRendererFailure}
           />
         </Suspense>
@@ -4568,12 +4575,61 @@ const EFFECT_LABELS: Record<EffectPiece, string> = {
   splash: "Pond splash",
 }
 
+const SOUND_LABELS: Record<SoundRelease, string> = {
+  "zoo-sounds": "Sounds",
+  "zoo-ambience": "The ambience and music",
+}
+
+/** The recordings one sound release is made of, with their authors and licences (#121). */
+function SoundCredits({ sounds }: { sounds: SoundKit }) {
+  return (
+    <>
+      <p>
+        {SOUND_LABELS[sounds.release]} come from the asset-tooling{" "}
+        <a
+          href={`https://github.com/moritzbrantner/asset-tooling/releases/tag/${sounds.release}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {sounds.release}
+        </a>{" "}
+        release, made from these recordings:
+      </p>
+      <ul>
+        {sounds.origins.map((origin) => (
+          <li key={origin.id}>
+            <a href={origin.evidenceUrl} target="_blank" rel="noreferrer">
+              {origin.title}
+            </a>{" "}
+            by {origin.author}, {origin.license}
+          </li>
+        ))}
+      </ul>
+      <p>Provenance: {sounds.provenance}.</p>
+      <div className="finance-grid">
+        <span>Release tar</span>
+        <code title={sounds.tarSha256}>{sounds.tarSha256.slice(0, 12)}</code>
+        <span>Recipe</span>
+        <code title={sounds.recipe.sha256}>{sounds.recipe.sha256.slice(0, 12)}</code>
+        {sounds.clips.map((clip) => (
+          <Fragment key={clip.id}>
+            <span>
+              {clip.id} · {clip.sources.join(" + ")}
+            </span>
+            <code title={clip.sha256}>{clip.sha256.slice(0, 12)}</code>
+          </Fragment>
+        ))}
+      </div>
+    </>
+  )
+}
+
 /** Lineage of the asset-tooling scenery and sounds, as pinned and verified at build time. */
 function SceneryCredits() {
   const [manifest, setManifest] = useState<SceneryManifest | null>(null)
   const [effects, setEffects] = useState<EffectsManifest | null>(null)
   const [ground, setGround] = useState<TerrainManifest | null>(null)
-  const [sounds, setSounds] = useState<SoundKit | null>(null)
+  const [sounds, setSounds] = useState<SoundKit[]>([])
   useEffect(() => {
     let cancelled = false
     // A failed load is reported by the park view, which cannot render without the scenery.
@@ -4589,9 +4645,11 @@ function SceneryCredits() {
       (loaded) => !cancelled && setGround(loaded),
       () => undefined,
     )
-    // Without the clips the park plays generated tones, which need no credit.
-    loadSoundKit().then(
-      (loaded) => !cancelled && setSounds(loaded),
+    // Clips that failed to load are not heard, so they need no credit.
+    Promise.allSettled(SOUND_RELEASES.map(loadSoundKit)).then(
+      (kits) =>
+        !cancelled &&
+        setSounds(kits.flatMap((kit) => (kit.status === "fulfilled" ? [kit.value] : []))),
       () => undefined,
     )
     return () => {
@@ -4719,46 +4777,9 @@ function SceneryCredits() {
           </div>
         </>
       )}
-      {sounds && (
-        <>
-          <p>
-            Sounds come from the asset-tooling{" "}
-            <a
-              href={`https://github.com/moritzbrantner/asset-tooling/releases/tag/${sounds.release}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {sounds.release}
-            </a>{" "}
-            release, made from these recordings:
-          </p>
-          <ul>
-            {sounds.origins.map((origin) => (
-              <li key={origin.id}>
-                <a href={origin.evidenceUrl} target="_blank" rel="noreferrer">
-                  {origin.title}
-                </a>{" "}
-                by {origin.author}, {origin.license}
-              </li>
-            ))}
-          </ul>
-          <p>Provenance: {sounds.provenance}.</p>
-          <div className="finance-grid">
-            <span>Release tar</span>
-            <code title={sounds.tarSha256}>{sounds.tarSha256.slice(0, 12)}</code>
-            <span>Recipe</span>
-            <code title={sounds.recipe.sha256}>{sounds.recipe.sha256.slice(0, 12)}</code>
-            {sounds.clips.map((clip) => (
-              <Fragment key={clip.id}>
-                <span>
-                  {clip.id} · {clip.sources.join(" + ")}
-                </span>
-                <code title={clip.sha256}>{clip.sha256.slice(0, 12)}</code>
-              </Fragment>
-            ))}
-          </div>
-        </>
-      )}
+      {sounds.map((kit) => (
+        <SoundCredits key={kit.release} sounds={kit} />
+      ))}
     </details>
   )
 }

@@ -1,0 +1,11 @@
+{
+  "release": "zoo-ambience",
+  "tarUrl": "https://github.com/moritzbrantner/asset-tooling/releases/download/zoo-ambience-v1/zoo-ambience.tar",
+  "tarSha256": "19e48261e32547177bc8e5486e7472100c60fb5f56980bdbd185be4f88af6cf4",
+  "assetToolingCommit": "e43a6c28180fcfef9113d12e0aa42a67c4b802a5",
+  "profile": "audio-wav-v1",
+  "pieces": {
+    "manifest": { "key": "zoo-ambience.sound-manifest", "variant": "default" },
+    "descriptor": { "key": "zoo-ambience.descriptor", "variant": "default" }
+  }
+}

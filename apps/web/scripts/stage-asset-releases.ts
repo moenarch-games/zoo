@@ -1,6 +1,6 @@
 // Stages the pinned asset-tooling releases for the web build (#59 S2, #86, #112, #205, #121):
 // `zoo-scenery` meshes, `zoo-effects` particle flipbooks, the animated `zoo-animals` characters,
-// the `procedural-materials` ground materials and the `zoo-sounds` clips.
+// the `procedural-materials` ground materials, the `zoo-sounds` clips and the `zoo-ambience` loops.
 //
 // Per release Zoo pins one immutable `<release>-v<N>` build in assets/<dir>/<release>.pin.json: its
 // tar URL and SHA-256, which Renovate moves to newer builds (asset-tooling's
@@ -10,8 +10,8 @@
 // `zoo-animals` and `procedural-materials` are `gltf-resources-v1` bundles, and their staged
 // directories keep the verified bundle layout (manifest.json, each pinned scene and its resources)
 // so 3d-lab's bundle adapter reads them unchanged. The materials' textures are KTX2, so three.js'
-// Basis transcoder is staged beside them. `zoo-sounds` is an `audio-wav-v1` bundle whose own sound
-// manifest names the clips to stage.
+// Basis transcoder is staged beside them. `zoo-sounds` and `zoo-ambience` are `audio-wav-v1`
+// bundles whose own sound manifests name the clips to stage.
 //
 // This script downloads each tar and release file (cached under .artifacts/), checks the pinned
 // SHA-256, verifies the tar with asset-tooling's own `pack-asset-bundle.ts --verify --ref` at the
@@ -111,8 +111,13 @@ type EffectDescriptor = {
 }
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..")
-/** The page fetches every sound clip at start, so their total size is capped. */
-const SOUND_BUDGET_BYTES = 1_500_000
+/** The page fetches every sound clip at start, so each release's total size is capped. */
+const SOUND_BUDGET_BYTES: Record<string, number> = {
+  "zoo-sounds": 1_500_000,
+  "zoo-ambience": 8_000_000,
+}
+/** Version 2 adds looping cues; the fields read here are the same in both. */
+const SOUND_DESCRIPTORS = ["sound-bundle-descriptor-v1", "sound-bundle-descriptor-v2"]
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex")
 
 function run(command: string, args: string[], cwd?: string) {
@@ -153,6 +158,7 @@ const releases = [
     extension: "gltf",
   },
   { dir: path.join(root, "assets/sounds"), pinFile: "zoo-sounds.pin.json", extension: "wav" },
+  { dir: path.join(root, "assets/sounds"), pinFile: "zoo-ambience.pin.json", extension: "wav" },
 ] as const
 const pins = await Promise.all(
   releases.map(({ dir, pinFile }) => readJson<Pin>(path.join(dir, pinFile))),
@@ -459,7 +465,7 @@ async function stageSoundBundle(
   }
   const manifest = pinnedJson<SoundManifest>("manifest")
   const descriptor = pinnedJson<SoundDescriptor>("descriptor")
-  if (descriptor.schema !== "sound-bundle-descriptor-v1") {
+  if (!SOUND_DESCRIPTORS.includes(descriptor.schema)) {
     throw new Error(`${name}: unsupported descriptor ${descriptor.schema}`)
   }
   const described = new Map(
@@ -485,8 +491,9 @@ async function stageSoundBundle(
     const sources = [...new Set(clip.layers.map((layer) => layer.title))]
     clips.push({ id, sha256: clip.sha256, sources })
   }
-  if (byteLength > SOUND_BUDGET_BYTES) {
-    throw new Error(`${name}: ${byteLength} clip bytes exceed the ${SOUND_BUDGET_BYTES} budget`)
+  const budget = SOUND_BUDGET_BYTES[name] ?? 0
+  if (byteLength > budget) {
+    throw new Error(`${name}: ${byteLength} clip bytes exceed the ${budget} budget`)
   }
   await writeFile(
     path.join(out, "sounds.json"),

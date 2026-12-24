@@ -5,7 +5,7 @@
 import type { ConditionRule, ConditionsState } from "./game-types"
 import type { SoundSettings } from "./zoo-audio"
 
-const VOLUMES: { key: "master" | "effects" | "ui"; label: string; detail: string }[] = [
+const VOLUMES: { key: Exclude<keyof SoundSettings, "muted">; label: string; detail: string }[] = [
   { key: "master", label: "Overall volume", detail: "Everything the park plays." },
   {
     key: "effects",
@@ -13,6 +13,12 @@ const VOLUMES: { key: "master" | "effects" | "ui"; label: string; detail: string
     detail: "Building, animals, guests, staff and alerts.",
   },
   { key: "ui", label: "Interface sounds", detail: "Confirmations and refusals." },
+  {
+    key: "ambience",
+    label: "Ambience",
+    detail: "Visitors, birdsong and water while time runs.",
+  },
+  { key: "music", label: "Music", detail: "Quiet background music, by day and by night." },
 ]
 
 /** Browser-only sound settings (#121); every sound repeats something shown on screen. */
@@ -33,7 +39,7 @@ function SoundFields({
           onChange={(event) => onSound({ ...sound, muted: event.target.checked })}
         />
         <span>
-          Mute<small>Every sound repeats a message, alert or panel shown on screen.</small>
+          Mute<small>Every sound cue repeats a message, alert or panel shown on screen.</small>
         </span>
       </label>
       {VOLUMES.map(({ key, label, detail }) => (
