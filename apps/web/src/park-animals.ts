@@ -11,9 +11,13 @@ import { ANIMAL_SCALE, type AnimalClip, type AnimalPose } from "./park-scene"
 
 /** Cross-fade between clips; hides standing up and lying down (asset-tooling docs/zoo-animals.md). */
 const CROSS_FADE_SECONDS = 0.4
-/** Full-size walk pace the clips are authored for, in metres per second. */
-const AUTHORED_WALK_PACE = 0.6
-const WALK_RATE_LIMITS = [0.75, 2.5] as const
+/** The slowest a walk clip plays, while an animal sets off or halts. */
+const SLOWEST_WALK_RATE = 0.75
+/**
+ * The most strides an animal takes in a second. The park runs many times faster than life, so a
+ * short-legged animal cannot keep up on foot without its legs blurring; it still slides a little.
+ */
+const STRIDES_PER_SECOND = 3
 const TURN_PER_SECOND = 8
 /** Below this projected height an animal is far away and re-poses at FAR_POSE_HZ only. */
 export const FAR_PIXEL_HEIGHT = 14
@@ -32,6 +36,8 @@ type Presented = {
   yaw: number
   x: number
   z: number
+  /** Presented ground speed in park units per second. */
+  speed: number
   /** Accumulated, not yet applied pose time (far LOD). */
   pending: number
   lod: "near" | "far" | "hidden" | "still"
@@ -53,6 +59,8 @@ export type ParkAnimalsState = {
   characters: Record<number, string>
   /** Animal ID → scale of that character: below 1 when a smaller adult stands in (#110). */
   scales: Record<number, number>
+  /** Animal ID → presented ground speed in park units per second. */
+  speeds: Record<number, number>
   lod: { near: number; far: number; hidden: number; still: number }
   created: number
   disposed: number
@@ -65,6 +73,13 @@ function modelMatrix(pose: AnimalPose, yaw: number) {
   const s = Math.sin(angle) * scale
   // Column-major: uniform scale, rotation about +y, then the park position.
   return [c, 0, -s, 0, 0, scale, 0, 0, s, 0, c, 0, pose.x, pose.lift, pose.z, 1]
+}
+
+/** How fast the walk clip plays for the feet to keep up with the presented ground speed. */
+function walkRate(character: AnimalCharacter, speed: number, scale: number) {
+  const fastest = STRIDES_PER_SECOND * (character.clips.get("walk") ?? 1)
+  const matching = speed / (character.walkPace * ANIMAL_SCALE * scale)
+  return Math.min(fastest, Math.max(SLOWEST_WALK_RATE, matching))
 }
 
 function turnTowards(from: number, to: number, maxStep: number) {
@@ -122,6 +137,7 @@ export class ParkAnimals {
           yaw,
           x: pose.x,
           z: pose.z,
+          speed: 0,
           pending: 0,
           lod: "near",
         }
@@ -159,7 +175,7 @@ export class ParkAnimals {
     dt: number,
     { still, visibility }: { still: boolean; visibility: AnimalVisibility },
   ) {
-    const speed = dt > 0 ? Math.hypot(pose.x - animal.x, pose.z - animal.z) / dt : 0
+    animal.speed = dt > 0 ? Math.hypot(pose.x - animal.x, pose.z - animal.z) / dt : 0
     animal.x = pose.x
     animal.z = pose.z
     if (still) {
@@ -174,15 +190,8 @@ export class ParkAnimals {
       animal.clip = pose.clip
       animal.instance.transition(pose.clip, CROSS_FADE_SECONDS)
     }
-    // Walk cadence follows the presented ground speed at park scale.
-    const rate =
-      pose.clip === "walk"
-        ? Math.min(
-            WALK_RATE_LIMITS[1],
-            Math.max(WALK_RATE_LIMITS[0], speed / (AUTHORED_WALK_PACE * ANIMAL_SCALE * pose.scale)),
-          )
-        : 1
-    animal.pending += dt * rate
+    animal.pending +=
+      dt * (pose.clip === "walk" ? walkRate(character, animal.speed, pose.scale) : 1)
     const view = visibility(pose)
     if (!view.visible) {
       animal.lod = "hidden"
@@ -218,17 +227,20 @@ export class ParkAnimals {
     const clips: Record<number, AnimalClip> = {}
     const characters: Record<number, string> = {}
     const scales: Record<number, number> = {}
+    const speeds: Record<number, number> = {}
     for (const [id, animal] of this.animals) {
       characters[id] = animal.character
       lod[animal.lod] += 1
       clips[id] = animal.clip
       scales[id] = animal.scale
+      speeds[id] = animal.speed
     }
     return {
       instances: this.animals.size,
       clips,
       characters,
       scales,
+      speeds,
       lod,
       created: this.created,
       disposed: this.disposed,

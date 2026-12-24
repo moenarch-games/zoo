@@ -93,6 +93,8 @@ export type SceneFrameInput = {
   timeSeconds: number
   animate: boolean
   resolveActor: ActorResolver
+  /** The same for an animal, which walks from tile to tile at an even speed (walk-glide.ts). */
+  resolveAnimal: (animal: Animal, x: number, z: number) => [number, number]
   /**
    * Full-size height in metres of each loaded `zoo-animals` character, keyed by its character
    * name (#112, `stageArt`). Null when the characters failed to load: the animals then
@@ -1937,7 +1939,7 @@ function animalNodes(animals: Animal[], input: SceneFrameInput, presence: Presen
     const slotZ = ((Math.floor(spot / 3) % 2) - 0.5) * 0.3
     const goalX = animal.x + 0.5 + slotX
     const goalZ = animal.y + 0.5 + slotZ
-    const [x, z] = input.resolveActor(`animal:${animal.id}`, goalX, goalZ)
+    const [x, z] = input.resolveAnimal(animal, goalX, goalZ)
     const lift = standingLift(cells, x, z)
     const size = (ANIMAL_SHADOW_SIZE[animal.species] ?? 0.22) * STAGE_SIZE[animal.life_stage]
     nodes.push(blobShadow(`animal:${animal.id}:shadow`, x, z, size, 0.22, lift))
