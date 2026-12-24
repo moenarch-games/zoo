@@ -7,9 +7,10 @@
 //! there is no competing count.
 //!
 //! Movement and activity are game rules decided here, deterministically, every
-//! [`STEP_INTERVAL_MINUTES`] simulated minutes. An animal walks one tile at a time through its
-//! habitat's roam area (the ground reachable from the service gate). Whenever it finishes
-//! something it decides what to do next, most pressing first:
+//! [`STEP_INTERVAL_MINUTES`] simulated minutes. An animal walks one tile at a time, at its
+//! species' own pace ([`steps_per_tile`]), through its habitat's roam area (the ground reachable
+//! from the service gate). Whenever it finishes something it decides what to do next, most
+//! pressing first:
 //!
 //! 1. **Thirst and hunger** (0–100, rising at its species' authored rate). A thirsty animal
 //!    walks to the nearest free drinking spot: a reachable shallow-water tile, ground beside
@@ -49,8 +50,8 @@ use std::collections::{HashMap, HashSet};
 
 /// How often animals take one movement/activity step.
 pub(crate) const STEP_INTERVAL_MINUTES: u32 = 2;
-/// A senior walks one tile every this many steps (#110d).
-const SENIOR_PACE: u64 = 2;
+/// A senior takes this many times as long over a tile as its species' adults (#110d).
+const SENIOR_PACE: u32 = 2;
 /// A senior chooses a rest this many times as often as its species' routine says (#110d).
 const SENIOR_REST_FACTOR: u32 = 2;
 pub(crate) const MAX_NAME_CHARS: usize = 24;
@@ -309,6 +310,32 @@ pub(crate) fn validate_name(name: &str) -> Result<String, String> {
     Ok(name.to_owned())
 }
 
+/// How many steps a grown animal of `species` takes to walk one tile (#112): slow enough at 1×
+/// speed for its `zoo-animals` legs to keep up, so its feet do not slide. The capybara
+/// would need five for that and the penguin about twenty, which would leave them walking most of
+/// the day instead of resting and keeping company; they still slide a little.
+///
+/// A rule, not catalog content: a save keeps the catalog it was made with, and a park made
+/// before this pace should walk at it too.
+fn steps_per_tile(species: &str) -> u32 {
+    match species {
+        "flamingo" | "giraffe" => 2,
+        "capybara" => 4,
+        _ => 3,
+    }
+}
+
+/// How many simulated minutes an animal takes to walk one tile (#112).
+pub(crate) fn minutes_per_tile(species: &str, stage: LifeStage) -> u32 {
+    let steps = steps_per_tile(species);
+    let steps = if stage == LifeStage::Senior {
+        steps * SENIOR_PACE
+    } else {
+        steps
+    };
+    steps * STEP_INTERVAL_MINUTES
+}
+
 /// The tiles animals pick targets from: those clear of the fence, or all when there are none.
 pub(crate) fn roam_tiles(tiles: &[Position]) -> Vec<Position> {
     let inner = shape::inner_tiles(tiles);
@@ -399,7 +426,7 @@ pub(crate) struct Surroundings {
     water_spots: Vec<Position>,
     objects: Vec<UsableObject>,
     behaviors: HashMap<String, BehaviorProfile>,
-    /// The seniors living here today (#110d): they walk at half pace and rest more.
+    /// The seniors living here today (#110d): they walk at half their species' pace and rest more.
     seniors: HashSet<u32>,
 }
 
@@ -542,6 +569,23 @@ impl Habitat {
 }
 
 impl Animal {
+    /// Whether it is still crossing to its current tile at `now` (#112): a walking animal takes a
+    /// tile, or acts on arriving, only once every [`minutes_per_tile`]. Its own seed sets when, so
+    /// a herd does not step in time.
+    fn mid_tile(&self, world: &Surroundings, now: u64) -> bool {
+        if self.activity.target().is_none() || self.health.is_unwell() {
+            return false;
+        }
+        let stage = if world.seniors.contains(&self.id) {
+            LifeStage::Senior
+        } else {
+            LifeStage::Adult
+        };
+        let steps = minutes_per_tile(&self.species, stage) / STEP_INTERVAL_MINUTES;
+        !(now / u64::from(STEP_INTERVAL_MINUTES) + u64::from(self.cosmetic_seed))
+            .is_multiple_of(u64::from(steps))
+    }
+
     /// One movement/activity step at `now`; milestones are pushed onto `events`.
     fn step(
         &mut self,
@@ -578,7 +622,7 @@ impl Animal {
                         };
                     }
                 } else {
-                    self.walk_towards(world, target, now);
+                    self.walk_towards(world, target);
                 }
             }
             Activity::Heading { goal, target } => {
@@ -671,13 +715,7 @@ impl Animal {
         };
     }
 
-    fn walk_towards(&mut self, world: &Surroundings, target: Position, now: u64) {
-        // A senior ambles (#110d): it takes a tile every other step.
-        if world.seniors.contains(&self.id)
-            && !(now / u64::from(STEP_INTERVAL_MINUTES)).is_multiple_of(SENIOR_PACE)
-        {
-            return;
-        }
+    fn walk_towards(&mut self, world: &Surroundings, target: Position) {
         self.position = world.area.step_towards(self.position, target);
         self.energy = self.energy.saturating_sub(WALK_ENERGY_COST);
     }
@@ -728,7 +766,7 @@ impl Animal {
                     target,
                 };
             }
-            self.walk_towards(world, target, now);
+            self.walk_towards(world, target);
             return;
         }
         let roll = u64::from(mix(self.cosmetic_seed, self.decisions.wrapping_add(3000)) % 4);
@@ -1163,6 +1201,9 @@ impl GameState {
             let mut stocks = Stocks { food, water };
             self.work.animal_updates += animals.len() as u64;
             for (index, animal) in animals.iter_mut().enumerate() {
+                if animal.mid_tile(&world, now) {
+                    continue;
+                }
                 animal.step(&world, &peers, &mut stocks, now, &mut events);
                 peers[index] = Peer::of(animal);
             }

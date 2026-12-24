@@ -3229,6 +3229,10 @@ impl GameState {
             .iter()
             .flat_map(|habitat| {
                 habitat.animals.iter().map(move |animal| AnimalView {
+                    minutes_per_tile: animal::minutes_per_tile(
+                        &animal.species,
+                        habitat.stage_of(animal, self.day),
+                    ),
                     id: animal.id,
                     habitat_id: habitat.id,
                     species: animal.species.clone(),
@@ -4132,6 +4136,8 @@ struct AnimalView {
     moving: bool,
     /// Where a walking animal is heading.
     target: Option<Position>,
+    /// Simulated minutes it takes to walk one tile (#112).
+    minutes_per_tile: u32,
     energy: u32,
     /// 0–100 (#107): it goes to eat at 40.
     hunger: u32,

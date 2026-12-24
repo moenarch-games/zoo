@@ -37,7 +37,13 @@ import { batchNodes } from "./scene-batching"
 import initScene, { ParkCameraBridge } from "./scene-wasm/zoo_scene"
 import { loadSceneryKit, type SceneryKit } from "./scenery-kit"
 import { loadTerrainBundle, loadTerrainKit } from "./terrain-kit"
-import { advanceGlide, startGlide, type WalkGlide } from "./walk-glide"
+import {
+  advanceGlide,
+  observeMinutes,
+  startGlide,
+  startMinuteClock,
+  type WalkGlide,
+} from "./walk-glide"
 
 // Browser adapter for the Zoo park view. It owns pointer/touch/keyboard gesture interpretation
 // and the render loop. Camera policy and picking come from zoo-scene (over 3d-lab camera and
@@ -279,6 +285,7 @@ export default function ParkView(props: Props) {
     const pointers = new Map<number, { x: number; y: number; type: string }>()
     const actors = new Map<string, { x: number; z: number; seen: boolean }>()
     const walks = new Map<number, WalkGlide>()
+    const minuteClock = startMinuteClock()
     let actorsMoving = false
     // The animal zoo-scene is following, and one whose follow the view itself ended (so it is
     // not re-engaged before the app clears its request).
@@ -370,11 +377,15 @@ export default function ParkView(props: Props) {
 
     const resolveAnimal = (animal: Animal, x: number, z: number, dt: number): [number, number] => {
       let glide = walks.get(animal.id)
-      if (!glide || Math.hypot(glide.x - x, glide.z - z) > ACTOR_JUMP) {
+      const { paused } = propsRef.current
+      // Nothing walks while the park is paused: an animal elsewhere was put there by an edit.
+      const relocated = glide && paused && (glide.goalX !== x || glide.goalZ !== z)
+      if (!glide || relocated || Math.hypot(glide.x - x, glide.z - z) > ACTOR_JUMP) {
         glide = startGlide(x, z)
         walks.set(animal.id, glide)
       }
-      if (advanceGlide(glide, x, z, animal.moving, dt)) {
+      const stepSeconds = animal.minutes_per_tile * minuteClock.seconds
+      if (!paused && advanceGlide(glide, x, z, stepSeconds, dt)) {
         actorsMoving = true
       }
       return [glide.x, glide.z]
@@ -509,6 +520,7 @@ export default function ParkView(props: Props) {
             }
             perf.record("staticScene", performance.now() - startedStatic)
           }
+          observeMinutes(minuteClock, current.snapshot.minute_of_day, animate ? elapsed : 0)
           const frame = perf.measure("actorFrame", () =>
             buildActorFrame({
               snapshot: current.snapshot,
