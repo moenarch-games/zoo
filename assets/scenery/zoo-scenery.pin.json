@@ -2,7 +2,7 @@
   "release": "zoo-scenery",
   "tarUrl": "https://github.com/moritzbrantner/asset-tooling/releases/download/zoo-scenery-v4/zoo-scenery.tar",
   "tarSha256": "9292d86e9128e54ccba242681f7a59a510ea6206d1d8a7ec67abf27dec2d303a",
-  "assetToolingCommit": "179a67981fdd3d314c33a28850a2cb4fd897603c",
+  "assetToolingCommit": "e43a6c28180fcfef9113d12e0aa42a67c4b802a5",
   "profile": "static-glb-png-v1",
   "pieces": {
     "tree-round": { "key": "tree.mesh", "variant": "round" },

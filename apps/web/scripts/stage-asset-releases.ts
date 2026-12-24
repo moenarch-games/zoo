@@ -63,16 +63,20 @@ type AnimalLineage = {
   release: string
   profile: string
   license: { spdx: string; attribution: string; evidenceUrl: string }
+  /** Asset key → variant → that packaged member. */
   animals: Record<
     string,
-    {
-      imported: { sha256: string }
-      provenance: { issue: string; recipe: Record<string, string>; generator: string }
-      observations: {
-        size: { width: number; depth: number; height: number }
-        clips: Record<string, { seconds: number }>
+    Record<
+      string,
+      {
+        imported: { sha256: string }
+        provenance: { issue: string; recipe: Record<string, string>; generator: string }
+        observations: {
+          size: { width: number; depth: number; height: number }
+          clips: Record<string, { seconds: number }>
+        }
       }
-    }
+    >
   >
 }
 type MaterialDescriptor = {
@@ -533,7 +537,7 @@ async function stageCharacterBundle(
   const pieces: Record<string, Record<string, unknown>> = {}
   for (const [piece, entry] of entries) {
     const { key, variant } = entry
-    const animal = lineage.animals[key]
+    const animal = lineage.animals[key]?.[variant]
     if (animal?.imported.sha256 !== entry.source.sha256) {
       throw new Error(`${name}: ${piece} does not match the pinned lineage`)
     }
@@ -558,7 +562,9 @@ async function stageCharacterBundle(
         assetToolingCommit: pin.assetToolingCommit,
         profile: pin.profile,
         license: lineage.license,
-        provenance: Object.values(lineage.animals)[0]?.provenance.generator ?? "",
+        provenance:
+          Object.values(lineage.animals).flatMap((variants) => Object.values(variants))[0]
+            ?.provenance.generator ?? "",
         pieces,
       },
       null,
