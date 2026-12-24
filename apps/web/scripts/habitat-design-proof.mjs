@@ -5,8 +5,9 @@
 // showing zoo-core's water, height and furnishings. It then sees a bad edit (flooding the service
 // gate) refused with nothing spent, makes an unsuitable edit (removing the boulder) and recovers
 // from it, checks those actions played the recorded zoo-sounds clips (#121), paints sand into the
-// textured ground (#205), paints a tile by touch on a phone-sized viewport and captures the
-// finished ground close up.
+// textured ground (#205), paints a tile by touch on a phone-sized viewport, captures the finished
+// ground close up and checks the ambience and music loops (#121): birdsong and water while
+// time runs, a louder pond up close, and only music in a paused park.
 import { enterNewPark } from "./park-library-proof.mjs"
 
 const LAYOUT_PARTS = ["shelter", "enrichment", "ground_cover", "shallow_water", "deep_water"]
@@ -89,14 +90,27 @@ export async function runHabitatDesignAcceptance(context) {
   assert(await clickButton("Ⅱ"), "#97: pause control missing")
   await key("Home")
   await settleCamera()
-  // From here on, note every sound that starts: its length and loudest sample (#121).
+  // From here on, note every sound that starts: its length, loudest sample, whether it loops, its
+  // current gain and whether it was stopped (#121).
   await evaluate(`(() => {
     const started = (window.__zooSounds = [])
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
       const peak = this.buffer.getChannelData(0).reduce((max, sample) => Math.max(max, Math.abs(sample)), 0)
-      started.push({ seconds: this.buffer.duration, peak })
+      const sound = { seconds: this.buffer.duration, peak, loop: this.loop, stopped: false, gain: () => this.output?.gain.value }
+      this.sound = sound
+      started.push(sound)
       return start.apply(this, args)
+    }
+    const connect = AudioNode.prototype.connect
+    AudioNode.prototype.connect = function (...args) {
+      if (this instanceof AudioBufferSourceNode) this.output = args[0]
+      return connect.apply(this, args)
+    }
+    const stop = AudioScheduledSourceNode.prototype.stop
+    AudioScheduledSourceNode.prototype.stop = function (...args) {
+      if (this.sound) this.sound.stopped = true
+      return stop.apply(this, args)
     }
   })()`)
 
@@ -189,23 +203,28 @@ export async function runHabitatDesignAcceptance(context) {
   // --- Sounds (#121) -------------------------------------------------------------------------
   // Building, the refusal and the removal played the pinned zoo-sounds clips, never the
   // generated fallback tones. A clip is recognised by its length.
-  const heard = await evaluate(`(async () => {
-    const kit = await (await fetch('zoo-sounds/sounds.json')).json()
-    const seconds = new Map(await Promise.all(kit.manifest.clips.map(async (clip) => {
-      const wav = new DataView(await (await fetch('zoo-sounds/' + clip.source.url)).arrayBuffer())
-      return [clip.id, (wav.byteLength - 44) / wav.getUint32(28, true)]
-    })))
+  const sounds = () => evaluate(`(async () => {
+    window.__zooClips ??= (await Promise.all(['zoo-sounds', 'zoo-ambience'].map(async (release) => {
+      const { manifest } = await (await fetch(release + '/sounds.json')).json()
+      return Promise.all(manifest.clips.map(async (clip) => {
+        const wav = new DataView(await (await fetch(release + '/' + clip.source.url)).arrayBuffer())
+        return {
+          seconds: (wav.byteLength - 44) / wav.getUint32(28, true),
+          cues: manifest.cues.filter((cue) => cue.clips.includes(clip.id)).map((cue) => cue.kind),
+        }
+      }))
+    }))).flat()
     return window.__zooSounds.map((sound) => ({
       ...sound,
-      cues: kit.manifest.cues
-        .filter((cue) => cue.clips.some((id) => Math.abs(seconds.get(id) - sound.seconds) < 0.0005))
-        .map((cue) => cue.kind),
+      gain: sound.gain(),
+      cues: window.__zooClips.filter((clip) => Math.abs(clip.seconds - sound.seconds) < 0.0005).flatMap((clip) => clip.cues),
     }))
   })()`)
+  const heard = await sounds()
   for (const kind of ["build.placed", "build.removed", "ui.denied"]) {
     assert(heard.some((sound) => sound.cues.includes(kind)), `#121: no ${kind} clip played`, heard)
   }
-  assert(heard.every((sound) => sound.cues.length > 0 && sound.peak > 0.1), "#121: a sound was silent or not a zoo-sounds clip", heard)
+  assert(heard.every((sound) => sound.cues.length > 0 && sound.peak > 0.1), "#121: a sound was silent or not a recorded clip", heard)
 
   // --- Textured ground (#205) ----------------------------------------------------------------
   // Grass, sand and bare earth wear the pinned asset-tooling materials exactly where zoo-core's
@@ -247,7 +266,7 @@ export async function runHabitatDesignAcceptance(context) {
   // With nothing inspected, the Park manager panel credits the ground materials and the sounds.
   await waitFor("the ground material and sound credits", `(() => {
     const credits = document.querySelector('.scenery-credits')?.textContent ?? ''
-    return ['procedural-materials', 'procedural.ground.grass', 'procedural.ground.sand', 'procedural.ground.dirt', 'zoo-sounds', 'build.placed.1', 'Kenney']
+    return ['procedural-materials', 'procedural.ground.grass', 'procedural.ground.sand', 'procedural.ground.dirt', 'zoo-sounds', 'build.placed.1', 'Kenney', 'zoo-ambience', 'music.kalimba.1', 'extenz']
       .every((text) => credits.includes(text))
   })()`)
   await key("Home")
@@ -256,7 +275,29 @@ export async function runHabitatDesignAcceptance(context) {
   await settleCamera()
   await screenshot("test-results/habitat-design-terrain.png")
 
+  // --- Ambience and music loops (#121) --------------------------------------------------------
+  // The paused park has been silent but for its music. Time running again brings back the birds
+  // and the water, which is quieter from the whole-park view than up close.
+  const playing = async () => (await sounds()).filter((sound) => sound.loop && !sound.stopped)
+  const bed = async (kind) => (await playing()).find((sound) => sound.cues.includes(kind))
+  const beds = async () => (await playing()).filter((sound) => sound.cues[0].startsWith("ambience."))
+  assert((await beds()).length === 0, "#121: an ambience bed played in a paused park", await beds())
+  assert(await clickButton("1×"), "#121: resume control missing")
+  await sleep(1500)
+  for (const kind of ["ambience.birdsong", "ambience.pond"]) {
+    assert(await bed(kind), `#121: no ${kind} loop in the running park`, await sounds())
+  }
+  const close = (await bed("ambience.pond")).gain
+  await key("Home")
+  await settleCamera()
+  await sleep(300)
+  const far = (await bed("ambience.pond")).gain
+  assert(far > 0 && far < close * 0.8, "#121: the pond is not quieter from far away", { close, far })
+  assert(await clickButton("Ⅱ"), "#121: pause control missing")
+  await sleep(500)
+  assert((await beds()).length === 0, "#121: an ambience bed kept playing in a paused park", await beds())
+
   console.log(
-    "Habitat design acceptance passed: built a suitable capybara habitat (wading water, deep pool, raised tile, shelter, play boulder) with every requirement met and matching scene tiles and furnishings, saw flooding the gate refused with nothing spent, removed the boulder (enrichment unmet) and recovered, heard the recorded build, removal and refusal clips (#121), saw painted sand replace grass in the textured, credited ground (#205), and painted sand by touch on a phone.",
+    "Habitat design acceptance passed: built a suitable capybara habitat (wading water, deep pool, raised tile, shelter, play boulder) with every requirement met and matching scene tiles and furnishings, saw flooding the gate refused with nothing spent, removed the boulder (enrichment unmet) and recovered, heard the recorded build, removal and refusal clips (#121), saw painted sand replace grass in the textured, credited ground (#205), painted sand by touch on a phone, and heard birdsong and a distance-faded pond while time ran (#121).",
   )
 }

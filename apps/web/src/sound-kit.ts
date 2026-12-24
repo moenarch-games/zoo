@@ -1,4 +1,4 @@
-// The asset-tooling sound clips staged by scripts/stage-asset-releases.ts (#121).
+// The asset-tooling sound releases (one-shot clips, looping ambience and music) staged by scripts/stage-asset-releases.ts (#121).
 
 /** One cue of the release: which clips it plays and the mix values tuned for those clips. */
 export type SoundKitCue = {
@@ -10,7 +10,7 @@ export type SoundKitCue = {
 
 export type SoundKit = {
   schemaVersion: 1
-  release: string
+  release: SoundRelease
   tarSha256: string
   manifestSha256: string
   assetToolingCommit: string
@@ -25,25 +25,29 @@ export type SoundKit = {
   clips: { id: string; sha256: string; sources: string[] }[]
 }
 
-export const soundUrl = (file: string) => new URL(`zoo-sounds/${file}`, document.baseURI)
+export const SOUND_RELEASES = ["zoo-sounds", "zoo-ambience"] as const
+export type SoundRelease = (typeof SOUND_RELEASES)[number]
 
-let pending: Promise<SoundKit> | null = null
+const kits = new Map<SoundRelease, Promise<SoundKit>>()
 
-/** The staged sound kit, fetched once per page. Rejects when it is missing or malformed. */
-export function loadSoundKit(): Promise<SoundKit> {
-  pending ??= (async () => {
-    const response = await fetch(soundUrl("sounds.json"))
+/** A staged sound kit, fetched once per page. Rejects when it is missing or malformed. */
+export function loadSoundKit(release: SoundRelease): Promise<SoundKit> {
+  const known = kits.get(release)
+  if (known) {
+    return known
+  }
+  const pending = (async () => {
+    const response = await fetch(new URL(`${release}/sounds.json`, document.baseURI))
     if (!response.ok) {
-      throw new Error(`zoo-sounds/sounds.json: HTTP ${response.status}`)
+      throw new Error(`${release}/sounds.json: HTTP ${response.status}`)
     }
     const kit = (await response.json()) as SoundKit
     if (kit.schemaVersion !== 1 || !kit.manifest?.clips?.length || !kit.manifest.cues?.length) {
-      throw new Error("zoo-sounds/sounds.json lists no sounds")
+      throw new Error(`${release}/sounds.json lists no sounds`)
     }
     return kit
   })()
-  pending.catch(() => {
-    pending = null
-  })
+  kits.set(release, pending)
+  pending.catch(() => kits.delete(release))
   return pending
 }

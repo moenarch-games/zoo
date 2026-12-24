@@ -76,6 +76,8 @@ type Props = {
   onToolGestureEnd: (commit: boolean) => void
   onHover: (tile: Point | null) => void
   onPick: (pick: ParkPick) => void
+  /** The camera moved: where it is and the direction to its right, for positional sound (#121). */
+  onListener?: (eye: Vec3, right: Vec3) => void
   /** Reported once when the renderer fails (startup, a render exception or WebGL context loss). */
   onRendererFailure?: (message: string) => void
 }
@@ -454,6 +456,12 @@ export default function ParkView(props: Props) {
           camera = JSON.parse(bridge.frame_json(aspect())) as CameraFrame
           cameraDirtyRef.current = false
           cameraChanged = true
+          // Forward × up. The camera never looks straight down, so this is never zero.
+          current.onListener?.(camera.eye, [
+            camera.eye[2] - camera.target[2],
+            0,
+            camera.target[0] - camera.eye[0],
+          ])
         }
         const animate = !current.paused
         if (sceneDirtyRef.current || animate || actorsMoving || effects?.active) {
