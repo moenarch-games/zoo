@@ -24,8 +24,9 @@ const MODEL_FORWARD_YAW = -Math.PI / 2
 
 type Presented = {
   instance: ImportedCharacterInstance
-  species: string
-  /** The provisional life-stage scale it is drawn at (#110). */
+  /** The `zoo-animals` character it is an instance of. */
+  character: string
+  /** Below 1 when a smaller adult stands in for a young animal (#110). */
   scale: number
   clip: AnimalClip
   yaw: number
@@ -48,7 +49,9 @@ export type ParkAnimalsState = {
   instances: number
   /** Animal ID → clip, the zoo-core-selected presentation cue. */
   clips: Record<number, AnimalClip>
-  /** Animal ID → provisional life-stage scale (#110): babies and juveniles are smaller adults. */
+  /** Animal ID → the character that draws it: a young zebra has its own (life-stage.ts). */
+  characters: Record<number, string>
+  /** Animal ID → scale of that character: below 1 when a smaller adult stands in (#110). */
   scales: Record<number, number>
   lod: { near: number; far: number; hidden: number; still: number }
   created: number
@@ -77,10 +80,10 @@ export class ParkAnimals {
 
   constructor(private readonly kit: AnimalKit) {}
 
-  private character(species: string): AnimalCharacter {
-    const character = this.kit.characters.get(species)
+  private character(name: string): AnimalCharacter {
+    const character = this.kit.characters.get(name)
     if (!character) {
-      throw new Error(`zoo-animals has no character for the ${species} presentation`)
+      throw new Error(`zoo-animals has no ${name} character`)
     }
     return character
   }
@@ -99,19 +102,21 @@ export class ParkAnimals {
     for (const pose of poses) {
       seen.add(pose.id)
       let animal = this.animals.get(pose.id)
-      if (animal && animal.species !== pose.species) {
+      // An animal that grows into another model keeps its facing.
+      const facing = animal?.yaw
+      if (animal && animal.character !== pose.character) {
         this.remove(pose.id)
         animal = undefined
       }
-      const character = this.character(pose.species)
+      const character = this.character(pose.character)
       if (!animal) {
-        const yaw = pose.heading ?? (pose.seed % 628) / 100
+        const yaw = facing ?? pose.heading ?? (pose.seed % 628) / 100
         const instance = character.asset.createInstance({ modelMatrix: modelMatrix(pose, yaw) })
         const duration = character.clips.get(pose.clip) ?? 1
         instance.seek(pose.clip, options.still ? 0 : ((pose.seed % 997) / 997) * duration)
         animal = {
           instance,
-          species: pose.species,
+          character: pose.character,
           scale: pose.scale,
           clip: pose.clip,
           yaw,
@@ -211,8 +216,10 @@ export class ParkAnimals {
   get state(): ParkAnimalsState {
     const lod = { near: 0, far: 0, hidden: 0, still: 0 }
     const clips: Record<number, AnimalClip> = {}
+    const characters: Record<number, string> = {}
     const scales: Record<number, number> = {}
     for (const [id, animal] of this.animals) {
+      characters[id] = animal.character
       lod[animal.lod] += 1
       clips[id] = animal.clip
       scales[id] = animal.scale
@@ -220,6 +227,7 @@ export class ParkAnimals {
     return {
       instances: this.animals.size,
       clips,
+      characters,
       scales,
       lod,
       created: this.created,

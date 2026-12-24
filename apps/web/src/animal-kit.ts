@@ -4,6 +4,7 @@ import {
 } from "@moritzbrantner/three-d-renderer/imported-character"
 
 import { loadStagedGltfBundle, type StagedGltfBundle } from "./gltf-bundle"
+import { YOUNG_CHARACTERS } from "./life-stage"
 
 // The asset-tooling `zoo-animals` characters staged by scripts/stage-asset-releases.ts (#112):
 // rigid node-animated expressive animals with idle/walk/feed/rest clips, loaded through 3d-lab's
@@ -24,7 +25,10 @@ export type AnimalsManifest = {
   profile: string
   license: { spdx: string; attribution: string; evidenceUrl: string }
   provenance: string
-  /** Keyed by the species' validated presentation `asset_ref`. */
+  /**
+   * Keyed by the species' validated presentation `asset_ref`, or `<asset_ref>:<life stage>` for a
+   * young stage with its own model (life-stage.ts).
+   */
   pieces: Record<
     string,
     {
@@ -50,7 +54,7 @@ export type AnimalCharacter = {
 
 export type AnimalKit = {
   manifest: AnimalsManifest
-  /** Keyed by the species' presentation `asset_ref`. */
+  /** Keyed like the manifest's pieces. */
   characters: ReadonlyMap<string, AnimalCharacter>
   dispose(): void
 }
@@ -75,6 +79,10 @@ function loadStaged(): Promise<Staged> {
       if (missing.length > 0) {
         throw new Error(`zoo-animals: ${piece} lacks the ${missing.join(", ")} clips`)
       }
+    }
+    const unstaged = YOUNG_CHARACTERS.filter((character) => !manifest.pieces[character])
+    if (unstaged.length > 0) {
+      throw new Error(`zoo-animals: ${unstaged.join(", ")} not staged`)
     }
     return { manifest, staged: await loadStagedGltfBundle("zoo-animals", manifest) }
   })()

@@ -63,7 +63,7 @@ export function AnimalFamilyPanel({
           {STAGE_LABELS[animal.life_stage]} · {days(animal.age_days)} old
         </span>
       </h3>
-      {provisionalStageArt(animal.life_stage) && (
+      {provisionalStageArt(animal.species, animal.life_stage) && (
         <p className="family-note" data-testid="provisional-art">
           Provisional look: a smaller adult model stands in until{" "}
           {STAGE_LABELS[animal.life_stage].toLowerCase()} art is ready.

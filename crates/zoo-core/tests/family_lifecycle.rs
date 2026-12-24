@@ -375,25 +375,33 @@ fn proof_park() -> ZooGame {
         next_dawn(&mut game);
         ok(game.buy_animal_feed());
     }
-    let minute = clock(&game)["minute_of_day"].as_u64().unwrap() as u32;
-    advance(&mut game, 23 * 60 + 45 - minute);
+    advance_to_late_evening(&mut game);
+    game
+}
+
+/// Runs to 23:45 of the current day, minutes before the next dawn.
+fn advance_to_late_evening(game: &mut ZooGame) {
+    let minute = clock(game)["minute_of_day"].as_u64().unwrap() as u32;
+    advance(game, 23 * 60 + 45 - minute);
+}
+
+/// Loads a browser-proof fixture and checks it is a current save. `ZOO_WRITE_FAMILY_PARK=1`
+/// rewrites it from `build` first.
+fn saved_proof_park(path: &str, build: fn() -> ZooGame) -> ZooGame {
+    if std::env::var_os("ZOO_WRITE_FAMILY_PARK").is_some() {
+        let value = json(&build().save_json());
+        std::fs::write(path, serde_json::to_string_pretty(&value).unwrap() + "\n").unwrap();
+    }
+    let fixture = std::fs::read_to_string(path).unwrap();
+    let mut game = ZooGame::new();
+    ok(game.load_save(&fixture));
+    assert_eq!(json(&game.save_json()), json(&fixture));
     game
 }
 
 #[test]
 fn the_family_proof_park_is_a_current_save() {
-    if std::env::var_os("ZOO_WRITE_FAMILY_PARK").is_some() {
-        let value = json(&proof_park().save_json());
-        std::fs::write(
-            PROOF_PARK,
-            serde_json::to_string_pretty(&value).unwrap() + "\n",
-        )
-        .unwrap();
-    }
-    let fixture = std::fs::read_to_string(PROOF_PARK).unwrap();
-    let mut game = ZooGame::new();
-    ok(game.load_save(&fixture));
-    assert_eq!(json(&game.save_json()), json(&fixture));
+    let mut game = saved_proof_park(PROOF_PARK, proof_park);
     // The proof's journey: at dawn #7 gives birth and #8 grows into a juvenile.
     let mother = animal(&game, 7);
     assert_eq!(mother["family"]["pregnancy"]["father"]["id"], 6);
@@ -409,4 +417,47 @@ fn the_family_proof_park_is_a_current_save() {
     assert_eq!(baby["family"]["father"]["id"], 6);
     assert_eq!(animal(&game, 8)["life_stage"], "juvenile");
     ok(game.set_habitat_birth_control(2, true));
+}
+
+const ZEBRA_PARK: &str = "tests/fixtures/zebra-family-park.json";
+
+/// The park the browser proof of the young zebra models (apps/web/scripts/young-zebras-proof.mjs)
+/// opens, at 23:45 on day 9: at dawn, #5's baby #8 turns juvenile and #7, who arrived three days
+/// after #5, gives birth to #9, so one habitat shows every age.
+fn zebra_park() -> ZooGame {
+    let mut game = ZooGame::new();
+    ok(game.build_path_stroke(vec![1, 7, 15, 7], 1, "public".to_owned()));
+    ok(game.place_habitat_rect(3, 8, 12, 12));
+    ok(game.create_work_zone(0, 0, 19, 13));
+    for keeper in 1..=2 {
+        ok(game.hire_keeper());
+        ok(game.assign_keeper_zone(keeper, 1));
+    }
+    for _ in 0..4 {
+        ok(game.buy_animal_feed());
+    }
+    ok(game.place_habitat_object(1, "large_shelter".to_owned(), 12, 12));
+    ok(game.place_habitat_object(1, "play_boulder".to_owned(), 10, 12));
+    ok(game.paint_habitat_terrain(1, vec![3, 10, 3, 12], "shallow_water".to_owned()));
+    ok(game.adopt_group(1, "zebra".to_owned(), 5));
+    while day(&game) < 9 {
+        next_dawn(&mut game);
+        ok(game.buy_animal_feed());
+        if day(&game) == 4 {
+            ok(game.adopt_group(1, "zebra".to_owned(), 2));
+        }
+    }
+    advance_to_late_evening(&mut game);
+    game
+}
+
+#[test]
+fn the_zebra_proof_park_is_a_current_save() {
+    let mut game = saved_proof_park(ZEBRA_PARK, zebra_park);
+    assert_eq!(animal(&game, 8)["life_stage"], "baby");
+    let dawn = next_dawn(&mut game);
+    assert_eq!(of(&dawn, "animal_born"), [9]);
+    assert_eq!(of(&dawn, "animal_grew"), [8]);
+    assert_eq!(animal(&game, 8)["life_stage"], "juvenile");
+    assert_eq!(animal(&game, 9)["life_stage"], "baby");
 }
