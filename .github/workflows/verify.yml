@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request replaces its running checks; main runs to the end.
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # A small job decides which path-scoped validations a PR needs, so runtime evidence, the
   # foundation audit and the asset catalog start at once instead of waiting for `verify` (#207).
@@ -69,6 +74,8 @@ jobs:
           targets: wasm32-unknown-unknown
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: latest
@@ -85,8 +92,40 @@ jobs:
           tool: wasm-pack
       - name: Verify repository
         run: make verify
+
+  # The playable preview is built by itself, so the browser dogfood waits for neither the lints nor
+  # the Rust tests, and a release pin the web build rejects fails here within minutes.
+  web:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Checkout pinned asset-tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: moritzbrantner/asset-tooling
+          ref: e43a6c28180fcfef9113d12e0aa42a67c4b802a5 # = assetToolingCommit in the assets/scenery, assets/effects and assets/animals pins
+          path: .consumer-tools/asset-tooling
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: latest
+      # The preview's icon; `verify` replays its generation.
+      - name: Generate Zoo asset
+        run: |
+          spec="apps/web/public/generated-assets/zoo-park-texture.asset.json"
+          bun .consumer-tools/asset-tooling/src/entry.js generate "$spec" --receipt .asset-tooling/zoo-park-texture.receipt.json
+      - name: Install wasm-pack
+        uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: wasm-pack
+      - name: Build the web preview
+        run: make web
       - name: Upload playable web preview
-        if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: zoo-playable-preview
@@ -94,18 +133,18 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The browser dogfood runs against the preview `verify` built, split into scenario groups that
+  # The browser dogfood runs against the preview `web` built, split into scenario groups that
   # run in parallel (#207). `bun scripts/capture-park-view-proof.mjs` with no group runs them all.
   dogfood:
     name: dogfood (${{ matrix.group }})
-    needs: verify
+    needs: web
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        group: [park-view, building, operations, systems]
+        group: [park-view, building, operations, staff, systems]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
@@ -192,11 +231,11 @@ jobs:
   merge-ready:
     name: ${{ github.event_name == 'pull_request' && 'merge-ready' || 'validation-summary' }}
     if: ${{ always() && github.event_name == 'pull_request' }}
-    needs: ["scope", "verify", "dogfood", "validate-runtime-evidence", "validate-foundation-audit", "validate-assets"]
+    needs: ["scope", "verify", "web", "dogfood", "validate-runtime-evidence", "validate-foundation-audit", "validate-assets"]
     runs-on: ubuntu-latest
     steps:
       - uses: moritzbrantner/reusable-workflows/.github/actions/merge-ready@b0f25f241d76af2584dfc9e375084ff5c5cb97da
         with:
           needs: ${{ toJSON(needs) }}
-          required: '["scope", "verify", "dogfood", "validate-runtime-evidence", "validate-foundation-audit", "validate-assets"]'
+          required: '["scope", "verify", "web", "dogfood", "validate-runtime-evidence", "validate-foundation-audit", "validate-assets"]'
           allow-skipped: ${{ needs.scope.outputs.allow-skipped || '[]' }}

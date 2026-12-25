@@ -39,7 +39,7 @@ const contentAcceptance = process.env.ZOO_CONTENT_ACCEPTANCE
 const debuggingPort = Number(process.env.CHROME_DEBUG_PORT ?? 9231)
 // #207: CI runs the dogfood as parallel shards, one scenario group each
 // (`bun scripts/capture-park-view-proof.mjs operations`). With no group every scenario runs in order.
-const groups = ["park-view", "building", "operations", "systems"]
+const groups = ["park-view", "building", "operations", "staff", "systems"]
 const group = process.argv[2] ?? null
 if (group !== null && !groups.includes(group)) {
   throw new Error(`Unknown dogfood group ${group}; expected one of ${groups.join(", ")}`)
@@ -606,7 +606,9 @@ try {
   // #103: guests leave for an explained reason, recover once it is fixed; one group is followed
   // through several habitats, a service stop and its exit.
   await runVisitorItinerariesAcceptance({cdp, evaluate, assert, sleep, screenshot, clickButton, frame})
+  }
 
+  if (runs("staff")) {
   // #104: physical keeper care falls behind in an understaffed zone; moving keepers into the
   // zone measurably recovers it.
   await runKeeperCareAcceptance({cdp, evaluate, assert, sleep, screenshot, clickButton, frame})
