@@ -37,6 +37,14 @@ import {runResearchAcceptance} from "./research-proof.mjs"
 const previewUrl = process.env.PREVIEW_URL ?? "http://127.0.0.1:4173/"
 const contentAcceptance = process.env.ZOO_CONTENT_ACCEPTANCE
 const debuggingPort = Number(process.env.CHROME_DEBUG_PORT ?? 9231)
+// #207: CI runs the dogfood as parallel shards, one scenario group each
+// (`bun scripts/capture-park-view-proof.mjs operations`). With no group every scenario runs in order.
+const groups = ["park-view", "building", "operations", "staff", "systems"]
+const group = process.argv[2] ?? null
+if (group !== null && !groups.includes(group)) {
+  throw new Error(`Unknown dogfood group ${group}; expected one of ${groups.join(", ")}`)
+}
+const runs = (name) => group === null || group === name
 const chromeCandidates = [
   process.env.CHROME_PATH,
   "/usr/bin/google-chrome",
@@ -293,6 +301,7 @@ try {
     console.log("catalog browser rejection passed: actual invalid asset reference, no fallback park")
     process.exitCode = 0
   } else {
+  if (runs("park-view")) {
   // --- Desktop ---------------------------------------------------------------------------------
   // #89: the page opens on the start screen; the journey plays a new park.
   assert(await enterNewPark({evaluate, sleep}) === "started", "Start screen did not start a new park")
@@ -523,7 +532,15 @@ try {
   console.log(
     "Park view dogfood passed: shared-renderer 3D park, full orbit at both tilt bounds (desktop + phone), wheel/drag/keyboard/touch camera control, canvas-picked path/habitat/stand/depot/habitat commands, and visual proofs.",
   )
+  }
 
+  // A shard that skips the park-view journey starts on the start screen. Most groups open their
+  // own park, but those that import a save need a park in play for the park menu.
+  if (group !== null && group !== "park-view") {
+    assert(await enterNewPark({evaluate, sleep}) === "started", `${group}: start screen did not start a new park`)
+  }
+
+  if (runs("building")) {
   // #92 transactional construction on a fresh park: preview, build, cancel, undo and redo.
   await runConstructionAcceptance({cdp, evaluate, assert, sleep, previewUrl, tile, clickButton, mouse, key, frame, screenshot})
 
@@ -568,7 +585,9 @@ try {
   await runParkLibraryAcceptance({
     cdp, evaluate, assert, sleep, previewUrl, tile, clickButton, drag, screenshot, connectCdp, debuggingPort,
   })
+  }
 
+  if (runs("operations")) {
   // #91: New park → pick each scenario → framed, playable, reproducible start.
   await runScenarioAcceptance({cdp, evaluate, assert, sleep, previewUrl, screenshot, clickButton, frame})
 
@@ -587,7 +606,9 @@ try {
   // #103: guests leave for an explained reason, recover once it is fixed; one group is followed
   // through several habitats, a service stop and its exit.
   await runVisitorItinerariesAcceptance({cdp, evaluate, assert, sleep, screenshot, clickButton, frame})
+  }
 
+  if (runs("staff")) {
   // #104: physical keeper care falls behind in an understaffed zone; moving keepers into the
   // zone measurably recovers it.
   await runKeeperCareAcceptance({cdp, evaluate, assert, sleep, screenshot, clickButton, frame})
@@ -610,7 +631,9 @@ try {
   // #106: a dear ticket and an overpriced stand show their effect in the pricing report, which
   // the player then uses to correct both.
   await runPricingAcceptance({cdp, evaluate, assert, sleep, screenshot, clickButton, frame})
+  }
 
+  if (runs("systems")) {
   // #108: giraffes are previewed into a zebra yard, adopted together, the shared shelter is
   // diagnosed short and a large shelter fixes it.
   await runMixedSpeciesAcceptance({cdp, evaluate, assert, sleep, screenshot, clickButton, frame, tile, mouse, key})
@@ -638,6 +661,7 @@ try {
   // #114: in the recovery challenge a research project is chosen, completed through play at 4×
   // and the education sign it unlocks is built; an ordinary park has no research.
   await runResearchAcceptance({cdp, evaluate, assert, sleep, screenshot, clickButton, frame, tile, mouse, key})
+  }
   }
 } finally {
   cdp?.close()
