@@ -13,6 +13,7 @@
 // provisional. Every stage, relation and reason comes from zoo-core's snapshot.
 
 import { openFixturePark } from "./open-fixture-park.mjs"
+import { pickDrawnAnimal } from "./pick-animal.mjs"
 
 const FAMILY = `.animal-card section[aria-label="Family"]`
 const FIXTURE = new URL("../../../crates/zoo-core/tests/fixtures/family-lifecycle-park.json", import.meta.url)
@@ -62,11 +63,7 @@ export async function runFamilyLifecycleAcceptance(context) {
   const beforeScales = await scales()
   assert(beforeScales?.[8] < 1 && beforeScales?.[7] === 1, "#110: the baby is not drawn smaller than the adults", beforeScales)
 
-  const point = await evaluate(`window.__zooParkView.animalPoint(7)`)
-  assert(point?.visible, "#110: capybara #7 is not on screen", point)
-  await mouse("mouseMoved", point)
-  await mouse("mousePressed", point, { button: "left", buttons: 1, clickCount: 1 })
-  await mouse("mouseReleased", point, { button: "left", buttons: 0, clickCount: 1 })
+  await pickDrawnAnimal({ evaluate, assert, mouse }, "#110", 7)
   await frame()
   await waitFor("#7's watch label", `Boolean(document.querySelector('[data-animal-watch="7"] [data-action="animal-details"]'))`)
   await evaluate(`document.querySelector('[data-action="animal-details"]').click()`)

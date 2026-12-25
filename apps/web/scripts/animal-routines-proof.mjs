@@ -13,6 +13,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs"
 import { loadLibrarySlot } from "./park-library-proof.mjs"
+import { pickDrawnAnimal } from "./pick-animal.mjs"
 
 const MENU = `[aria-label="Park menu"][role="dialog"]`
 const WORKSPACE = `section[aria-label="Management workspace"]`
@@ -86,11 +87,7 @@ export async function runAnimalRoutinesAcceptance(context) {
   assert(before.status.includes("feeding station is empty"), "#107: the habitat status does not explain the empty station", before.status)
 
   const id = waiting[0].id
-  const point = await evaluate(`window.__zooParkView.animalPoint(${id})`)
-  assert(point?.visible, `#107: capybara #${id} is not on screen`, point)
-  await mouse("mouseMoved", point)
-  await mouse("mousePressed", point, { button: "left", buttons: 1, clickCount: 1 })
-  await mouse("mouseReleased", point, { button: "left", buttons: 0, clickCount: 1 })
+  await pickDrawnAnimal({ evaluate, assert, mouse }, "#107", id)
   await frame()
   // Picking watches first (#141): the watch label already names the activity.
   await waitFor(`capybara #${id}'s watch label`, `Boolean(document.querySelector('[data-animal-watch="${id}"] [data-action="animal-details"]'))`)
