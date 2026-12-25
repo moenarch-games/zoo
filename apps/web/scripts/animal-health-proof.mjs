@@ -15,6 +15,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs"
 import { loadLibrarySlot } from "./park-library-proof.mjs"
+import { pickDrawnAnimal } from "./pick-animal.mjs"
 
 const MENU = `[aria-label="Park menu"][role="dialog"]`
 const HEALTH = `.animal-card section.animal-health`
@@ -92,11 +93,7 @@ export async function runAnimalHealthAcceptance(context) {
   assert(await clickButton("Ⅱ"), "#109: pause control missing")
 
   // --- Warning: pick capybara #1 in the park and read its health ----------------------------
-  const point = await evaluate(`window.__zooParkView.animalPoint(1)`)
-  assert(point?.visible, "#109: capybara #1 is not on screen", point)
-  await mouse("mouseMoved", point)
-  await mouse("mousePressed", point, { button: "left", buttons: 1, clickCount: 1 })
-  await mouse("mouseReleased", point, { button: "left", buttons: 0, clickCount: 1 })
+  await pickDrawnAnimal({ evaluate, assert, mouse }, "#109", 1)
   await frame()
   // Picking watches first (#141); the inspector is the watch label's deliberate Details step.
   await waitFor("capybara #1's watch label", `Boolean(document.querySelector('[data-animal-watch="1"] [data-action="animal-details"]'))`)
