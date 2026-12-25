@@ -1,3 +1,8 @@
 [workspace]
 members = ["crates/zoo-core", "crates/zoo-scene"]
 resolver = "2"
+
+# The tests compute: they play whole park days through zoo-core. Unoptimized, running them took
+# twelve times as long as building them. Overflow checks and debug assertions stay on.
+[profile.dev]
+opt-level = 1
