@@ -96,7 +96,8 @@ def called_pull_request_paths(relative, texts, failures):
             if not re.search(r'^    uses: [\'"]?\./' + re.escape(relative) + r'[\'"]?\s*$', body, re.MULTILINE):
                 continue
             condition = re.search(r'^    if: (.+)$', body, re.MULTILINE)
-            guard = re.fullmatch(r"github\.event_name == ['\"]pull_request['\"] && needs\.([A-Za-z0-9_-]+)\.outputs\.([A-Za-z0-9_-]+) == ['\"]true['\"]",
+            # `!= 'push'`: pull requests and the merge queue, which runs the same scoped jobs.
+            guard = re.fullmatch(r"github\.event_name (?:== ['\"]pull_request['\"]|!= ['\"]push['\"]) && needs\.([A-Za-z0-9_-]+)\.outputs\.([A-Za-z0-9_-]+) == ['\"]true['\"]",
                                  condition.group(1).strip() if condition else '')
             if not guard:
                 failures.append(f'{parent.name}:{name}: asset call lacks an explicit PR/path guard')
