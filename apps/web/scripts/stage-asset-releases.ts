@@ -1,16 +1,21 @@
-// Stages the pinned asset-tooling releases for the web build (#59 S2, #86, #112): `zoo-scenery`
-// meshes, `zoo-effects` particle flipbooks and the animated `zoo-animals` characters.
+// Stages the pinned asset-tooling releases for the web build (#59 S2, #86, #112, #205, #121):
+// `zoo-scenery` meshes, `zoo-effects` particle flipbooks, the animated `zoo-animals` characters,
+// the `procedural-materials` ground materials, the `zoo-sounds` clips and the `zoo-ambience` loops.
 //
 // Per release Zoo pins one immutable `<release>-v<N>` build in assets/<dir>/<release>.pin.json: its
 // tar URL and SHA-256, which Renovate moves to newer builds (asset-tooling's
 // renovate/asset-releases.json preset, README "Following a release with Renovate"). The release's
 // export.ref.json, lineage.json and, for `zoo-effects`, its descriptor (atlas layouts and burst
 // presets) are read from that same versioned release and checked against the pinned tar.
-// `zoo-animals` is a `gltf-resources-v1` bundle, and the staged directory keeps the verified bundle
-// layout (manifest.json, each pinned scene and its resources) so 3d-lab's bundle adapter reads it
-// unchanged. This script downloads each tar and release file (cached under .artifacts/), checks
-// the pinned SHA-256, verifies the tar with asset-tooling's own `pack-asset-bundle.ts --verify
-// --ref` at the pinned asset-tooling commit, and writes the files plus a provenance manifest to
+// `zoo-animals` and `procedural-materials` are `gltf-resources-v1` bundles, and their staged
+// directories keep the verified bundle layout (manifest.json, each pinned scene and its resources)
+// so 3d-lab's bundle adapter reads them unchanged. The materials' textures are KTX2, so three.js'
+// Basis transcoder is staged beside them. `zoo-sounds` and `zoo-ambience` are `audio-wav-v1`
+// bundles whose own sound manifests name the clips to stage.
+//
+// This script downloads each tar and release file (cached under .artifacts/), checks the pinned
+// SHA-256, verifies the tar with asset-tooling's own `pack-asset-bundle.ts --verify --ref` at the
+// pinned asset-tooling commit, and writes the files plus a provenance manifest to
 // apps/web/public/<release>/. Any mismatch fails the build.
 //
 //   bun scripts/stage-asset-releases.ts
@@ -21,9 +26,13 @@
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { existsSync } from "node:fs"
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
+import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+
+import { adaptImportedCharacterBundle } from "@moritzbrantner/three-d-renderer/imported-character"
+
+import { measureWalkPace } from "./walk-pace"
 
 type Pin = {
   release: string
@@ -52,22 +61,45 @@ type BundleEntry = {
   sha256: string
   source: { sha256: string }
   resources: { path: string; sha256: string; byteLength: number }[]
+  attachments?: { name: string; path: string }[]
 }
 type AnimalLineage = {
   release: string
   profile: string
   license: { spdx: string; attribution: string; evidenceUrl: string }
+  /** Asset key → variant → that packaged member. */
   animals: Record<
     string,
-    {
-      imported: { sha256: string }
-      provenance: { issue: string; recipe: Record<string, string>; generator: string }
-      observations: {
-        size: { width: number; depth: number; height: number }
-        clips: Record<string, { seconds: number }>
+    Record<
+      string,
+      {
+        imported: { sha256: string }
+        provenance: { issue: string; recipe: Record<string, string>; generator: string }
+        observations: {
+          size: { width: number; depth: number; height: number }
+          clips: Record<string, { seconds: number }>
+        }
       }
-    }
+    >
   >
+}
+type MaterialDescriptor = {
+  schema: string
+  generator: { name: string; version: number }
+  materials: { key: string; label: string; presetSha256: string }[]
+}
+type SoundLineage = { release: string; recipe: Record<string, string>; provenance: string }
+type SoundManifest = { clips: { id: string; source: { url: string } }[]; cues: unknown[] }
+type SoundDescriptor = {
+  schema: string
+  archives: {
+    id: string
+    title: string
+    author: string
+    license: string
+    evidenceUrl: string
+  }[]
+  cues: { clips: { id: string; sha256: string; layers: { title: string; license: string }[] }[] }[]
 }
 type EffectDescriptor = {
   schema: string
@@ -83,6 +115,13 @@ type EffectDescriptor = {
 }
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..")
+/** The page fetches every sound clip at start, so each release's total size is capped. */
+const SOUND_BUDGET_BYTES: Record<string, number> = {
+  "zoo-sounds": 1_500_000,
+  "zoo-ambience": 8_000_000,
+}
+/** Version 2 adds looping cues; the fields read here are the same in both. */
+const SOUND_DESCRIPTORS = ["sound-bundle-descriptor-v1", "sound-bundle-descriptor-v2"]
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex")
 
 function run(command: string, args: string[], cwd?: string) {
@@ -117,6 +156,13 @@ const releases = [
   { dir: path.join(root, "assets/scenery"), pinFile: "zoo-scenery.pin.json", extension: "glb" },
   { dir: path.join(root, "assets/effects"), pinFile: "zoo-effects.pin.json", extension: "png" },
   { dir: path.join(root, "assets/animals"), pinFile: "zoo-animals.pin.json", extension: "gltf" },
+  {
+    dir: path.join(root, "assets/materials"),
+    pinFile: "procedural-materials.pin.json",
+    extension: "gltf",
+  },
+  { dir: path.join(root, "assets/sounds"), pinFile: "zoo-sounds.pin.json", extension: "wav" },
+  { dir: path.join(root, "assets/sounds"), pinFile: "zoo-ambience.pin.json", extension: "wav" },
 ] as const
 const pins = await Promise.all(
   releases.map(({ dir, pinFile }) => readJson<Pin>(path.join(dir, pinFile))),
@@ -163,9 +209,13 @@ for (const [index, { extension }] of releases.entries()) {
   const pin = pins[index]!
   const name = pin.release
   if (!/\/releases\/download\/[a-z0-9-]+-v\d+\/[^/]+\.tar$/.test(pin.tarUrl)) {
-    throw new Error(`${name}: tarUrl must name an immutable ${name}-v<N> release, not ${pin.tarUrl}`)
+    throw new Error(
+      `${name}: tarUrl must name an immutable ${name}-v<N> release, not ${pin.tarUrl}`,
+    )
   }
-  const lineage = await readJson<Lineage | AnimalLineage>(await releaseFile(pin, "lineage.json"))
+  const lineage = await readJson<Lineage | AnimalLineage | SoundLineage>(
+    await releaseFile(pin, "lineage.json"),
+  )
   const refPath = await releaseFile(pin, "export.ref.json")
   if (lineage.release !== name) {
     throw new Error(`${name}: lineage.json is for release ${lineage.release}`)
@@ -207,8 +257,16 @@ for (const [index, { extension }] of releases.entries()) {
 
   // Extract the verified closure with asset-tooling's own strict tar reader.
   const files = new Map(readAssetBundleTar(tar).map((entry) => [entry.path, entry.bytes]))
+  if (extension === "wav") {
+    await stageSoundBundle(pin, lineage as SoundLineage, ref.sha256, files)
+    continue
+  }
   if (extension === "gltf") {
-    await stageCharacterBundle(pin, lineage as AnimalLineage, ref.sha256, files)
+    if ("animals" in lineage) {
+      await stageCharacterBundle(pin, lineage, ref.sha256, files)
+    } else {
+      await stageMaterialBundle(pin, ref.sha256, files)
+    }
     continue
   }
   const manifest = JSON.parse(Buffer.from(files.get("manifest.json")!).toString("utf8")) as {
@@ -278,20 +336,12 @@ for (const [index, { extension }] of releases.entries()) {
 }
 
 /**
- * Stages the pinned members of a verified `gltf-resources-v1` character bundle: the bundle's own
- * manifest.json, each pinned scene with its resources at their bundle-relative paths, and a
- * provenance manifest with the lineage facts the park view needs (clip names, full-size height).
+ * Stages the pinned members of a verified `gltf-resources-v1` bundle into a fresh
+ * public/<release>/: the bundle's own manifest.json and each pinned scene with its resources at
+ * their bundle-relative paths. Returns every bundle entry and the pinned pieces' own.
  */
-async function stageCharacterBundle(
-  pin: Pin,
-  lineage: AnimalLineage,
-  manifestSha256: string,
-  files: Map<string, Uint8Array>,
-) {
+async function stageBundleMembers(pin: Pin, files: Map<string, Uint8Array>) {
   const name = pin.release
-  if (lineage.profile !== "quadruped-rigid") {
-    throw new Error(`${name}: unexpected lineage profile ${lineage.profile}`)
-  }
   const manifestBytes = files.get("manifest.json")!
   const manifest = JSON.parse(Buffer.from(manifestBytes).toString("utf8")) as {
     assets: BundleEntry[]
@@ -304,16 +354,15 @@ async function stageCharacterBundle(
     await mkdir(path.dirname(path.join(out, relative)), { recursive: true })
     await writeFile(path.join(out, relative), bytes)
   }
-  const pieces: Record<string, Record<string, unknown>> = {}
+  const entries = new Map<string, BundleEntry>()
   for (const [piece, { key, variant }] of Object.entries(pin.pieces)) {
     const entry = manifest.assets.find((asset) => asset.key === key && asset.variant === variant)
     if (!entry) {
       throw new Error(`${name}: the release has no ${key} variant ${variant}`)
     }
-    const animal = lineage.animals[key]
     const scene = files.get(entry.path)
-    if (!scene || sha256(scene) !== entry.sha256 || animal?.imported.sha256 !== entry.source.sha256) {
-      throw new Error(`${name}: ${piece} does not match the pinned lineage`)
+    if (!scene || sha256(scene) !== entry.sha256) {
+      throw new Error(`${name}: ${piece} does not match its manifest`)
     }
     await write(entry.path, scene)
     for (const resource of entry.resources) {
@@ -323,11 +372,200 @@ async function stageCharacterBundle(
       }
       await write(resource.path, bytes)
     }
+    entries.set(piece, entry)
+  }
+  return { out, assets: manifest.assets, entries }
+}
+
+/**
+ * Stages the pinned ground materials (#205): their bundle members, a provenance manifest with the
+ * generator and preset facts of the bundle's own descriptor, and the Basis transcoder that
+ * three.js' KTX2 loader needs, from the three.js version the renderer uses.
+ */
+async function stageMaterialBundle(
+  pin: Pin,
+  manifestSha256: string,
+  files: Map<string, Uint8Array>,
+) {
+  const name = pin.release
+  const { out, assets, entries } = await stageBundleMembers(pin, files)
+  // The bundle carries its descriptor as an attachment inside the hash-pinned tar.
+  const attachment = assets
+    .flatMap((asset) => asset.attachments ?? [])
+    .find((candidate) => candidate.name === "procedural-materials-descriptor")
+  const descriptorBytes = attachment && files.get(attachment.path)
+  if (!descriptorBytes) {
+    throw new Error(`${name}: the release has no procedural-materials-descriptor attachment`)
+  }
+  const descriptor = JSON.parse(Buffer.from(descriptorBytes).toString("utf8")) as MaterialDescriptor
+  if (descriptor.schema !== "procedural-materials-kit-descriptor-v1") {
+    throw new Error(`${name}: unsupported descriptor ${descriptor.schema}`)
+  }
+  const pieces: Record<string, Record<string, unknown>> = {}
+  for (const [piece, entry] of entries) {
+    const material = descriptor.materials.find((candidate) => candidate.key === entry.key)
+    if (!material) {
+      throw new Error(`${name}: the pinned descriptor does not describe ${entry.key}`)
+    }
+    pieces[piece] = {
+      key: entry.key,
+      variant: entry.variant,
+      sceneSha256: entry.sha256,
+      label: material.label,
+      presetSha256: material.presetSha256,
+    }
+  }
+  await writeFile(
+    path.join(out, "materials.json"),
+    `${JSON.stringify(
+      {
+        schemaVersion: 1,
+        release: name,
+        tarSha256: pin.tarSha256,
+        manifestSha256,
+        assetToolingCommit: pin.assetToolingCommit,
+        profile: pin.profile,
+        generator: descriptor.generator,
+        pieces,
+      },
+      null,
+      2,
+    )}\n`,
+  )
+  const basis = path.join(root, "apps/web/node_modules/three/examples/jsm/libs/basis")
+  await mkdir(path.join(out, "basis"))
+  for (const file of ["basis_transcoder.js", "basis_transcoder.wasm"]) {
+    await copyFile(path.join(basis, file), path.join(out, "basis", file))
+  }
+  console.log(
+    `Staged ${entries.size} ${name} materials from release ${name} (tar ${pin.tarSha256.slice(0, 12)})`,
+  )
+}
+
+/**
+ * Stages the pinned sounds (#121): every clip the bundle's own sound manifest names, at its
+ * bundle-relative path, and a provenance manifest with that sound manifest and the clip credits
+ * from the bundle's descriptor.
+ */
+async function stageSoundBundle(
+  pin: Pin,
+  lineage: SoundLineage,
+  manifestSha256: string,
+  files: Map<string, Uint8Array>,
+) {
+  const name = pin.release
+  const { assets } = JSON.parse(Buffer.from(files.get("manifest.json")!).toString("utf8")) as {
+    assets: ManifestEntry[]
+  }
+  const pinnedJson = <T>(piece: string) => {
+    const wanted = pin.pieces[piece]
+    const entry = assets.find(
+      (asset) => asset.key === wanted?.key && asset.variant === wanted.variant,
+    )
+    if (!entry) {
+      throw new Error(`${name}: the release has no pinned ${piece}`)
+    }
+    return JSON.parse(Buffer.from(files.get(entry.path)!).toString("utf8")) as T
+  }
+  const manifest = pinnedJson<SoundManifest>("manifest")
+  const descriptor = pinnedJson<SoundDescriptor>("descriptor")
+  if (!SOUND_DESCRIPTORS.includes(descriptor.schema)) {
+    throw new Error(`${name}: unsupported descriptor ${descriptor.schema}`)
+  }
+  const described = new Map(
+    descriptor.cues.flatMap((cue) => cue.clips).map((clip) => [clip.id, clip]),
+  )
+
+  const out = path.join(root, `apps/web/public/${name}`)
+  await rm(out, { recursive: true, force: true })
+  await mkdir(path.join(out, "assets"), { recursive: true })
+  const clips: { id: string; sha256: string; sources: string[] }[] = []
+  let byteLength = 0
+  for (const { id, source } of manifest.clips) {
+    const bytes = files.get(source.url)
+    const clip = described.get(id)
+    if (!bytes || !clip || sha256(bytes) !== clip.sha256) {
+      throw new Error(`${name}: ${id} does not match the pinned descriptor`)
+    }
+    if (clip.layers.some((layer) => layer.license !== "CC0-1.0")) {
+      throw new Error(`${name}: ${id} has a source that is not CC0-1.0`)
+    }
+    await writeFile(path.join(out, source.url), bytes)
+    byteLength += bytes.length
+    const sources = [...new Set(clip.layers.map((layer) => layer.title))]
+    clips.push({ id, sha256: clip.sha256, sources })
+  }
+  const budget = SOUND_BUDGET_BYTES[name] ?? 0
+  if (byteLength > budget) {
+    throw new Error(`${name}: ${byteLength} clip bytes exceed the ${budget} budget`)
+  }
+  await writeFile(
+    path.join(out, "sounds.json"),
+    `${JSON.stringify(
+      {
+        schemaVersion: 1,
+        release: name,
+        tarSha256: pin.tarSha256,
+        manifestSha256,
+        assetToolingCommit: pin.assetToolingCommit,
+        profile: pin.profile,
+        recipe: lineage.recipe,
+        provenance: lineage.provenance,
+        manifest,
+        origins: descriptor.archives.map(({ id, title, author, license, evidenceUrl }) => ({
+          id,
+          title,
+          author,
+          license,
+          evidenceUrl,
+        })),
+        clips,
+      },
+      null,
+      2,
+    )}\n`,
+  )
+  console.log(
+    `Staged ${clips.length} ${name} clips from release ${name} (tar ${pin.tarSha256.slice(0, 12)})`,
+  )
+}
+
+/**
+ * Stages the pinned animals: their bundle members and a provenance manifest with the lineage
+ * facts the park view needs (clip names, full-size height), plus each walk clip's measured pace.
+ */
+async function stageCharacterBundle(
+  pin: Pin,
+  lineage: AnimalLineage,
+  manifestSha256: string,
+  files: Map<string, Uint8Array>,
+) {
+  const name = pin.release
+  if (lineage.profile !== "quadruped-rigid") {
+    throw new Error(`${name}: unexpected lineage profile ${lineage.profile}`)
+  }
+  const { out, entries } = await stageBundleMembers(pin, files)
+  const pieces: Record<string, Record<string, unknown>> = {}
+  for (const [piece, entry] of entries) {
+    const { key, variant } = entry
+    const animal = lineage.animals[key]?.[variant]
+    if (animal?.imported.sha256 !== entry.source.sha256) {
+      throw new Error(`${name}: ${piece} does not match the pinned lineage`)
+    }
+    const character = await adaptImportedCharacterBundle({
+      manifest: JSON.parse(Buffer.from(files.get("manifest.json")!).toString("utf8")),
+      key,
+      variant,
+      readResource: async (file) => files.get(file)!,
+    })
+    const walkPace = Number(measureWalkPace(character).toFixed(3))
+    character.dispose()
     pieces[piece] = {
       key,
       variant,
       sceneSha256: entry.sha256,
       height: animal.observations.size.height,
+      walkPace,
       clips: Object.keys(animal.observations.clips),
       issue: animal.provenance.issue,
       recipe: animal.provenance.recipe,
@@ -344,7 +582,9 @@ async function stageCharacterBundle(
         assetToolingCommit: pin.assetToolingCommit,
         profile: pin.profile,
         license: lineage.license,
-        provenance: Object.values(lineage.animals)[0]?.provenance.generator ?? "",
+        provenance:
+          Object.values(lineage.animals).flatMap((variants) => Object.values(variants))[0]
+            ?.provenance.generator ?? "",
         pieces,
       },
       null,

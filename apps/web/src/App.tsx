@@ -101,6 +101,7 @@ import {
 } from "./park-storage"
 import { ParkLibraryPanel, type PanelPrompt } from "./ParkLibraryPanel"
 import type { CameraRequest, ParkPick } from "./ParkView"
+import { installPerfHook, perf, requestedWorkload } from "./perf-phases"
 import { PricingPanel, type PricingCommands } from "./PricingPanel"
 import { ResearchPanel, type ResearchCommands } from "./ResearchPanel"
 import {
@@ -109,8 +110,10 @@ import {
   type SceneryManifest,
   type SceneryPiece,
 } from "./scenery-manifest"
+import { loadSoundKit, SOUND_RELEASES, type SoundKit, type SoundRelease } from "./sound-kit"
 import { StaffPanel, type StaffCommands } from "./StaffPanel"
 import { StandActions, StandRows } from "./StandPanel"
+import { loadTerrainManifest, TERRAIN_MATERIALS, type TerrainManifest } from "./terrain-manifest"
 import { type LoadCheck, useParkLibrary } from "./use-park-library"
 import { HabitatUtilitiesPanel, UtilityPlantActions, UtilityPlantRows } from "./UtilityPanel"
 import init, { scenario_catalog_json, ZooGame } from "./wasm/zoo_core"
@@ -472,11 +475,12 @@ export default function App() {
   )
 
   const refresh = useCallback(() => {
-    const text = callGame((game) => game.snapshot_json())
+    // Serialization in zoo-core plus the string's copy out of WASM memory.
+    const text = perf.measure("snapshotTransfer", () => callGame((game) => game.snapshot_json()))
     if (text === undefined) {
       return null
     }
-    const next = JSON.parse(text) as Snapshot
+    const next = perf.measure("snapshotParse", () => JSON.parse(text) as Snapshot)
     setSnapshot(next)
     return next
   }, [callGame])
@@ -610,6 +614,7 @@ export default function App() {
           stateJson: () => gameRef.current?.save_json() ?? null,
           snapshotJson: () => gameRef.current?.snapshot_json() ?? null,
         }
+        installPerfHook(() => gameRef.current?.work_json() ?? null)
         if (faultInjectionEnabled()) {
           window.__zooFaults = {
             simulation: (kind: string) => {
@@ -646,7 +651,7 @@ export default function App() {
       if (stoppedRef.current || blockedRef.current) {
         return
       }
-      callGame((game) => game.tick(speed))
+      perf.measure("simulation", () => callGame((game) => game.tick(speed)))
       checkFrozen()
       if (stoppedRef.current) {
         return
@@ -674,9 +679,15 @@ export default function App() {
     followAudio(
       (afterEvent, afterCommand) =>
         callGame((game) => game.presentation_feed(afterEvent, afterCommand)),
-      snapshot.alerts,
+      snapshot,
     )
   }, [callGame, followAudio, screen, snapshot])
+
+  // Ambience and music follow the park on screen; paused, only the music plays on.
+  const setAudioScene = zooAudio.setScene
+  useEffect(() => {
+    setAudioScene(snapshot && screen === "play" ? { snapshot, paused: speed === 0 } : null)
+  }, [screen, setAudioScene, snapshot, speed])
 
   const clearStroke = useCallback(() => {
     strokeRef.current = []
@@ -1199,6 +1210,26 @@ export default function App() {
     decorateAreaOverlay = fenceStart && fenceEnd ? { a: fenceStart, b: fenceEnd } : decorate.area
   }
 
+  // The chosen decoration on the hovered tile, once zoo-core accepts it there.
+  const ghostPiece =
+    tool === "decorate" && decorate.mode === "place" && scenePreview?.ok
+      ? decoratePieces?.find((piece) => piece.key === decoratePiece)
+      : undefined
+  const decorateGhost = useMemo<SceneOverlay["decorateGhost"]>(
+    () =>
+      ghostPiece && hoveredTile
+        ? {
+            asset: ghostPiece.asset,
+            x: hoveredTile.x,
+            y: hoveredTile.y,
+            offset_x: decorate.offsetX,
+            offset_y: decorate.offsetY,
+            rotation: decorate.rotation,
+          }
+        : null,
+    [ghostPiece, hoveredTile, decorate.offsetX, decorate.offsetY, decorate.rotation],
+  )
+
   const overlay = useMemo<SceneOverlay>(
     () => ({
       tool,
@@ -1226,9 +1257,11 @@ export default function App() {
       })),
       selectedDecorationIds: tool === "decorate" ? decorateSelection : [],
       decorateArea: decorateAreaOverlay,
+      decorateGhost,
     }),
     [
       decorateAreaOverlay,
+      decorateGhost,
       decorateSelection,
       landSelection,
       planEvaluations,
@@ -1505,6 +1538,9 @@ export default function App() {
       return
     }
     loadBlueprint(JSON.stringify(capture.blueprint, null, 2))
+    if (capture.left_out > 0) {
+      inform(capture.message)
+    }
   }
 
   // One gesture commits at most one construction transaction; a cancelled gesture commits none.
@@ -2617,6 +2653,25 @@ export default function App() {
     return true
   }
 
+  // `?zoo-workload=<name>` (#123): open a generated performance park, through the ordinary
+  // save-load path, instead of the start screen. It belongs to no library slot.
+  const workloadOpenedRef = useRef(false)
+  useEffect(() => {
+    if (!requestedWorkload || workloadOpenedRef.current || !gameReady || !library.ready) {
+      return
+    }
+    workloadOpenedRef.current = true
+    let source: ZooGame | null = null
+    try {
+      source = ZooGame.workload(requestedWorkload)
+      openSave(source.save_json(), null, `Performance workload “${requestedWorkload}”`)
+    } catch (error) {
+      notify(`Performance workload ${requestedWorkload} could not start: ${String(error)}`, "error")
+    } finally {
+      source?.free()
+    }
+  })
+
   const loadEntry = async (entry: SlotEntry, save: SaveSummary) => {
     const label = `“${entry.slot.name}” ${save.kind === "auto" ? "autosave" : "save"}`
     try {
@@ -2960,6 +3015,7 @@ export default function App() {
             onToolGestureEnd={onToolGestureEnd}
             onHover={setHoveredTile}
             onPick={onPick}
+            onListener={zooAudio.setListener}
             onRendererFailure={onRendererFailure}
           />
         </Suspense>
@@ -4258,6 +4314,7 @@ export default function App() {
                 onDelete={deleteDecorations}
                 onCapture={captureBlueprint}
                 onImport={loadBlueprint}
+                onFurnishing={(key) => setTool(`facility:${key}`)}
               />
             )}
             {tool === "path" && (
@@ -4480,6 +4537,36 @@ const SCENERY_LABELS: Record<SceneryPiece, string> = {
   "grass-tuft": "Grass tuft",
   "rock-round": "Rock",
   "rock-boulder": "Boulder",
+  "fence-end-wood": "Wooden fence end",
+  "fence-straight-wood": "Wooden fence",
+  "fence-corner-wood": "Wooden fence corner",
+  "fence-tee-wood": "Wooden fence tee",
+  "fence-cross-wood": "Wooden fence cross",
+  "fence-end-steel": "Steel fence end",
+  "fence-straight-steel": "Steel fence",
+  "fence-corner-steel": "Steel fence corner",
+  "fence-tee-steel": "Steel fence tee",
+  "fence-cross-steel": "Steel fence cross",
+  "fence-end-boundary": "Park wall end",
+  "fence-straight-boundary": "Park wall",
+  "fence-corner-boundary": "Park wall corner",
+  "fence-tee-boundary": "Park wall tee",
+  "fence-cross-boundary": "Park wall cross",
+  "gate-service": "Service gate",
+  "bench-park": "Bench",
+  "sign-education": "Education sign",
+  "sign-post": "Signpost",
+  "arch-entrance": "Entrance arch",
+  "frontage-wall": "Plaza wall",
+  "frontage-corner": "Plaza wall corner",
+  "frontage-ticket": "Ticket front",
+  "frontage-kiosk": "Kiosk front",
+  "planter-small": "Topiary tub",
+  "planter-large": "Flower trough",
+  "bin-park": "Litter bin",
+  "pond-edge": "Pond rim",
+  "pond-corner": "Pond corner",
+  "pond-reeds": "Reeds",
 }
 
 const EFFECT_LABELS: Record<EffectPiece, string> = {
@@ -4488,10 +4575,61 @@ const EFFECT_LABELS: Record<EffectPiece, string> = {
   splash: "Pond splash",
 }
 
-/** Lineage of the asset-tooling scenery around the park, as pinned and verified at build time. */
+const SOUND_LABELS: Record<SoundRelease, string> = {
+  "zoo-sounds": "Sounds",
+  "zoo-ambience": "The ambience and music",
+}
+
+/** The recordings one sound release is made of, with their authors and licences (#121). */
+function SoundCredits({ sounds }: { sounds: SoundKit }) {
+  return (
+    <>
+      <p>
+        {SOUND_LABELS[sounds.release]} come from the asset-tooling{" "}
+        <a
+          href={`https://github.com/moritzbrantner/asset-tooling/releases/tag/${sounds.release}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {sounds.release}
+        </a>{" "}
+        release, made from these recordings:
+      </p>
+      <ul>
+        {sounds.origins.map((origin) => (
+          <li key={origin.id}>
+            <a href={origin.evidenceUrl} target="_blank" rel="noreferrer">
+              {origin.title}
+            </a>{" "}
+            by {origin.author}, {origin.license}
+          </li>
+        ))}
+      </ul>
+      <p>Provenance: {sounds.provenance}.</p>
+      <div className="finance-grid">
+        <span>Release tar</span>
+        <code title={sounds.tarSha256}>{sounds.tarSha256.slice(0, 12)}</code>
+        <span>Recipe</span>
+        <code title={sounds.recipe.sha256}>{sounds.recipe.sha256.slice(0, 12)}</code>
+        {sounds.clips.map((clip) => (
+          <Fragment key={clip.id}>
+            <span>
+              {clip.id} · {clip.sources.join(" + ")}
+            </span>
+            <code title={clip.sha256}>{clip.sha256.slice(0, 12)}</code>
+          </Fragment>
+        ))}
+      </div>
+    </>
+  )
+}
+
+/** Lineage of the asset-tooling scenery and sounds, as pinned and verified at build time. */
 function SceneryCredits() {
   const [manifest, setManifest] = useState<SceneryManifest | null>(null)
   const [effects, setEffects] = useState<EffectsManifest | null>(null)
+  const [ground, setGround] = useState<TerrainManifest | null>(null)
+  const [sounds, setSounds] = useState<SoundKit[]>([])
   useEffect(() => {
     let cancelled = false
     // A failed load is reported by the park view, which cannot render without the scenery.
@@ -4503,6 +4641,17 @@ function SceneryCredits() {
       (loaded) => !cancelled && setEffects(loaded),
       () => undefined,
     )
+    loadTerrainManifest().then(
+      (loaded) => !cancelled && setGround(loaded),
+      () => undefined,
+    )
+    // Clips that failed to load are not heard, so they need no credit.
+    Promise.allSettled(SOUND_RELEASES.map(loadSoundKit)).then(
+      (kits) =>
+        !cancelled &&
+        setSounds(kits.flatMap((kit) => (kit.status === "fulfilled" ? [kit.value] : []))),
+      () => undefined,
+    )
     return () => {
       cancelled = true
     }
@@ -4512,8 +4661,8 @@ function SceneryCredits() {
   }
   const commit = manifest.assetToolingCommit
   return (
-    <details className="scenery-credits" aria-label="Scenery credits">
-      <summary>Scenery credits</summary>
+    <details className="scenery-credits" aria-label="Scenery and sound credits">
+      <summary>Scenery and sound credits</summary>
       <p>
         Trees, bushes, grass and rocks around and inside the park come from the asset-tooling{" "}
         <a
@@ -4552,6 +4701,40 @@ function SceneryCredits() {
           </Fragment>
         ))}
       </div>
+      {ground && (
+        <>
+          <p>
+            Habitat grass, sand and bare earth come from the asset-tooling{" "}
+            <a
+              href={`https://github.com/moritzbrantner/asset-tooling/releases/tag/${ground.release}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {ground.release}
+            </a>{" "}
+            release.
+          </p>
+          <p>
+            Provenance: generated from seeded presets by {ground.generator.name} version{" "}
+            {ground.generator.version}, without third-party images.
+          </p>
+          <div className="finance-grid">
+            <span>Release tar</span>
+            <code title={ground.tarSha256}>{ground.tarSha256.slice(0, 12)}</code>
+            {TERRAIN_MATERIALS.map((material) => (
+              <Fragment key={material}>
+                <span>
+                  {ground.pieces[material].label} · {ground.pieces[material].key}/
+                  {ground.pieces[material].variant}
+                </span>
+                <code title={ground.pieces[material].sceneSha256}>
+                  {ground.pieces[material].sceneSha256.slice(0, 12)}
+                </code>
+              </Fragment>
+            ))}
+          </div>
+        </>
+      )}
       {effects && (
         <>
           <p>
@@ -4594,6 +4777,9 @@ function SceneryCredits() {
           </div>
         </>
       )}
+      {sounds.map((kit) => (
+        <SoundCredits key={kit.release} sounds={kit} />
+      ))}
     </details>
   )
 }

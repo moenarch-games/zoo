@@ -24,10 +24,11 @@ import type {
   WorkZoneEvaluation,
   ZoneBounds,
 } from "./game-types"
-import { PROVISIONAL_STAGE_SCALE } from "./life-stage"
+import { STAGE_SIZE, stageArt } from "./life-stage"
 import { OVERLAY_COLORS } from "./overlay-colors"
 import type { SceneryKit } from "./scenery-kit"
 import { SCENERY_PIECES, type SceneryPiece } from "./scenery-manifest"
+import type { TerrainMaterial } from "./terrain-manifest"
 import { NO_ZONE_COLOR, zoneColor } from "./zone-colors"
 
 // Zoo scene composition: maps authoritative zoo-core state onto shared 3d-lab renderer nodes.
@@ -73,7 +74,15 @@ export type SceneOverlay = {
   selectedDecorationIds: number[]
   /** The rectangle being dragged with the Decorate tool, for selection or blueprint capture. */
   decorateArea: { a: Point; b: Point } | null
+  /** The decoration the next tap would place, while zoo-core accepts it there. */
+  decorateGhost: DecorationPose | null
 }
+
+/** What is drawn of a decoration: its piece, tile, cosmetic offset and rotation. */
+export type DecorationPose = Pick<
+  Decoration,
+  "asset" | "x" | "y" | "offset_x" | "offset_y" | "rotation"
+>
 
 /** Resolves the presented (smoothed) ground position for a moving actor. */
 export type ActorResolver = (key: string, x: number, z: number) => [number, number]
@@ -84,9 +93,11 @@ export type SceneFrameInput = {
   timeSeconds: number
   animate: boolean
   resolveActor: ActorResolver
+  /** The same for an animal, which walks from tile to tile at an even speed (walk-glide.ts). */
+  resolveAnimal: (animal: Animal, x: number, z: number) => [number, number]
   /**
-   * Full-size height in metres of each loaded `zoo-animals` character, keyed by the species'
-   * presentation `asset_ref` (#112). Null when the characters failed to load: the animals then
+   * Full-size height in metres of each loaded `zoo-animals` character, keyed by its character
+   * name (#112, `stageArt`). Null when the characters failed to load: the animals then
    * fall back to the readable low-poly figures.
    */
   animalHeights: ReadonlyMap<string, number> | null
@@ -101,27 +112,28 @@ export type AnimalClip = "idle" | "walk" | "feed" | "rest"
 /** One animal presented by an imported `zoo-animals` character. */
 export type AnimalPose = {
   id: number
-  /** The species' presentation `asset_ref`. */
-  species: SpeciesKey
+  /** The `zoo-animals` character that draws its species and life stage (life-stage.ts). */
+  character: string
   x: number
   z: number
   lift: number
   /** Yaw (about +y, 0 facing +z) of the animal's presented travel; null keeps its last facing. */
   heading: number | null
   clip: AnimalClip
-  /** Provisional life-stage scale (#110): babies and juveniles draw a smaller adult model. */
+  /** Below 1 for a young animal without its own model: a smaller adult stands in (#110). */
   scale: number
   /** Cosmetic seed: desynchronizes clip phases between animals. */
   seed: number
 }
 
 /**
- * zoo-core's activity → clip (#107): a moving animal walks, an eating or drinking one feeds,
- * one resting in a shelter or unwell (zoo-core rests it in place until treated, #109) lies
- * down, and every other animal stands idle. The clip only presents zoo-core's activity.
+ * zoo-core's activity → clip (#107): an animal walks for as long as it is presented `travelling`,
+ * so never on the spot while its first tile is due; an eating or drinking one feeds, one resting
+ * in a shelter or unwell (zoo-core rests it in place until treated, #109) lies down, and every
+ * other animal stands idle. The clip only presents zoo-core's activity.
  */
-export function animalClip(animal: Animal): AnimalClip {
-  if (animal.moving) {
+export function animalClip(animal: Animal, travelling: boolean): AnimalClip {
+  if (travelling) {
     return "walk"
   }
   if (animal.activity === "eating" || animal.activity === "drinking") {
@@ -354,6 +366,12 @@ function model(prefix: string, origin: { x: number; z: number }, yaw = 0, lift =
         scale,
         rotation: localRotation(options.rotation),
       }),
+    /** An asset-tooling `zoo-scenery` piece in this frame (#190), facing the model's front. */
+    piece: (kit: SceneryKit, piece: SceneryPiece, part: string, local: Vec3 = [0, 0, 0]) =>
+      staticGlbSceneNodes(kit.pieces[piece], {
+        id: `${prefix}:${part}`,
+        transform: { translation: at(local), rotationQuaternion: rotation },
+      }),
   }
 }
 
@@ -491,27 +509,18 @@ function tileColor(tile: Tile, habitatSpecies: Map<number, SpeciesKey | null>): 
   }
 }
 
-function terrainNodes(snapshot: Snapshot): RendererSceneNode[] {
+/** One tile's ground box, and the ground material it wears when it is textured (#205). */
+type GroundTile = { height: number; top: number; color: Hex; material: TerrainMaterial | null }
+
+/** Where ground boxes stand; the plateau's soil hides everything below. */
+const GROUND_BASE = -0.06
+
+/** The ground of every tile as zoo-core holds it: kind, habitat surface and height step. */
+function groundTiles(snapshot: Snapshot): (tile: Tile) => GroundTile {
   // A mixed habitat (#108) takes the ground of its first resident species.
   const habitatSpecies = new Map(snapshot.habitats.map((h) => [h.id, h.species[0] ?? null]))
-  const nodes: RendererSceneNode[] = []
-  const span = Math.max(snapshot.width, snapshot.height)
-  const cx = snapshot.width / 2
-  const cz = snapshot.height / 2
-
-  // Surrounding meadow sits slightly below the park plateau; the plateau's soil edge is visible.
-  nodes.push(
-    node("world:meadow", [cx, -0.16, cz], boxGeometry([span * 7, 0.2, span * 7]), OUTER_GRASS),
-    node(
-      "world:plateau",
-      [cx, -0.09, cz],
-      boxGeometry([snapshot.width + 0.08, 0.12, snapshot.height + 0.08]),
-      SOIL,
-    ),
-  )
-
   const cells = environmentCells(snapshot)
-  for (const tile of snapshot.tiles) {
+  return (tile) => {
     const raised = tile.kind === "path" || tile.kind === "entrance" || tile.kind === "concession"
     // Water sits a little lower than grass, paths and stands a little higher.
     const sunken = tile.kind === "water"
@@ -522,9 +531,11 @@ function terrainNodes(snapshot: Snapshot): RendererSceneNode[] {
       height = 0.045
     }
     let color = tileColor(tile, habitatSpecies)
-    // Habitat terrain (#97) is exactly zoo-core's cells: surface colour and height steps.
-    const cell = tile.kind === "habitat" ? cells.get(cellKey(tile.x, tile.y)) : undefined
-    if (cell) {
+    let material: TerrainMaterial | null = null
+    if (tile.kind === "habitat") {
+      // Habitat terrain (#97) is exactly zoo-core's cells: surface colour and height steps. A
+      // missing cell is level grass.
+      const cell = cells.get(cellKey(tile.x, tile.y)) ?? { surface: "grass", height: 0 }
       color = cell.surface === "grass" ? color : surfaceColor(cell.surface, tile.x, tile.y)
       if (cell.surface === "shallow_water") {
         height = 0.04
@@ -532,16 +543,122 @@ function terrainNodes(snapshot: Snapshot): RendererSceneNode[] {
         height = 0.02
       } else {
         height = 0.06 + cell.height * ELEVATION_STEP
+        material = cell.surface
       }
     }
-    nodes.push(
-      node(
-        `tile:${tile.x}:${tile.y}`,
-        [tile.x + 0.5, -0.06 + height / 2 + (raised ? 0.01 : 0), tile.y + 0.5],
-        boxGeometry([1, height, 1]),
-        color,
-      ),
+    return { height, top: GROUND_BASE + height + (raised ? 0.01 : 0), color, material }
+  }
+}
+
+/** One textured ground face: corners counter-clockwise seen from outside, in park units. */
+export type TerrainQuad = {
+  material: TerrainMaterial
+  color: Hex
+  normal: Vec3
+  corners: [Vec3, Vec3, Vec3, Vec3]
+}
+
+/**
+ * The textured faces of the habitats' land (#205): grass and sand tops where zoo-core's cells say
+ * so, and bare earth on every side that stands above its neighbour. Water stays flat color.
+ */
+export function habitatTerrainQuads(snapshot: Snapshot): TerrainQuad[] {
+  snapshot = presentationSnapshot(snapshot)
+  const ground = groundTiles(snapshot)
+  const quads: TerrainQuad[] = []
+  for (const tile of snapshot.tiles) {
+    const { material, color, top } = ground(tile)
+    if (!material) {
+      continue
+    }
+    const { x, y } = tile
+    quads.push({
+      material,
+      color,
+      normal: [0, 1, 0],
+      corners: [
+        [x, top, y + 1],
+        [x + 1, top, y + 1],
+        [x + 1, top, y],
+        [x, top, y],
+      ],
+    })
+    for (const [side, dx, dy] of PARK_SIDES) {
+      const neighbour = tileAt(snapshot, x + dx, y + dy)
+      const bottom = neighbour ? ground(neighbour).top : GROUND_BASE
+      if (bottom >= top) {
+        continue
+      }
+      const [from, to] = SIDE_EDGES[side]
+      quads.push({
+        material: "dirt",
+        color: SOIL,
+        normal: [dx, 0, dy],
+        corners: [
+          [x + from[0], bottom, y + from[1]],
+          [x + to[0], bottom, y + to[1]],
+          [x + to[0], top, y + to[1]],
+          [x + from[0], top, y + from[1]],
+        ],
+      })
+    }
+  }
+  return quads
+}
+
+/** Each tile side's edge from left to right, seen from outside the tile. */
+const SIDE_EDGES: Record<
+  FenceSide,
+  readonly [readonly [number, number], readonly [number, number]]
+> = {
+  north: [
+    [1, 0],
+    [0, 0],
+  ],
+  east: [
+    [1, 1],
+    [1, 0],
+  ],
+  south: [
+    [0, 1],
+    [1, 1],
+  ],
+  west: [
+    [0, 0],
+    [0, 1],
+  ],
+}
+
+function terrainNodes(snapshot: Snapshot): RendererSceneNode[] {
+  const nodes: RendererSceneNode[] = []
+  const span = Math.max(snapshot.width, snapshot.height)
+  const cx = snapshot.width / 2
+  const cz = snapshot.height / 2
+
+  // Surrounding meadow sits slightly below the park plateau; the plateau's soil edge is visible.
+  nodes.push(
+    node("world:meadow", [cx, -0.16, cz], boxGeometry([span * 7, 0.2, span * 7]), OUTER_GRASS),
+    node(
+      "world:plateau",
+      // Its top stays below the lowest ground, deep habitat water, so the soil never covers it.
+      [cx, -0.1, cz],
+      boxGeometry([snapshot.width + 0.08, 0.1, snapshot.height + 0.08]),
+      SOIL,
+    ),
+  )
+
+  const ground = groundTiles(snapshot)
+  for (const tile of snapshot.tiles) {
+    const { height, top, color, material } = ground(tile)
+    const box = node(
+      `tile:${tile.x}:${tile.y}`,
+      [tile.x + 0.5, top - height / 2, tile.y + 0.5],
+      boxGeometry([1, height, 1]),
+      color,
     )
+    // The textured habitat ground (#205) draws these tiles; their boxes stay in the scene as
+    // undrawn records of zoo-core's layout.
+    nodes.push(material ? { ...box, visible: false } : box)
   }
 
   // Approach road leading from the gate out into the world.
@@ -564,19 +681,99 @@ function terrainNodes(snapshot: Snapshot): RendererSceneNode[] {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Pond rims (#190): asset-tooling rim stones along every water edge that meets land inside the
+// park, corner stones where two such edges meet, and a few seeded reed clumps at the margins.
+// They only dress the water zoo-core already holds (park water tiles and habitat water cells);
+// the extents, and the #86 splash cue that reads them, are unchanged.
+
+/** Share of marginal water tiles that get a reed clump, and the park-wide cap. */
+const REED_DENSITY = 0.3
+const REED_CAP = 24
+
+const PARK_SIDES: readonly (readonly [FenceSide, number, number])[] = [
+  ["north", 0, -1],
+  ["east", 1, 0],
+  ["south", 0, 1],
+  ["west", -1, 0],
+]
+
+function pondNodes(snapshot: Snapshot, kit: SceneryKit): RendererSceneNode[] {
+  const cells = environmentCells(snapshot)
+  const isWater = (x: number, y: number) => {
+    const cell = cells.get(cellKey(x, y))
+    if (cell) {
+      return cell.surface === "shallow_water" || cell.surface === "deep_water"
+    }
+    return tileAt(snapshot, x, y)?.kind === "water"
+  }
+  const nodes: RendererSceneNode[] = []
+  let reeds = 0
+  for (const tile of snapshot.tiles) {
+    if (!isWater(tile.x, tile.y)) {
+      continue
+    }
+    const shore = PARK_SIDES.filter(
+      ([, dx, dy]) =>
+        tileAt(snapshot, tile.x + dx, tile.y + dy) !== undefined &&
+        !isWater(tile.x + dx, tile.y + dy),
+    )
+    for (const [side, dx, dy] of shore) {
+      const [start, end] = fenceEndpoints(tile.x, tile.y, side)
+      const lift = standingLift(cells, tile.x + dx, tile.y + dy)
+      const m = model(
+        `pond:${tile.x}:${tile.y}:${side}`,
+        { x: (start[0] + end[0]) / 2, z: (start[2] + end[2]) / 2 },
+        yawFacing(side),
+        lift,
+      )
+      nodes.push(...m.piece(kit, "pond-edge", "rim"))
+    }
+    // An outer corner: two shore sides that meet (north+east, east+south, ...).
+    for (const [index, [side, dx, dy]] of PARK_SIDES.entries()) {
+      const [next, nx, ny] = PARK_SIDES[(index + 1) % PARK_SIDES.length]!
+      if (!shore.some(([s]) => s === side) || !shore.some(([s]) => s === next)) {
+        continue
+      }
+      const m = model(
+        `pond:${tile.x}:${tile.y}:corner:${side}`,
+        { x: tile.x + 0.5 + (dx + nx) / 2, z: tile.y + 0.5 + (dy + ny) / 2 },
+        0,
+        Math.max(
+          standingLift(cells, tile.x + dx, tile.y + dy),
+          standingLift(cells, tile.x + nx, tile.y + ny),
+        ),
+      )
+      nodes.push(...m.piece(kit, "pond-corner", "stone"))
+    }
+    // Reeds grow in shallow margins, never in deep water.
+    const [first] = shore
+    const deep = cells.get(cellKey(tile.x, tile.y))?.surface === "deep_water"
+    if (first && !deep && reeds < REED_CAP && hash(tile.x, tile.y, 41) < REED_DENSITY) {
+      reeds += 1
+      const [, dx, dy] = first
+      const m = model(
+        `pond:${tile.x}:${tile.y}:reeds`,
+        { x: tile.x + 0.5 + dx * 0.28, z: tile.y + 0.5 + dy * 0.28 },
+        hash(tile.x, tile.y, 42) * Math.PI * 2,
+        -0.02,
+      )
+      nodes.push(...m.piece(kit, "pond-reeds", "reeds"))
+    }
+  }
+  return nodes
+}
+
+// ---------------------------------------------------------------------------------------------
 // Scenery outside the park: deterministic placements of asset-tooling's `zoo-scenery` trees,
 // bushes and rocks (#59 S2). Each piece stands on its 1 m footprint centre, so a placement is
 // just the tile point, a yaw and a uniform scale; Zoo adds a blob shadow under each one.
 
-/** Blob-shadow radius per unit scale; rocks and bushes sit flat enough to need none. */
-const SCENERY_SHADOW: Record<SceneryPiece, number> = {
+/** Blob-shadow radius per unit scale; every other piece sits flat enough to need none. */
+const SCENERY_SHADOW: Partial<Record<SceneryPiece, number>> = {
   "tree-round": 0.45,
   "tree-pine": 0.38,
   "tree-acacia": 0.5,
-  "bush-round": 0,
-  "grass-tuft": 0,
-  "rock-round": 0,
-  "rock-boulder": 0,
+  "planter-small": 0.27,
 }
 
 /** Pieces whose foliage flutters leaves when someone walks past (#86). */
@@ -628,7 +825,7 @@ function sceneryPiece(
     },
   })
   const shadow = SCENERY_SHADOW[piece]
-  return shadow > 0
+  return shadow !== undefined
     ? [blobShadow(`${id}:shadow`, x, z, shadow * scale, 0.22, lift), ...nodes]
     : nodes
 }
@@ -822,13 +1019,13 @@ function sceneryNodes(snapshot: Snapshot, kit: SceneryKit): RendererSceneNode[] 
 const isSceneryPiece = (asset: string): asset is SceneryPiece =>
   (SCENERY_PIECES as readonly string[]).includes(asset)
 
-function decorationPlacement(decoration: Decoration): SceneryPlacement | null {
+function decorationPlacement(decoration: DecorationPose, id: string): SceneryPlacement | null {
   if (!isSceneryPiece(decoration.asset)) {
     return null
   }
   return {
     piece: decoration.asset,
-    id: `decoration:${decoration.id}`,
+    id,
     x: decoration.x + 0.5 + decoration.offset_x * 0.25,
     z: decoration.y + 0.5 + decoration.offset_y * 0.25,
     scale: 1,
@@ -844,7 +1041,7 @@ function decorationNodes(
   const cells = environmentCells(snapshot)
   const chosen = new Set(selected)
   return snapshot.decorations.flatMap((decoration) => {
-    const placement = decorationPlacement(decoration)
+    const placement = decorationPlacement(decoration, `decoration:${decoration.id}`)
     if (!placement) {
       return []
     }
@@ -864,6 +1061,22 @@ function decorationNodes(
     }
     return nodes
   })
+}
+
+/** The piece the next tap places (#252), turned and nudged as it will stand, so which way an
+ * arch or a frontage faces shows before it is paid for. */
+function decorateGhostNodes(
+  snapshot: Snapshot,
+  kit: SceneryKit,
+  ghost: DecorationPose | null,
+): RendererSceneNode[] {
+  const placement = ghost && decorationPlacement(ghost, "overlay:decorate-ghost")
+  if (!placement) {
+    return []
+  }
+  const { piece, id, x, z, scale, yaw } = placement
+  const lift = standingLift(environmentCells(snapshot), ghost.x, ghost.y)
+  return sceneryPiece(kit, piece, id, x, z, scale, yaw, lift)
 }
 
 /** The Decorate tool's dragged rectangle: a translucent frame over the covered tiles. */
@@ -887,7 +1100,7 @@ function decorateAreaNodes(area: SceneOverlay["decorateArea"]): RendererSceneNod
 }
 
 // ---------------------------------------------------------------------------------------------
-// Service gates: a gap in the habitat fence framed by two coloured posts and a threshold.
+// Service gates. A moved gate's preview is a gap framed by two coloured posts and a threshold.
 
 function gateMarker(
   id: string,
@@ -933,7 +1146,38 @@ function gateMarker(
   return nodes
 }
 
-function gateNodes(snapshot: Snapshot, overlay: SceneOverlay): RendererSceneNode[] {
+/**
+ * A committed service gate: asset-tooling's keeper gate fills the fence gap (#190), facing out
+ * of the habitat, over a Zoo-drawn threshold in the gate's state colour; selection adds a lintel.
+ */
+function serviceGateNodes(
+  kit: SceneryKit,
+  id: string,
+  segment: FenceSegment,
+  color: Hex,
+  highlighted: boolean,
+): RendererSceneNode[] {
+  const [start, end] = fenceEndpoints(segment.x, segment.y, segment.side)
+  const m = model(
+    id,
+    { x: (start[0] + end[0]) / 2, z: (start[2] + end[2]) / 2 },
+    yawFacing(segment.side),
+  )
+  const nodes = [
+    ...m.piece(kit, "gate-service", "gate"),
+    m.box("threshold", [0, 0.035, 0], [0.9, 0.03, 0.22], color, { opacity: 0.85 }),
+  ]
+  if (highlighted) {
+    nodes.push(m.box("lintel", [0, 0.78, 0], [1.05, 0.08, 0.1], color))
+  }
+  return nodes
+}
+
+function gateNodes(
+  snapshot: Snapshot,
+  overlay: SceneOverlay,
+  kit: SceneryKit,
+): RendererSceneNode[] {
   const nodes: RendererSceneNode[] = []
   for (const habitat of snapshot.habitats) {
     const gate = habitat.service_gate
@@ -948,7 +1192,7 @@ function gateNodes(snapshot: Snapshot, overlay: SceneOverlay): RendererSceneNode
         nodes.push(...noZoneMarker(`gate:${habitat.id}:no-zone`, gate))
       }
     }
-    nodes.push(...gateMarker(`gate:${habitat.id}`, gate, color, { highlighted: selected }))
+    nodes.push(...serviceGateNodes(kit, `gate:${habitat.id}`, gate, color, selected))
     if (selected && gate.access) {
       nodes.push(
         node(
@@ -1023,14 +1267,11 @@ function zoneNodes(snapshot: Snapshot, overlay: SceneOverlay): RendererSceneNode
 // ---------------------------------------------------------------------------------------------
 // Fences
 
-type FenceRun = {
-  id: string
-  start: Vec3
-  end: Vec3
-  kind: "boundary" | "habitat" | "preview"
-  /** A habitat fence's content material (#95); previews and the boundary have none. */
-  material?: FenceType["material"]
-}
+/** A committed fence's look: a habitat fence's content material (#95) or the park wall. */
+type FenceStyle = FenceType["material"] | "boundary"
+
+/** One fenced tile edge, from its north or west corner to its south or east one. */
+type FenceEdge = { start: Vec3; end: Vec3; style: FenceStyle }
 
 function tileCorners(x: number, z: number): [Vec3, Vec3, Vec3, Vec3] {
   return [
@@ -1098,42 +1339,32 @@ function yawFacing(side: FenceSide) {
   }
 }
 
-function fenceRuns(snapshot: Snapshot, placement: PlacementEvaluation | null): FenceRun[] {
-  const committed = new Map<string, FenceRun>()
-  const side = entranceSide(snapshot)
-  const push = (run: FenceRun) => {
-    const key = edgeKey(run.start, run.end)
-    const existing = committed.get(key)
-    if (!existing || run.kind === "boundary") {
-      committed.set(key, run)
+/** Every committed fenced edge. Where a habitat's fence lies on the park wall, the wall wins. */
+function fenceEdges(snapshot: Snapshot): FenceEdge[] {
+  const edges = new Map<string, FenceEdge>()
+  const push = (x: number, z: number, side: FenceSide, style: FenceStyle) => {
+    const [start, end] = fenceEndpoints(x, z, side)
+    const key = edgeKey(start, end)
+    if (style === "boundary" || !edges.has(key)) {
+      edges.set(key, { start, end, style })
     }
   }
 
   for (const habitat of snapshot.habitats) {
     const gate = habitat.service_gate
-    for (const segment of habitat.fence_segments) {
-      if (segment.x === gate.x && segment.y === gate.y && segment.side === gate.side) {
-        // The service gate is a gap in the fence; gateNodes marks it.
-        continue
+    for (const { x, y, side } of habitat.fence_segments) {
+      // The service gate is a gap in the fence; gateNodes marks it.
+      if (x !== gate.x || y !== gate.y || side !== gate.side) {
+        push(x, y, side, habitat.fence.material)
       }
-      const [start, end] = fenceEndpoints(segment.x, segment.y, segment.side)
-      push({
-        id: `habitat:${habitat.id}:${edgeKey(start, end)}`,
-        start,
-        end,
-        kind: "habitat",
-        material: habitat.fence.material,
-      })
     }
   }
 
-  const boundary = (x: number, z: number, edge: FenceSide) => {
-    const isGate = edge === side && x === snapshot.entrance.x && z === snapshot.entrance.y
-    if (isGate) {
-      return
+  const entrance = entranceSide(snapshot)
+  const boundary = (x: number, z: number, side: FenceSide) => {
+    if (side !== entrance || x !== snapshot.entrance.x || z !== snapshot.entrance.y) {
+      push(x, z, side, "boundary")
     }
-    const [start, end] = fenceEndpoints(x, z, edge)
-    push({ id: `boundary:${edge}:${x}:${z}`, start, end, kind: "boundary" })
   }
   for (let x = 0; x < snapshot.width; x += 1) {
     boundary(x, 0, "north")
@@ -1143,90 +1374,88 @@ function fenceRuns(snapshot: Snapshot, placement: PlacementEvaluation | null): F
     boundary(0, z, "west")
     boundary(snapshot.width - 1, z, "east")
   }
-
-  const preview = (placement?.fence_segments ?? []).map((segment, index) => {
-    const [start, end] = fenceEndpoints(segment.x, segment.y, segment.side)
-    return { id: `preview:${index}`, start, end, kind: "preview" } satisfies FenceRun
-  })
-  return [...committed.values(), ...preview]
+  return [...edges.values()]
 }
 
-function fenceNodes(snapshot: Snapshot, placement: PlacementEvaluation | null) {
-  const runs = fenceRuns(snapshot, placement)
-  const nodes: RendererSceneNode[] = []
-  const posts = new Map<string, { point: Vec3; kind: FenceRun["kind"]; steel: boolean }>()
-  const previewColor: Hex = placement?.ok ? "#f1d66b" : "#d0584a"
-  const rank = { boundary: 3, habitat: 2, preview: 1 }
+/** The edges at a tile corner as port bits, in the order quarter turns (yaw +90°) take them. */
+const EAST = 1
+const NORTH = 2
+const WEST = 4
+const SOUTH = 8
 
-  for (const run of runs) {
-    const dx = run.end[0] - run.start[0]
-    const dz = run.end[2] - run.start[2]
-    const length = Math.hypot(dx, dz)
-    const alongX = Math.abs(dx) >= Math.abs(dz)
-    const cx = (run.start[0] + run.end[0]) / 2
-    const cz = (run.start[2] + run.end[2]) / 2
-    const opacity = run.kind === "preview" ? 0.85 : 1
+/** Each junction piece's ports before any turn (asset-tooling's `piece.ports`). */
+const JUNCTION_PORTS = [
+  ["end", EAST],
+  ["straight", EAST | WEST],
+  ["corner", EAST | NORTH],
+  ["tee", EAST | NORTH | WEST],
+  ["cross", EAST | NORTH | WEST | SOUTH],
+] as const
 
-    if (run.kind === "boundary") {
-      // Park perimeter: low stone wall topped with a hedge-green railing.
-      const wall: Vec3 = alongX ? [length, 0.2, 0.16] : [0.16, 0.2, length]
-      const rail: Vec3 = alongX ? [length, 0.05, 0.06] : [0.06, 0.05, length]
-      nodes.push(
-        node(`fence:${run.id}:wall`, [cx, 0.1, cz], boxGeometry(wall), "#b9ad8f"),
-        node(`fence:${run.id}:rail`, [cx, 0.5, cz], boxGeometry(rail), "#2f5a45"),
-      )
-    } else if (run.material === "steel") {
-      // Steel mesh: three galvanised rails and a see-through mesh panel, twice as tall.
-      const rail: Vec3 = alongX ? [length, 0.04, 0.04] : [0.04, 0.04, length]
-      const panel: Vec3 = alongX ? [length, 0.9, 0.015] : [0.015, 0.9, length]
-      nodes.push(
-        node(`fence:${run.id}:mesh`, [cx, 0.5, cz], boxGeometry(panel), "#aab4ba", {
-          opacity: 0.35,
-        }),
-        ...[0.1, 0.55, 0.98].map((height, index) =>
-          node(`fence:${run.id}:rail:${index}`, [cx, height, cz], boxGeometry(rail), "#7f8a91"),
-        ),
-      )
-    } else {
-      const color: Hex = run.kind === "preview" ? previewColor : "#7b5a3a"
-      const rail: Vec3 = alongX ? [length, 0.06, 0.05] : [0.05, 0.06, length]
-      nodes.push(
-        node(`fence:${run.id}:rail-low`, [cx, 0.2, cz], boxGeometry(rail), color, { opacity }),
-        node(`fence:${run.id}:rail-high`, [cx, 0.42, cz], boxGeometry(rail), color, { opacity }),
-      )
-    }
-
-    for (const point of [run.start, run.end]) {
-      const key = pointKey(point)
-      const existing = posts.get(key)
-      const steel = run.material === "steel"
-      if (
-        !existing ||
-        rank[run.kind] > rank[existing.kind] ||
-        (rank[run.kind] === rank[existing.kind] && steel && !existing.steel)
-      ) {
-        posts.set(key, { point, kind: run.kind, steel })
+/** The junction piece and quarter turns whose ports are exactly `ports` (one or more edges). */
+function fenceJunction(ports: number) {
+  for (const [junction, base] of JUNCTION_PORTS) {
+    for (let turns = 0; turns < 4; turns += 1) {
+      if ((((base << turns) | (base >> (4 - turns))) & 15) === ports) {
+        return { junction, turns }
       }
     }
   }
+  throw new Error(`No fence junction has ports ${ports}`)
+}
 
-  for (const [key, post] of [...posts.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-    const [x, , z] = post.point
-    if (post.kind === "boundary") {
-      nodes.push(
-        node(`fence:post:${key}`, [x, 0.3, z], boxGeometry([0.14, 0.6, 0.14]), "#a79c80"),
-        node(`fence:post-cap:${key}`, [x, 0.62, z], boxGeometry([0.18, 0.05, 0.18]), "#8f846a"),
-      )
-    } else if (post.steel) {
-      nodes.push(node(`fence:post:${key}`, [x, 0.52, z], cylinderGeometry(0.035, 1.04), "#6f7a80"))
-    } else {
-      const color: Hex = post.kind === "preview" ? previewColor : "#6a4c30"
-      nodes.push(
-        node(`fence:post:${key}`, [x, 0.26, z], cylinderGeometry(0.045, 0.52), color, {
-          opacity: post.kind === "preview" ? 0.85 : 1,
-        }),
-      )
+/**
+ * Committed fences are asset-tooling's junction pieces (#258): one per tile corner and style, its
+ * arms reaching half way along each fenced edge that meets there, so ends, corners, tees and
+ * crosses each share one post. Where styles meet, each draws its own piece. This only presents
+ * zoo-core's segments. Placement previews stay Zoo-drawn so they can carry the ok/refused colour.
+ */
+function fenceNodes(snapshot: Snapshot, placement: PlacementEvaluation | null, kit: SceneryKit) {
+  const nodes: RendererSceneNode[] = []
+  const corners = new Map<string, { x: number; z: number; style: FenceStyle; ports: number }>()
+  const connect = ([x, , z]: Vec3, style: FenceStyle, port: number) => {
+    const key = `${style}:${x}:${z}`
+    const corner = corners.get(key) ?? { x, z, style, ports: 0 }
+    corner.ports |= port
+    corners.set(key, corner)
+  }
+  for (const { start, end, style } of fenceEdges(snapshot)) {
+    const alongX = start[2] === end[2]
+    connect(start, style, alongX ? EAST : SOUTH)
+    connect(end, style, alongX ? WEST : NORTH)
+  }
+  for (const [key, { x, z, style, ports }] of corners) {
+    const { junction, turns } = fenceJunction(ports)
+    const m = model(`fence:${key}`, { x, z }, (turns * Math.PI) / 2)
+    nodes.push(...m.piece(kit, `fence-${junction}-${style}`, junction))
+  }
+
+  const posts = new Map<string, Vec3>()
+  const previewColor: Hex = placement?.ok ? "#f1d66b" : "#d0584a"
+  for (const [index, { x, y, side }] of (placement?.fence_segments ?? []).entries()) {
+    const [start, end] = fenceEndpoints(x, y, side)
+    const rail: Vec3 = start[2] === end[2] ? [1, 0.06, 0.05] : [0.05, 0.06, 1]
+    const cx = (start[0] + end[0]) / 2
+    const cz = (start[2] + end[2]) / 2
+    nodes.push(
+      node(`fence:preview:${index}:rail-low`, [cx, 0.2, cz], boxGeometry(rail), previewColor, {
+        opacity: 0.85,
+      }),
+      node(`fence:preview:${index}:rail-high`, [cx, 0.42, cz], boxGeometry(rail), previewColor, {
+        opacity: 0.85,
+      }),
+    )
+    for (const point of [start, end]) {
+      posts.set(pointKey(point), point)
     }
+  }
+
+  for (const [key, [x, , z]] of [...posts.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    nodes.push(
+      node(`fence:post:${key}`, [x, 0.26, z], cylinderGeometry(0.045, 0.52), previewColor, {
+        opacity: 0.85,
+      }),
+    )
   }
 
   return nodes
@@ -1337,7 +1566,7 @@ function depotNodes(snapshot: Snapshot): RendererSceneNode[] {
   return nodes
 }
 
-function concessionNodes(snapshot: Snapshot): RendererSceneNode[] {
+function concessionNodes(snapshot: Snapshot, kit: SceneryKit): RendererSceneNode[] {
   const nodes: RendererSceneNode[] = []
   for (const stand of snapshot.concessions) {
     const x = stand.x + 0.5
@@ -1347,7 +1576,7 @@ function concessionNodes(snapshot: Snapshot): RendererSceneNode[] {
     if (stand.comfort) {
       nodes.push(
         blobShadow(`concession:${stand.id}:shadow`, x, z, 0.45, 0.14),
-        ...comfortFacilityNodes(m, stand.comfort),
+        ...comfortFacilityNodes(m, stand.comfort, kit),
       )
       continue
     }
@@ -1361,7 +1590,7 @@ function concessionNodes(snapshot: Snapshot): RendererSceneNode[] {
     if (stand.sign) {
       nodes.push(
         blobShadow(`concession:${stand.id}:shadow`, x, z, 0.3, 0.12),
-        ...educationSignNodes(m, stand.sign),
+        ...educationSignNodes(m, stand.sign, kit),
       )
       continue
     }
@@ -1414,11 +1643,12 @@ function concessionNodes(snapshot: Snapshot): RendererSceneNode[] {
   return nodes
 }
 
-/** Toilets, benches and bins (#101), composed from primitives like the stands. Closed toilets
- * and full bins show it; the state itself is zoo-core's. */
+/** Toilets (#101), composed from primitives like the stands, and asset-tooling's park bench
+ * (#190) and bin (#252). Closed toilets and full bins show it; the state itself is zoo-core's. */
 function comfortFacilityNodes(
   m: ReturnType<typeof model>,
   comfort: NonNullable<Snapshot["concessions"][number]["comfort"]>,
+  kit: SceneryKit,
 ): RendererSceneNode[] {
   switch (comfort.service) {
     case "toilet": {
@@ -1436,19 +1666,11 @@ function comfortFacilityNodes(
       return nodes
     }
     case "bench":
-      return [
-        m.box("seat", [0, 0.22, 0.06], [0.72, 0.05, 0.22], "#b07a43"),
-        m.box("back", [0, 0.36, -0.06], [0.72, 0.18, 0.04], "#a06c39"),
-        m.cylinder("leg-left", [-0.3, 0.1, 0.06], 0.025, 0.2, "#4a4a4a"),
-        m.cylinder("leg-right", [0.3, 0.1, 0.06], 0.025, 0.2, "#4a4a4a"),
-      ]
+      return m.piece(kit, "bench-park", "bench")
     case "bin": {
-      const nodes = [
-        m.cylinder("can", [0, 0.2, 0.12], 0.13, 0.4, "#3f7f52"),
-        m.cylinder("lid", [0, 0.415, 0.12], 0.14, 0.03, "#2f5f3e"),
-      ]
+      const nodes = m.piece(kit, "bin-park", "bin", [0, 0, 0.12])
       if (comfort.fill !== null && comfort.fill >= comfort.capacity) {
-        nodes.push(m.sphere("overflow", [0.02, 0.46, 0.12], 0.08, "#e8d9a8"))
+        nodes.push(m.sphere("overflow", [0.02, 0.56, 0.12], 0.08, "#e8d9a8"))
       }
       return nodes
     }
@@ -1492,19 +1714,16 @@ function utilityPlantNodes(
   return nodes
 }
 
-/** Education signs (#116): a post and a board, with a coloured badge only while the sign
- * teaches; the decision is zoo-core's. */
+/** Education signs (#116): asset-tooling's framed board (#190), with a Zoo-drawn coloured badge
+ * only while the sign teaches; the decision is zoo-core's. */
 function educationSignNodes(
   m: ReturnType<typeof model>,
   sign: NonNullable<Snapshot["concessions"][number]["sign"]>,
+  kit: SceneryKit,
 ): RendererSceneNode[] {
-  const nodes = [
-    m.cylinder("post", [0, 0.22, -0.05], 0.03, 0.44, "#6b4e32"),
-    m.box("board", [0, 0.5, -0.02], [0.5, 0.3, 0.04], "#f3ead2"),
-    m.box("frame", [0, 0.66, -0.02], [0.54, 0.03, 0.05], "#6b4e32"),
-  ]
+  const nodes = m.piece(kit, "sign-education", "sign")
   if (sign.status === "teaching") {
-    nodes.push(m.sphere("badge", [0.16, 0.56, 0.01], 0.05, "#3f8f6b"))
+    nodes.push(m.sphere("badge", [0.16, 0.56, 0.07], 0.05, "#3f8f6b"))
   }
   return nodes
 }
@@ -1570,13 +1789,12 @@ function habitatNodes(habitat: Habitat, selected: boolean, kit: SceneryKit): Ren
   }
 
   if (habitat.animals === 0) {
-    // Signpost marking an empty enclosure waiting for animals.
+    // asset-tooling's signpost (#190) marks an empty enclosure; Zoo draws the "+" glyph on it.
     const sign = model(`${id}:vacant`, habitatCentre(habitat))
     nodes.push(
-      sign.cylinder("post", [0, 0.3, 0], 0.03, 0.6, "#7a5536"),
-      sign.box("board", [0, 0.58, 0], [0.42, 0.24, 0.04], "#f2d274"),
-      sign.box("plus-h", [0, 0.58, 0.025], [0.2, 0.05, 0.01], "#2f6b58"),
-      sign.box("plus-v", [0, 0.58, 0.025], [0.05, 0.2, 0.01], "#2f6b58"),
+      ...sign.piece(kit, "sign-post", "post"),
+      sign.box("plus-h", [0, 0.58, 0.045], [0.2, 0.05, 0.01], "#2f6b58"),
+      sign.box("plus-v", [0, 0.58, 0.045], [0.05, 0.2, 0.01], "#2f6b58"),
     )
   }
 
@@ -1722,12 +1940,13 @@ function animalNodes(animals: Animal[], input: SceneFrameInput, presence: Presen
     const slotZ = ((Math.floor(spot / 3) % 2) - 0.5) * 0.3
     const goalX = animal.x + 0.5 + slotX
     const goalZ = animal.y + 0.5 + slotZ
-    const [x, z] = input.resolveActor(`animal:${animal.id}`, goalX, goalZ)
+    const [x, z] = input.resolveAnimal(animal, goalX, goalZ)
+    const travelling = x !== goalX || z !== goalZ
     const lift = standingLift(cells, x, z)
-    const stageScale = PROVISIONAL_STAGE_SCALE[animal.life_stage]
-    const size = (ANIMAL_SHADOW_SIZE[animal.species] ?? 0.22) * stageScale
+    const size = (ANIMAL_SHADOW_SIZE[animal.species] ?? 0.22) * STAGE_SIZE[animal.life_stage]
     nodes.push(blobShadow(`animal:${animal.id}:shadow`, x, z, size, 0.22, lift))
-    const height = input.animalHeights?.get(animal.species)
+    const { character, scale } = stageArt(animal.species, animal.life_stage)
+    const height = input.animalHeights?.get(character)
     let pickHeight = ANIMAL_PICK_HEIGHT[animal.species] ?? 0.25
     let pickRadius = size + 0.1
     if (height !== undefined) {
@@ -1742,22 +1961,21 @@ function animalNodes(animals: Animal[], input: SceneFrameInput, presence: Presen
       }
       poses.push({
         id: animal.id,
-        species: animal.species,
+        character,
         x,
         z,
         lift,
         heading,
-        clip: animalClip(animal),
-        scale: stageScale,
+        clip: animalClip(animal, travelling),
+        scale,
         seed: animal.cosmetic_seed,
       })
-      pickHeight = height * ANIMAL_SCALE * stageScale * 0.55
-      pickRadius = Math.max(pickRadius, height * ANIMAL_SCALE * stageScale * 0.45)
+      pickHeight = height * ANIMAL_SCALE * scale * 0.55
+      pickRadius = Math.max(pickRadius, height * ANIMAL_SCALE * scale * 0.45)
     } else {
       const phase = animal.animation_phase * 0.37 + animal.id
       const wander = input.animate ? Math.sin(input.timeSeconds * 0.35 + phase) * 0.8 : 0
-      const walking = animal.moving
-      const stride = input.animate && walking ? Math.sin(input.timeSeconds * 4 + phase) : 0
+      const stride = input.animate && travelling ? Math.sin(input.timeSeconds * 4 + phase) : 0
       const m = model(`animal:${animal.id}`, { x, z }, phase + wander, lift)
       nodes.push(...animalFigure(m, animal.species, stride))
     }
@@ -2310,7 +2528,9 @@ export function effectSources(snapshot: Snapshot): EffectSources {
   const foliage = [
     ...sceneryPlacements(snapshot).filter((placement) => !placement.id.startsWith("scenery:far:")),
     ...snapshot.habitats.flatMap(habitatPlacements),
-    ...snapshot.decorations.flatMap((decoration) => decorationPlacement(decoration) ?? []),
+    ...snapshot.decorations.flatMap(
+      (decoration) => decorationPlacement(decoration, `decoration:${decoration.id}`) ?? [],
+    ),
   ]
     .filter((placement) => LEAFY.has(placement.piece))
     .map(({ id, x, z, piece, scale }) => ({
@@ -2336,17 +2556,19 @@ export function buildStaticNodes(
   const depot = snapshot.animal_care_depot
   const nodes = [
     ...terrainNodes(snapshot),
+    ...pondNodes(snapshot, kit),
     ...snapshot.habitats.flatMap((habitat) =>
       habitatNodes(habitat, habitat.id === overlay.selectedHabitatId, kit),
     ),
-    ...fenceNodes(snapshot, overlay.placement),
+    ...fenceNodes(snapshot, overlay.placement, kit),
     ...zoneNodes(snapshot, overlay),
-    ...gateNodes(snapshot, overlay),
+    ...gateNodes(snapshot, overlay, kit),
     ...entranceGateNodes(snapshot),
     ...depotNodes(snapshot),
-    ...concessionNodes(snapshot),
+    ...concessionNodes(snapshot, kit),
     ...decorationNodes(snapshot, kit, overlay.selectedDecorationIds),
     ...litterNodes(snapshot),
+    ...decorateGhostNodes(snapshot, kit, overlay.decorateGhost),
     ...decorateAreaNodes(overlay.decorateArea),
     ...overlayNodes(overlay),
     ...managementNodes(overlay.management),

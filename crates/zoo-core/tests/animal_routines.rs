@@ -166,6 +166,36 @@ fn two_species_keep_visibly_different_routines_in_the_same_layout() {
     );
 }
 
+/// Each species walks at its own pace (#112): on one stroll an animal takes a tile exactly once
+/// every `minutes_per_tile`.
+#[test]
+fn each_species_walks_at_its_own_pace() {
+    for (species, minutes_per_tile) in [("flamingo", 4), ("zebra", 6), ("capybara", 8)] {
+        let mut game = bare(species, 3);
+        let mut last_step = BTreeMap::new();
+        let mut tiles = 0;
+        let mut before = animals_of(&game, 1);
+        for minute in 0..(12 * 60) {
+            game.tick(1);
+            let after = animals_of(&game, 1);
+            for (was, now) in before.iter().zip(&after) {
+                assert_eq!(now["minutes_per_tile"], minutes_per_tile, "{species}");
+                let id = now["id"].as_u64().unwrap();
+                if now["activity"] != "walking" || now["target"] != was["target"] {
+                    last_step.remove(&id);
+                } else if (&was["x"], &was["y"]) != (&now["x"], &now["y"])
+                    && let Some(previous) = last_step.insert(id, minute)
+                {
+                    assert_eq!(minute - previous, minutes_per_tile, "{species}: {now}");
+                    tiles += 1;
+                }
+            }
+            before = after;
+        }
+        assert!(tiles > 0, "{species} never walked two tiles in a row");
+    }
+}
+
 #[test]
 fn animals_only_use_what_they_can_reach() {
     let mut game = ZooGame::new();

@@ -16,14 +16,16 @@
     "build:web": "bun run assets && tsc --noEmit && vite build"
   },
   "dependencies": {
-    "@moritzbrantner/game-audio": "github:moritzbrantner/game-audio#be7ba8387a479babe0974c3e3612c987117db87f",
-    "@moritzbrantner/three-d-renderer": "github:moritzbrantner/3d-lab#237de181a194874a8136059956d472123a91e888",
+    "@moritzbrantner/game-audio": "github:moritzbrantner/game-audio#d6c8441613e714d8515040064436b50f5e81e793",
+    "@moritzbrantner/three-d-renderer": "github:moritzbrantner/3d-lab#88c13c74b4185b3af6944594f0aefcd24a4ff41d",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
     "@vitejs/plugin-react": "6.1.2",
     "oxfmt": "0.74.0",
     "oxlint": "1.89.0",

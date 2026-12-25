@@ -31,6 +31,7 @@ mod transport;
 mod tutorial;
 mod utility;
 mod visit;
+pub mod workload;
 mod zone;
 
 use content::{Catalog, Facility, Species};
@@ -537,6 +538,7 @@ impl FinanceLedger {
             + self.utility_operation_expense_cents
             + self.utility_replacement_expense_cents
             + self.loan_interest_expense_cents
+            + self.research_expense_cents
     }
 
     fn profit_cents(self) -> i64 {
@@ -699,6 +701,27 @@ impl Habitat {
 
     fn capacity(&self) -> u32 {
         (self.area() / 3).clamp(2, 12)
+    }
+
+    /// The fence side a viewer standing at `outside` looks over: the enclosure's north side if
+    /// the tile touches it, else east, south, then west. `None` inside or away from the fence.
+    fn viewing_side(&self, outside: Position) -> Option<FenceSide> {
+        let Position { x, y } = outside;
+        // Wrapping past the park's edge names a tile no enclosure contains.
+        let encloses = |x, y| self.contains(Position { x, y });
+        if encloses(x, y) {
+            None
+        } else if encloses(x, y.wrapping_add(1)) {
+            Some(FenceSide::North)
+        } else if encloses(x.wrapping_sub(1), y) {
+            Some(FenceSide::East)
+        } else if encloses(x, y.wrapping_sub(1)) {
+            Some(FenceSide::South)
+        } else if encloses(x.wrapping_add(1), y) {
+            Some(FenceSide::West)
+        } else {
+            None
+        }
     }
 
     fn fence_length(&self) -> u32 {
@@ -1111,7 +1134,16 @@ struct GameState {
 #[derive(Clone, Default)]
 struct WorkCounters {
     guest_updates: u64,
+    /// Animal behaviour steps taken (#123).
+    animal_updates: u64,
+    /// Keeper, janitor and mechanic work passes (#123): one per worker per movement step.
+    staff_updates: u64,
+    /// Job-to-worker matches tried (#123): due care jobs dispatched and free janitors or
+    /// mechanics looking for a task.
+    task_matching_attempts: u64,
     path_searches: Cell<u64>,
+    /// Tiles those counted searches took off their frontier (#123).
+    path_nodes_expanded: Cell<u64>,
     /// Path-graph edits this session (#98): building, widening, reclassifying or removing path.
     topology_revision: u64,
     /// Guest routes and staff assignments a topology edit invalidated and re-planned.
@@ -1551,6 +1583,8 @@ impl GameState {
             if self.movement_accumulator >= 3 {
                 self.movement_accumulator = 0;
                 self.advance_guest_movement();
+                self.work.staff_updates +=
+                    (self.keepers.len() + self.janitors.len() + self.mechanics.len()) as u64;
                 self.advance_janitor_work();
                 self.advance_mechanic_work();
                 self.advance_keeper_movement();
@@ -1568,6 +1602,10 @@ impl GameState {
             self.advance_groups();
             self.record_staff_duty();
             self.update_alerts();
+            // Every minute, not once per advance: a goal may hold only briefly, and reaching it
+            // speeds up research, so the size of an advance would otherwise change the outcome.
+            self.update_objectives();
+            self.update_tutorial();
         }
     }
 
@@ -2128,6 +2166,7 @@ impl GameState {
             {
                 continue;
             }
+            self.work.task_matching_attempts += 1;
             let janitor_position = Position {
                 x: self.janitors[janitor_index].x,
                 y: self.janitors[janitor_index].y,
@@ -2419,6 +2458,7 @@ impl GameState {
             {
                 continue;
             }
+            self.work.task_matching_attempts += 1;
             let mechanic_position = Position {
                 x: self.mechanics[mechanic_index].x,
                 y: self.mechanics[mechanic_index].y,
@@ -2651,32 +2691,21 @@ impl GameState {
     }
 
     fn neighbors(&self, position: Position) -> Vec<Position> {
-        let mut neighbors = Vec::with_capacity(4);
-        if position.x > 0 {
-            neighbors.push(Position {
-                x: position.x - 1,
-                y: position.y,
-            });
-        }
-        if position.x + 1 < self.width {
-            neighbors.push(Position {
-                x: position.x + 1,
-                y: position.y,
-            });
-        }
-        if position.y > 0 {
-            neighbors.push(Position {
-                x: position.x,
-                y: position.y - 1,
-            });
-        }
-        if position.y + 1 < self.height {
-            neighbors.push(Position {
-                x: position.x,
-                y: position.y + 1,
-            });
-        }
-        neighbors
+        self.adjacent(position).collect()
+    }
+
+    /// The park tiles beside `position`: west, east, north, south. Every search visits them in
+    /// this order, which decides between equally short routes.
+    fn adjacent(&self, position: Position) -> impl Iterator<Item = Position> + use<> {
+        let Position { x, y } = position;
+        [
+            (x > 0).then(|| Position { x: x - 1, y }),
+            (x + 1 < self.width).then(|| Position { x: x + 1, y }),
+            (y > 0).then(|| Position { x, y: y - 1 }),
+            (y + 1 < self.height).then(|| Position { x, y: y + 1 }),
+        ]
+        .into_iter()
+        .flatten()
     }
 
     /// Whether `position` is a path surface anyone walks on (public or staff-only path, or the
@@ -2788,12 +2817,10 @@ impl GameState {
     /// east, south and west. A tile facing two fence segments in a notch views over the first.
     fn fence_outside_tiles(&self, habitat: &Habitat) -> Vec<(Position, FenceSide)> {
         let mut candidates: Vec<(Position, FenceSide)> = habitat
-            .fence_segments()
-            .into_iter()
-            .filter_map(|segment| {
-                let outside = self.gate_access_tile(segment)?;
-                Some((outside, segment.side))
-            })
+            .tiles
+            .iter()
+            .flat_map(|tile| self.adjacent(*tile))
+            .filter_map(|outside| Some((outside, habitat.viewing_side(outside)?)))
             .collect();
         let rank = |side: FenceSide| match side {
             FenceSide::North => 0,
@@ -2805,20 +2832,9 @@ impl GameState {
             FenceSide::North | FenceSide::South => (rank(*side), position.y, position.x),
             FenceSide::East | FenceSide::West => (rank(*side), position.x, position.y),
         });
-        let mut seen = std::collections::HashSet::new();
-        candidates.retain(|(position, _)| seen.insert((position.x, position.y)));
+        // A notch tile was found once per fence segment it faces, always with the same side.
+        candidates.dedup();
         candidates
-    }
-
-    fn viewing_side_for_position(
-        &self,
-        habitat: &Habitat,
-        position: Position,
-    ) -> Option<FenceSide> {
-        self.fence_outside_tiles(habitat)
-            .into_iter()
-            .find(|(outside, _)| *outside == position)
-            .map(|(_, side)| side)
     }
 
     fn viewing_spot(
@@ -2887,7 +2903,7 @@ impl GameState {
         if !self.walkable(Mover::Guest, position) {
             return None;
         }
-        let side = self.viewing_side_for_position(habitat, position)?;
+        let side = habitat.viewing_side(position)?;
         let occupancy = viewing_occupancy
             .get(&(position.x, position.y))
             .copied()
@@ -3083,7 +3099,11 @@ impl GameState {
             return None;
         }
         self.count_path_search();
-        self.search_path(mover, start, goals)
+        let mut expanded = 0;
+        let route = self.walk_path(mover, start, goals, &mut expanded);
+        let nodes = &self.work.path_nodes_expanded;
+        nodes.set(nodes.get().saturating_add(expanded));
+        route
     }
 
     fn count_path_search(&self) {
@@ -3099,34 +3119,49 @@ impl GameState {
         start: Position,
         goals: &[Position],
     ) -> Option<Vec<Position>> {
+        self.walk_path(mover, start, goals, &mut 0)
+    }
+
+    /// [`Self::search_path`], adding every tile taken off the frontier to `expanded`.
+    fn walk_path(
+        &self,
+        mover: Mover,
+        start: Position,
+        goals: &[Position],
+        expanded: &mut u64,
+    ) -> Option<Vec<Position>> {
         if !self.walkable(mover, start) || goals.is_empty() {
             return None;
         }
 
         let mut queue = VecDeque::from([start]);
-        let mut previous: HashMap<(u32, u32), Option<Position>> =
-            HashMap::from([((start.x, start.y), None)]);
+        // Where the walk entered each tile from, indexed like `tiles`; the start from itself.
+        let mut previous: Vec<Option<Position>> = vec![None; self.tiles.len()];
+        previous[self.index(start.x, start.y)?] = Some(start);
 
         // One BFS considers all access points. Equal-length routes follow the
-        // existing neighbor order; randomized HashMap iteration is never used.
+        // existing neighbor order.
         while let Some(current) = queue.pop_front() {
+            *expanded += 1;
             if goals.contains(&current) {
                 let mut route = vec![current];
                 let mut cursor = current;
-                while let Some(Some(parent)) = previous.get(&(cursor.x, cursor.y)) {
-                    route.push(*parent);
-                    cursor = *parent;
+                while cursor != start {
+                    cursor = previous[self.index(cursor.x, cursor.y)?]?;
+                    route.push(cursor);
                 }
                 route.reverse();
                 return Some(route);
             }
 
-            for next in self.neighbors(current) {
-                if !self.walkable(mover, next) || previous.contains_key(&(next.x, next.y)) {
-                    continue;
+            for next in self.adjacent(current) {
+                if let Some(at) = self.index(next.x, next.y)
+                    && previous[at].is_none()
+                    && self.walkable(mover, next)
+                {
+                    previous[at] = Some(current);
+                    queue.push_back(next);
                 }
-                previous.insert((next.x, next.y), Some(current));
-                queue.push_back(next);
             }
         }
         None
@@ -3194,6 +3229,10 @@ impl GameState {
             .iter()
             .flat_map(|habitat| {
                 habitat.animals.iter().map(move |animal| AnimalView {
+                    minutes_per_tile: animal::minutes_per_tile(
+                        &animal.species,
+                        habitat.stage_of(animal, self.day),
+                    ),
                     id: animal.id,
                     habitat_id: habitat.id,
                     species: animal.species.clone(),
@@ -4097,6 +4136,8 @@ struct AnimalView {
     moving: bool,
     /// Where a walking animal is heading.
     target: Option<Position>,
+    /// Simulated minutes it takes to walk one tile (#112).
+    minutes_per_tile: u32,
     energy: u32,
     /// 0–100 (#107): it goes to eat at 40.
     hunger: u32,
@@ -4303,6 +4344,24 @@ impl ZooGame {
         }
     }
 
+    fn work_report(&self) -> serde_json::Value {
+        let state = &self.state;
+        let work = &state.work;
+        serde_json::json!({
+            "simulated_minutes": state.elapsed_minutes,
+            "guest_updates": work.guest_updates,
+            "animal_updates": work.animal_updates,
+            "staff_updates": work.staff_updates,
+            "task_matching_attempts": work.task_matching_attempts,
+            "path_searches": work.path_searches.get(),
+            "path_nodes_expanded": work.path_nodes_expanded.get(),
+            "topology_revision": work.topology_revision,
+            "route_invalidations": work.route_invalidations,
+            "itinerary_decisions": work.itinerary_decisions.get(),
+            "itinerary_candidates": work.itinerary_candidates.get(),
+        })
+    }
+
     fn drain_events(&mut self) {
         let events = std::mem::take(&mut self.state.pending_events);
         self.session.push_events(events);
@@ -4371,8 +4430,6 @@ impl ZooGame {
             return None;
         }
         self.state.tick(minutes);
-        self.state.update_objectives();
-        self.state.update_tutorial();
         self.session.record_advance(tick, u64::from(minutes));
         self.drain_events();
         Some(ActionResult::ok(session::advance_message(u64::from(
@@ -4634,6 +4691,12 @@ impl ZooGame {
             .expect("validated catalog serialization is infallible")
     }
 
+    /// A generated operating-park performance workload (#123): `small`, `medium` or `large`,
+    /// on the built-in content. Deterministic, and an ordinary park in every other respect.
+    pub fn workload(name: &str) -> Result<ZooGame, String> {
+        workload::build(name).map(Self::with_state)
+    }
+
     /// The built-in empty starter park on validated content.
     pub fn from_content_json(document: &str) -> Result<ZooGame, String> {
         let catalog = Arc::new(Catalog::parse(document)?);
@@ -4761,16 +4824,41 @@ impl ZooGame {
             "guests": ids(&mut state.guests.iter().map(|item| item.id)),
             "work_zones": ids(&mut state.work_zones.iter().map(|item| item.id)),
         });
-        let work = serde_json::json!({
-            "simulated_minutes": state.elapsed_minutes,
-            "guest_updates": state.work.guest_updates,
-            "path_searches": state.work.path_searches.get(),
-            "topology_revision": state.work.topology_revision,
-            "route_invalidations": state.work.route_invalidations,
-            "itinerary_decisions": state.work.itinerary_decisions.get(),
-            "itinerary_candidates": state.work.itinerary_candidates.get(),
-        });
-        self.session.bundle(clock, entities, work)
+        self.session.bundle(clock, entities, self.work_report())
+    }
+
+    /// This session's deterministic work counters (#123): effort spent, not park state. Cheap
+    /// enough to read every frame; the diagnostics bundle carries the same object.
+    pub fn work_json(&self) -> String {
+        self.work_report().to_string()
+    }
+
+    /// Current sizes of the park's growing collections and the session's ring buffers (#123),
+    /// so long sessions can prove their queues, task lists and histories stay bounded.
+    pub fn collections_json(&self) -> String {
+        let state = &self.state;
+        let (commands, events) = self.session.retained();
+        serde_json::json!({
+            "guests": state.guests.len(),
+            "groups": state.groups.len(),
+            "care_jobs": state.care_jobs.len(),
+            "litter_tasks": state.litter.len(),
+            "maintenance_tasks": state.maintenance.len(),
+            "facility_service_tasks": state.facility_service.len(),
+            "stand_queue": state
+                .concessions
+                .iter()
+                .filter_map(|stand| stand.stand.as_ref())
+                .map(|ops| ops.queue.len())
+                .sum::<usize>(),
+            "alerts": state.alerts.len(),
+            "pending_events": state.pending_events.len(),
+            "transports": state.transports.len(),
+            "memorials": state.memorials.len(),
+            "session_commands": commands,
+            "session_events": events,
+        })
+        .to_string()
     }
 
     /// Domain events and command outcomes (`{seq, kind, ok}`; merged advances omitted) with
@@ -5948,6 +6036,42 @@ mod tests {
             .flat_map(|y| (12..=14).map(move |x| Position { x, y }))
             .collect();
         assert_eq!(east, expected_east);
+    }
+
+    /// The viewing tiles found from the enclosure's tiles are those outside its walked fence,
+    /// for a rectangle, a notch (whose corner tile faces two segments) and the park's corner.
+    #[test]
+    fn viewing_tiles_match_the_fence_around_any_enclosure() {
+        let state = GameState::default();
+        let rect = test_habitat(8, 5, 4, 3);
+        let corner = test_habitat(0, 0, 3, 3);
+        let mut notched = test_habitat(8, 5, 5, 5);
+        notched.tiles.retain(|tile| tile.x < 11 || tile.y > 6);
+        for habitat in [rect, corner, notched] {
+            let sides = [
+                FenceSide::North,
+                FenceSide::East,
+                FenceSide::South,
+                FenceSide::West,
+            ];
+            let fence = habitat.fence_segments();
+            assert!(!fence.is_empty());
+            let mut expected: Vec<(Position, FenceSide)> = Vec::new();
+            for side in sides {
+                let mut row: Vec<Position> = fence
+                    .iter()
+                    .filter(|segment| segment.side == side)
+                    .filter_map(|segment| state.gate_access_tile(*segment))
+                    .filter(|tile| expected.iter().all(|(seen, _)| seen != tile))
+                    .collect();
+                row.sort_by_key(|tile| match side {
+                    FenceSide::North | FenceSide::South => (tile.y, tile.x),
+                    FenceSide::East | FenceSide::West => (tile.x, tile.y),
+                });
+                expected.extend(row.into_iter().map(|tile| (tile, side)));
+            }
+            assert_eq!(state.fence_outside_tiles(&habitat), expected);
+        }
     }
 
     #[test]

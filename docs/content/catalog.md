@@ -80,9 +80,16 @@ Decorations (#100) are optional content: `decorations` lists purely decorative
 scenery a player may place, each with a stable lowercase key, a label, a `theme`,
 the asset-tooling `zoo-scenery` piece it draws as (`asset`), a build price and
 `functional: "none"`, the only accepted role. A decoration never satisfies or
-blocks a welfare, guest, staff or routing rule. The built-in catalog ships the
-seven natural/savanna pieces at small prices (one to eight dollars); a catalog
-without `decorations` offers none.
+blocks a welfare, guest, staff or routing rule. Decorations stand beside paths;
+only a piece with `spans_path: true`, the entrance arch, is open to walk through
+and may also stand over a path or a service gate's access tile (#252). The
+built-in catalog ships two themes at small prices (one to ten dollars):
+`natural_savanna` with seven pieces and `visitor_plaza` with eight (arch, plaza
+wall and corner, ticket and kiosk fronts, topiary tub, flower trough, signpost).
+A catalog without `decorations` offers none. The plaza's bench, bin and education
+sign are `facilities`, because guests use them; a decoration may not name their
+models. Save schema 33 adds the plaza pieces to older embedded catalogs that
+offer decorations.
 
 Habitat design (#97) is content too. `balance/habitat_environment` prices one
 tile painted grass, sand, shallow water or deep water and one elevation step

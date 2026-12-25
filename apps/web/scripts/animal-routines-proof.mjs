@@ -141,7 +141,12 @@ export async function runAnimalRoutinesAcceptance(context) {
   // --- Welfare recovers from real meals -------------------------------------------------------
   await runUntil(
     "the group to be fed",
-    `JSON.parse(window.__zooSimulation.snapshotJson()).habitats.find((h) => h.id === 1).welfare_parts.find((p) => p.key === 'food').score === 100`,
+    // The score is already full at hunger 40, while the last capybara is still at its meal.
+    `(() => {
+      const view = JSON.parse(window.__zooSimulation.snapshotJson())
+      const food = view.habitats.find((h) => h.id === 1).welfare_parts.find((p) => p.key === 'food')
+      return food.score === 100 && view.animals.every((a) => a.habitat_id !== 1 || a.hunger < 40)
+    })()`,
     1800,
   )
   const after = await habitat()

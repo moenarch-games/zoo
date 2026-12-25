@@ -52,6 +52,33 @@ export async function runAnimatedAnimalsAcceptance(context) {
   }
   assert(seen.has("walk") && seen.has("idle"), "#112: walking/resting animals did not select walk/idle", [...seen])
 
+  // A walking animal crosses its tiles at an even speed instead of lunging at each one: most of
+  // the frames it travels in are close to its median speed.
+  const speeds = await evaluate(`new Promise((resolve) => {
+    const speeds = {}
+    const started = performance.now()
+    let samples = 0
+    const sample = () => {
+      const { clips, speeds: now } = window.__zooParkView.animals()
+      for (const [id, clip] of Object.entries(clips)) {
+        if (clip === "walk" && now[id] > 0) samples = Math.max(samples, (speeds[id] ??= []).push(now[id]))
+      }
+      // Software rendering may draw only a few frames a second: sample until one animal has 24.
+      if (samples < 24 && performance.now() - started < 40000) requestAnimationFrame(sample)
+      else resolve(Object.values(speeds).filter((list) => list.length >= 6))
+    }
+    requestAnimationFrame(sample)
+  })`)
+  assert(speeds.length > 0, "#112: no animal walked while its speed was sampled")
+  let even = 0
+  let travelled = 0
+  for (const list of speeds) {
+    const median = list.toSorted((a, b) => a - b)[Math.floor(list.length / 2)]
+    even += list.filter((speed) => speed > median * 0.5 && speed < median * 1.5).length
+    travelled += list.length
+  }
+  assert(even / travelled > 0.55, "#112: walking animals lurch between tiles", { even, travelled })
+
   // Close up in the habitat: pick animal #1 by its own ID and move the camera to it.
   assert(await clickButton("Ⅱ"), "#112: pause control missing")
   await sleep(300)

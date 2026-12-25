@@ -6,6 +6,7 @@ import {runAnimalIdentityAcceptance} from "./animal-identity-proof.mjs"
 import {runAnimatedAnimalsAcceptance} from "./animated-animals-proof.mjs"
 import {runHabitatDesignAcceptance} from "./habitat-design-proof.mjs"
 import {runDecorationsAcceptance} from "./decorations-proof.mjs"
+import {runVisitorPlazaAcceptance} from "./visitor-plaza-proof.mjs"
 import {runCirculationAcceptance} from "./circulation-proof.mjs"
 import {runLandExpansionAcceptance} from "./land-expansion-proof.mjs"
 import {runGuestComfortAcceptance} from "./guest-comfort-proof.mjs"
@@ -15,6 +16,7 @@ import {runKeeperCareAcceptance} from "./keeper-care-proof.mjs"
 import {runStaffRosterAcceptance} from "./staff-roster-proof.mjs"
 import {runAnimalRoutinesAcceptance} from "./animal-routines-proof.mjs"
 import {runFamilyLifecycleAcceptance} from "./family-lifecycle-proof.mjs"
+import {runYoungZebrasAcceptance} from "./young-zebras-proof.mjs"
 import {runPricingAcceptance} from "./pricing-proof.mjs"
 import {runMixedSpeciesAcceptance} from "./mixed-species-proof.mjs"
 import {runAnimalHealthAcceptance} from "./animal-health-proof.mjs"
@@ -23,6 +25,7 @@ import {runFinancesAcceptance} from "./finances-proof.mjs"
 import {runEducationAcceptance} from "./education-proof.mjs"
 import {runConditionsAcceptance} from "./conditions-proof.mjs"
 import {runHabitatShapesAcceptance} from "./habitat-shapes-proof.mjs"
+import {runFenceJunctionsAcceptance} from "./fence-junctions-proof.mjs"
 import {enterNewPark, runParkLibraryAcceptance} from "./park-library-proof.mjs"
 import {runRendererLifetimeAcceptance} from "./renderer-lifetime-proof.mjs"
 import {runSessionRecorderAcceptance} from "./session-recorder-proof.mjs"
@@ -544,6 +547,9 @@ try {
   // #95 non-rectangular habitats: draw an L outline, inspect, move its gate, reshape, cancel, undo.
   await runHabitatShapesAcceptance({cdp, evaluate, assert, sleep, previewUrl, project, tile, clickButton, mouse, key, frame, screenshot})
 
+  // #258 fence junctions: four habitats meet in a cross, with tees, corners and the park wall.
+  await runFenceJunctionsAcceptance({cdp, evaluate, assert, sleep, previewUrl, tile, clickButton, mouse, key, frame, screenshot})
+
   // #96 individual animals and #141 watch/follow: watch, follow through orbit, distinct second
   // animal, inspect, rename, locate, reload, follow a walker, phone tap and touch stop.
   await runAnimalIdentityAcceptance({cdp, evaluate, assert, sleep, previewUrl, clickButton, mouse, key, frame, screenshot})
@@ -556,6 +562,9 @@ try {
 
   // #100 decorations: place, refuse, select, duplicate, delete, undo, blueprint, phone tap.
   await runDecorationsAcceptance({cdp, evaluate, assert, sleep, previewUrl, tile, clickButton, mouse, key, frame, screenshot})
+
+  // #252 visitor plaza: arch over the path, fronts, bench and bin, rotated blueprint, reload, phone.
+  await runVisitorPlazaAcceptance({cdp, evaluate, assert, sleep, previewUrl, tile, clickButton, mouse, key, frame, screenshot})
 
   // #98 circulation: public loop, wider brush, staff-only route, break and repair, phone tap.
   await runCirculationAcceptance({cdp, evaluate, assert, sleep, previewUrl, tile, clickButton, mouse, key, frame, screenshot})
@@ -613,6 +622,9 @@ try {
   // #110: a capybara is born at dawn under 4× simulation while an older baby grows into a
   // juvenile; the inspector explains the family and birth control goes through zoo-core.
   await runFamilyLifecycleAcceptance({cdp, evaluate, assert, sleep, screenshot, clickButton, frame})
+
+  // #112: a zebra herd draws its baby and juvenile with their own models as they grow up.
+  await runYoungZebrasAcceptance({cdp, evaluate, assert, sleep, screenshot, clickButton, frame})
 
   // #106: a dear ticket and an overpriced stand show their effect in the pricing report, which
   // the player then uses to correct both.

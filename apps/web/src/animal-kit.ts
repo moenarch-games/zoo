@@ -3,6 +3,9 @@ import {
   type ImportedCharacterAsset,
 } from "@moritzbrantner/three-d-renderer/imported-character"
 
+import { loadStagedGltfBundle, type StagedGltfBundle } from "./gltf-bundle"
+import { YOUNG_CHARACTERS } from "./life-stage"
+
 // The asset-tooling `zoo-animals` characters staged by scripts/stage-asset-releases.ts (#112):
 // rigid node-animated expressive animals with idle/walk/feed/rest clips, loaded through 3d-lab's
 // imported-character bundle adapter (whose Rust runtime owns clip sampling and poses). The staged
@@ -22,7 +25,10 @@ export type AnimalsManifest = {
   profile: string
   license: { spdx: string; attribution: string; evidenceUrl: string }
   provenance: string
-  /** Keyed by the species' validated presentation `asset_ref`. */
+  /**
+   * Keyed by the species' validated presentation `asset_ref`, or `<asset_ref>:<life stage>` for a
+   * young stage with its own model (life-stage.ts).
+   */
   pieces: Record<
     string,
     {
@@ -31,6 +37,8 @@ export type AnimalsManifest = {
       sceneSha256: string
       /** Full-size height in metres, from the release lineage. */
       height: number
+      /** Full-size ground speed of the walk clip in m/s, measured by scripts/walk-pace.ts. */
+      walkPace: number
       clips: string[]
       issue: string
       recipe: Record<string, string>
@@ -38,95 +46,49 @@ export type AnimalsManifest = {
   >
 }
 
-type BundleManifest = {
-  profile: string
-  assets: {
-    key: string
-    variant: string
-    path: string
-    sha256: string
-    resources: { path: string; sha256: string }[]
-  }[]
-}
-
 export type AnimalCharacter = {
   asset: ImportedCharacterAsset
   /** Full-size height in metres; the park scales every animal uniformly. */
   height: number
+  /** Full-size speed in m/s at which the `walk` clip's feet stay put on the ground. */
+  walkPace: number
   /** Clip name → duration in seconds. */
   clips: ReadonlyMap<string, number>
 }
 
 export type AnimalKit = {
   manifest: AnimalsManifest
-  /** Keyed by the species' presentation `asset_ref`. */
+  /** Keyed like the manifest's pieces. */
   characters: ReadonlyMap<string, AnimalCharacter>
   dispose(): void
 }
 
-const animalsUrl = (file: string) => new URL(`zoo-animals/${file}`, document.baseURI)
-
-async function fetchBytes(file: string) {
-  const response = await fetch(animalsUrl(file))
-  if (!response.ok) {
-    throw new Error(`zoo-animals/${file}: HTTP ${response.status}`)
-  }
-  return new Uint8Array(await response.arrayBuffer())
-}
-
-async function sha256Hex(bytes: Uint8Array<ArrayBuffer>) {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))
-  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("")
-}
-
-type Staged = {
-  manifest: AnimalsManifest
-  bundle: BundleManifest
-  /** Bundle-relative path → verified bytes. */
-  files: ReadonlyMap<string, Uint8Array>
-}
+type Staged = { manifest: AnimalsManifest; staged: StagedGltfBundle }
 
 let pending: Promise<Staged> | null = null
 
 /** Fetches the staged animals once per page and checks every byte against the bundle manifest. */
 function loadStaged(): Promise<Staged> {
   pending ??= (async () => {
-    const manifest = JSON.parse(
-      new TextDecoder().decode(await fetchBytes("animals.json")),
-    ) as AnimalsManifest
+    const response = await fetch(new URL("zoo-animals/animals.json", document.baseURI))
+    if (!response.ok) {
+      throw new Error(`zoo-animals/animals.json: HTTP ${response.status}`)
+    }
+    const manifest = (await response.json()) as AnimalsManifest
     if (manifest.schemaVersion !== 1 || manifest.profile !== "gltf-resources-v1") {
       throw new Error("zoo-animals/animals.json is not a staged gltf-resources-v1 release")
     }
-    const bundleBytes = await fetchBytes("manifest.json")
-    if ((await sha256Hex(bundleBytes)) !== manifest.manifestSha256) {
-      throw new Error("zoo-animals/manifest.json does not match its staged SHA-256")
-    }
-    const bundle = JSON.parse(new TextDecoder().decode(bundleBytes)) as BundleManifest
-    const files = new Map<string, Uint8Array>()
-    const fetchVerified = async (file: string, sha256: string) => {
-      const bytes = await fetchBytes(file)
-      if ((await sha256Hex(bytes)) !== sha256) {
-        throw new Error(`zoo-animals/${file} does not match its manifest SHA-256`)
+    for (const [piece, { clips }] of Object.entries(manifest.pieces)) {
+      const missing = ANIMAL_CLIPS.filter((clip) => !clips.includes(clip))
+      if (missing.length > 0) {
+        throw new Error(`zoo-animals: ${piece} lacks the ${missing.join(", ")} clips`)
       }
-      files.set(file, bytes)
     }
-    await Promise.all(
-      Object.entries(manifest.pieces).map(async ([piece, { key, variant, sceneSha256, clips }]) => {
-        const entry = bundle.assets.find((asset) => asset.key === key && asset.variant === variant)
-        if (!entry || entry.sha256 !== sceneSha256) {
-          throw new Error(`zoo-animals: ${piece} is not the staged ${key}/${variant}`)
-        }
-        const missing = ANIMAL_CLIPS.filter((clip) => !clips.includes(clip))
-        if (missing.length > 0) {
-          throw new Error(`zoo-animals: ${piece} lacks the ${missing.join(", ")} clips`)
-        }
-        await Promise.all([
-          fetchVerified(entry.path, entry.sha256),
-          ...entry.resources.map((resource) => fetchVerified(resource.path, resource.sha256)),
-        ])
-      }),
-    )
-    return { manifest, bundle, files }
+    const unstaged = YOUNG_CHARACTERS.filter((character) => !manifest.pieces[character])
+    if (unstaged.length > 0) {
+      throw new Error(`zoo-animals: ${unstaged.join(", ")} not staged`)
+    }
+    return { manifest, staged: await loadStagedGltfBundle("zoo-animals", manifest) }
   })()
   pending.catch(() => {
     pending = null
@@ -139,14 +101,7 @@ function loadStaged(): Promise<Staged> {
  * asset is missing, mismatched or lacks a clip the park plays; the caller owns `dispose()`.
  */
 export async function loadAnimalKit(): Promise<AnimalKit> {
-  const { manifest, bundle, files } = await loadStaged()
-  const readResource = (file: string) => {
-    const bytes = files.get(file)
-    if (!bytes) {
-      return Promise.reject(new Error(`zoo-animals/${file} was not staged`))
-    }
-    return Promise.resolve(bytes)
-  }
+  const { manifest, staged } = await loadStaged()
   const characters = new Map<string, AnimalCharacter>()
   const dispose = () => {
     for (const character of characters.values()) {
@@ -155,16 +110,18 @@ export async function loadAnimalKit(): Promise<AnimalKit> {
     characters.clear()
   }
   try {
-    for (const [piece, { key, variant, sceneSha256, height }] of Object.entries(manifest.pieces)) {
+    for (const [piece, staging] of Object.entries(manifest.pieces)) {
+      const { key, variant, sceneSha256, height, walkPace } = staging
       const asset = await adaptImportedCharacterBundle({
-        manifest: bundle,
+        manifest: staged.bundle,
         key,
         variant,
-        readResource,
+        readResource: staged.readResource,
       })
       characters.set(piece, {
         asset,
         height,
+        walkPace,
         clips: new Map(asset.clips.map((clip) => [clip.name, clip.duration])),
       })
       if (asset.resourceKey !== `bundle:${key}/${variant}:${sceneSha256}`) {

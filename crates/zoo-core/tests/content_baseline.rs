@@ -164,6 +164,8 @@ fn protected_six_species_facility_command_tick_oracle() {
     // adds each animal's family to the snapshot: no birth happens within the oracle's run.
     // #110b did too: the default park adopts from the free, welcoming catalog, so cash keeps
     // the purchase price, and each species offer shows its (unlimited) stock and reservations.
+    // #112 did too: each species takes its own time over a tile, so animals reach food, water and
+    // rest later.
     // #114 only adds an empty research line to every finance ledger.
     if std::env::var_os("ZOO_WRITE_CONTENT_BASELINE").is_some() {
         std::fs::write(
