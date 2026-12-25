@@ -15,7 +15,7 @@ env:
   BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
   HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
   RUNTIME_PROFILER_REV: 8280c95feb2a1075efa0480a9622e40c723e0b3a
-  MOONLIGHT_REV: a615843b6497cfa0e746224673592c107d969bda
+  MOONLIGHT_REV: 7fad88180edc96335aabaa818fccfa7dd10ba32e
 
 jobs:
   zoo-evidence:
