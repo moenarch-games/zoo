@@ -41,6 +41,16 @@
         "@types/three"
       ],
       "enabled": false
+    },
+    {
+      "description": "Every zoo-animals release needs its accepted lineage updated by hand before the web build takes it, so its pull requests cannot pass by themselves; propose one only after its checkbox on the Dependency Dashboard is ticked (owner decision 2026-12-25).",
+      "matchDatasources": [
+        "github-release-attachments"
+      ],
+      "matchDepNames": [
+        "zoo-animals"
+      ],
+      "dependencyDashboardApproval": true
     }
   ],
   "platformAutomerge": true
