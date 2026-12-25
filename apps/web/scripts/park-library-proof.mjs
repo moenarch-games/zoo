@@ -37,6 +37,31 @@ export async function startPickedScenario({ evaluate, sleep }, scenario) {
   })()`)
 }
 
+/**
+ * Loads the library slot `name` from the open park menu, discarding unsaved progress when asked,
+ * and waits until zoo-core reports this load. A fixed pause before pressing Discard raced the
+ * prompt, and a "Park loaded" message left over from an earlier park passed the caller's wait
+ * while the old park was still open, so the proof read the previous park's state.
+ */
+export async function loadLibrarySlot({ evaluate, sleep }, name) {
+  const message = `document.querySelector('.message')?.textContent ?? ''`
+  const before = await evaluate(message)
+  const pressed = await evaluate(`(() => {
+    const item = [...document.querySelectorAll('.library-slots > li')].find((entry) => entry.dataset.slot === ${JSON.stringify(name)})
+    const button = [...(item?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'Load')
+    button?.click()
+    return Boolean(button)
+  })()`)
+  if (!pressed) throw new Error(`No Load button for library slot ${name}`)
+  for (let attempt = 0; attempt < 150; attempt += 1) {
+    await evaluate(`[...document.querySelectorAll('${MENU} button')].find((b) => b.textContent === 'Discard changes')?.click()`)
+    const now = await evaluate(message)
+    if (now !== before && now.startsWith("Park loaded")) return
+    await sleep(100)
+  }
+  throw new Error(`Library slot ${name} did not load: ${JSON.stringify(await evaluate(message))}`)
+}
+
 /** Waits for the park view, then frames the whole park as the pre-#91 journeys expect. */
 export async function frameWholePark({ evaluate, sleep }) {
   for (let attempt = 0; attempt < 200; attempt += 1) {
