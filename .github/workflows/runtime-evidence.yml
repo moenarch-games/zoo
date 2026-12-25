@@ -4,13 +4,16 @@ on:
   workflow_call: null
 
 concurrency:
-  group: zoo-runtime-evidence-${{ github.workflow }}-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: zoo-runtime-evidence-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 env:
+  # The pull request's commits, or in the merge queue the queued commit and the one it builds on.
+  BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
   RUNTIME_PROFILER_REV: 8280c95feb2a1075efa0480a9622e40c723e0b3a
   MOONLIGHT_REV: a615843b6497cfa0e746224673592c107d969bda
 
@@ -22,14 +25,14 @@ jobs:
       - name: Check out exact candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ env.HEAD_SHA }}
           path: candidate
           fetch-depth: 0
 
       - name: Check out exact base
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ env.BASE_SHA }}
           path: reference
           fetch-depth: 0
 
@@ -111,7 +114,7 @@ jobs:
         working-directory: candidate
         run: |
           set -euo pipefail
-          git fetch origin "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
+          git fetch origin "${{ env.BASE_SHA }}" "${{ env.HEAD_SHA }}"
           cargo run --quiet \
             --manifest-path ../moonlight/Cargo.toml \
             -p moonlight-cli --bin moonlight -- \
@@ -119,8 +122,8 @@ jobs:
             --project moonlight.eval.toml \
             --storage-path .moonlight/runtime-evidence.jsonl \
             --format markdown \
-            --baseline-ref "${{ github.event.pull_request.base.sha }}" \
-            --candidate-ref "${{ github.event.pull_request.head.sha }}" \
+            --baseline-ref "${{ env.BASE_SHA }}" \
+            --candidate-ref "${{ env.HEAD_SHA }}" \
             | tee "$RUNNER_TEMP/moonlight.md"
           {
             echo '### Moonlight evaluation'
@@ -131,7 +134,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: zoo-runtime-moonlight-${{ github.event.pull_request.head.sha }}
+          name: zoo-runtime-moonlight-${{ env.HEAD_SHA }}
           path: |
             ${{ runner.temp }}/reference-zoo
             ${{ runner.temp }}/candidate-zoo

@@ -2,13 +2,16 @@ name: Verify
 
 on:
   pull_request:
+  # The merge queue runs the same jobs on the commit it is about to put on main.
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [main]
 
 permissions:
   contents: read
 
-# A new push to a pull request replaces its running checks; main runs to the end.
+# A new push to a pull request replaces its running checks; main and the merge queue run to the end.
 concurrency:
   group: verify-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -26,16 +29,16 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        if: github.event_name == 'pull_request'
+        if: github.event_name != 'push'
         with:
           fetch-depth: 0
       - name: Determine required PR validation scope
         id: merge-scope
-        if: github.event_name == 'pull_request'
+        if: github.event_name != 'push'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BASE_BRANCH: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+          BASE_BRANCH: ${{ github.base_ref || github.event.merge_group.base_ref }}
         shell: bash
         run: |
           python3 - <<'PYTHON'
@@ -49,7 +52,7 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               for name, scope in filters.items():
                   matches_paths = scope["paths"] is None or any(matches(path, pattern) for path in paths if path for pattern in scope["paths"])
-                  matches_branch = scope["branches"] is None or any(matches(os.environ["BASE_BRANCH"], pattern) for pattern in scope["branches"])
+                  matches_branch = scope["branches"] is None or any(matches(os.environ["BASE_BRANCH"].removeprefix("refs/heads/"), pattern) for pattern in scope["branches"])
                   required = matches_paths and matches_branch
                   print(f"{name}={str(required).lower()}", file=output)
                   if not required:
@@ -96,7 +99,7 @@ jobs:
   # The playable preview is built by itself, so the browser dogfood waits for neither the lints nor
   # the Rust tests, and a release pin the web build rejects fails here within minutes.
   web:
-    if: github.event_name == 'pull_request'
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -138,7 +141,7 @@ jobs:
   dogfood:
     name: dogfood (${{ matrix.group }})
     needs: web
-    if: github.event_name == 'pull_request'
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -209,28 +212,28 @@ jobs:
 
   validate-runtime-evidence:
     needs: scope
-    if: github.event_name == 'pull_request' && needs.scope.outputs.validate-runtime-evidence == 'true'
+    if: github.event_name != 'push' && needs.scope.outputs.validate-runtime-evidence == 'true'
     uses: ./.github/workflows/runtime-evidence.yml
     permissions:
       contents: read
 
   validate-foundation-audit:
     needs: scope
-    if: github.event_name == 'pull_request' && needs.scope.outputs.validate-foundation-audit == 'true'
+    if: github.event_name != 'push' && needs.scope.outputs.validate-foundation-audit == 'true'
     uses: ./.github/workflows/foundation-audit.yml
     permissions:
       contents: read
 
   validate-assets:
     needs: scope
-    if: github.event_name == 'pull_request' && needs.scope.outputs.validate-assets == 'true'
+    if: github.event_name != 'push' && needs.scope.outputs.validate-assets == 'true'
     uses: ./.github/workflows/assets.yml
     permissions:
       contents: read
 
   merge-ready:
-    name: ${{ github.event_name == 'pull_request' && 'merge-ready' || 'validation-summary' }}
-    if: ${{ always() && github.event_name == 'pull_request' }}
+    name: ${{ github.event_name != 'push' && 'merge-ready' || 'validation-summary' }}
+    if: ${{ always() && github.event_name != 'push' }}
     needs: ["scope", "verify", "web", "dogfood", "validate-runtime-evidence", "validate-foundation-audit", "validate-assets"]
     runs-on: ubuntu-latest
     steps:
