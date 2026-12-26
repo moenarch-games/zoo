@@ -1037,6 +1037,17 @@ fn fences_from_content(value: &mut Value) {
             .unwrap()
             .insert("fence".to_owned(), wooden.clone());
     }
+    // Species added to the built-in catalog later (#138 tigers) were never in the document.
+    let saved: Vec<Value> = value["content"]["species"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|species| species["key"].clone())
+        .collect();
+    built_in["species"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|species| saved.contains(&species["key"]));
     value["content"] = built_in;
     value["content"]["schema_version"] = 3.into();
 }

@@ -400,6 +400,7 @@ const HABITAT_GROUND: Record<SpeciesKey, Hex> = {
   giraffe: "#d3b06f",
   elephant: "#c9a46e",
   penguin: "#dfeaf0",
+  tiger: "#8fae5c",
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1854,7 +1855,11 @@ function legs(
   )
 }
 
-const ANIMAL_SHADOW_SIZE: Partial<Record<SpeciesKey, number>> = { elephant: 0.4, giraffe: 0.3 }
+const ANIMAL_SHADOW_SIZE: Partial<Record<SpeciesKey, number>> = {
+  elephant: 0.4,
+  giraffe: 0.3,
+  tiger: 0.32,
+}
 const ANIMAL_PICK_HEIGHT: Partial<Record<SpeciesKey, number>> = { giraffe: 0.7, elephant: 0.45 }
 
 function animalFigure(m: Figure, species: SpeciesKey, stride: number): RendererSceneNode[] {
@@ -1922,6 +1927,22 @@ function animalFigure(m: Figure, species: SpeciesKey, stride: number): RendererS
         m.sphere("head", [0, 0.31, 0.01], 0.055, "#26282c"),
         m.box("beak", [0, 0.31, 0.07], [0.025, 0.02, 0.04], "#f0a53a"),
         m.box("feet", [0, 0.01, 0.03], [0.1, 0.02, 0.06], "#f0a53a"),
+      ]
+    case "tiger":
+      return [
+        ...legs(m, 0.07, 0.13, 0.16, 0.03, "#d9792b"),
+        m.box("body", [0, 0.24, 0], [0.17, 0.15, 0.4], "#e07f2c"),
+        m.box("belly", [0, 0.17, 0], [0.13, 0.02, 0.3], "#f3e6d0"),
+        ...[-0.14, -0.06, 0.02, 0.1].map((sz, i) =>
+          m.box(`stripe:${i}`, [0, 0.245, sz], [0.175, 0.155, 0.025], "#22201d"),
+        ),
+        m.box("head", [0, 0.3, 0.25], [0.14, 0.12, 0.12], "#e07f2c"),
+        m.box("muzzle", [0, 0.27, 0.32], [0.08, 0.05, 0.04], "#f3e6d0"),
+        m.box("ear-left", [-0.05, 0.37, 0.24], [0.03, 0.03, 0.02], "#22201d"),
+        m.box("ear-right", [0.05, 0.37, 0.24], [0.03, 0.03, 0.02], "#22201d"),
+        m.cylinder("tail", [0, 0.24, -0.27], 0.015, 0.18, "#e07f2c", {
+          rotation: axisQuaternion("x", -0.9 + stride * 0.15),
+        }),
       ]
     default:
       throw new Error(`Unsupported animal presentation: ${species}`)
