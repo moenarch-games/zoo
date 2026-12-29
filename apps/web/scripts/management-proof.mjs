@@ -224,7 +224,7 @@ export async function runManagementAcceptance(context) {
     }
     // Severity has a text label and an icon, not only a colour.
     assert(
-      await evaluate(`[...document.querySelectorAll('${WORKSPACE} .alert-item.critical .alert-severity')].every((badge) => badge.getAttribute('aria-label') === 'Critical' && badge.textContent.trim() !== '')`),
+      await evaluate(`[...document.querySelectorAll('${WORKSPACE} .alert-item.critical .alert-severity')].every((badge) => badge.getAttribute('aria-label') === 'Critical' && badge.querySelector('img[src$="alert.critical.svg"]')?.naturalWidth > 0)`),
       `${label}: severity is shown by colour alone`,
     )
     if (phone) {
