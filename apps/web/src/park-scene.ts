@@ -26,7 +26,7 @@ import { STAGE_SIZE, stageArt } from "./life-stage"
 import { OVERLAY_COLORS } from "./overlay-colors"
 import type { KitPiece, SceneryKit } from "./scenery-kit"
 import { SCENERY_PIECES, type SceneryPiece } from "./scenery-manifest"
-import type { TerrainMaterial } from "./terrain-manifest"
+import type { GroundSurface } from "./terrain-manifest"
 import { NO_ZONE_COLOR, zoneColor } from "./zone-colors"
 
 // Zoo scene composition: maps authoritative zoo-core state onto shared 3d-lab renderer nodes.
@@ -99,6 +99,8 @@ export type SceneFrameInput = {
    */
   animalHeights: ReadonlyMap<string, number> | null
   kit: SceneryKit
+  /** The yaw (about +y, 0 facing +z) that looks at the camera, for marks that must be readable. */
+  cameraYaw: number
 }
 
 /** The uniform park scale of the `zoo-animals` characters (metres → park units). */
@@ -312,11 +314,13 @@ const GRASS_A: Hex = "#7fbb5a"
 const GRASS_B: Hex = "#78b456"
 const OUTER_GRASS: Hex = "#6aa650"
 const SOIL: Hex = "#8a6a45"
-const PATH: Hex = "#dcc59a"
+const PATH: Hex = "#e3cfa6"
 const STAFF_PATH: Hex = "#9a9d93"
-const PATH_EDGE: Hex = "#c2a979"
-const ENTRANCE_PLAZA: Hex = "#d4b98a"
-const WATER: Hex = "#4f8fb8"
+const PAD: Hex = "#d3bd92"
+const ENTRANCE_PLAZA: Hex = "#dcc194"
+const KERB: Hex = "#efe4c8"
+const STAFF_KERB: Hex = "#80847c"
+const WATER: Hex = "#4fa3cf"
 
 const HABITAT_GROUND: Record<SpeciesKey, Hex> = {
   empty: "#a58f62",
@@ -338,8 +342,8 @@ const ELEVATION_STEP = 0.2
 const SURFACE_COLOR: Record<Surface, Hex> = {
   grass: "#7aa75a",
   sand: "#dcc48c",
-  shallow_water: "#79c0d8",
-  deep_water: "#3c7fae",
+  shallow_water: "#79c6dc",
+  deep_water: "#3a86bb",
 }
 
 type Cell = { surface: Surface; height: number }
@@ -359,7 +363,7 @@ function environmentCells(snapshot: Snapshot): Map<string, Cell> {
 
 function surfaceColor(surface: Surface, x: number, y: number): Hex {
   const base = SURFACE_COLOR[surface]
-  return hash(x, y, 13) > 0.5 ? base : shade(base, -0.04)
+  return surface !== "sand" || hash(x, y, 13) > 0.5 ? base : shade(base, -0.04)
 }
 
 /** How high an actor or object stands on a tile: raised land lifts it, water lowers it. */
@@ -408,7 +412,7 @@ function tileColor(tile: Tile, habitatSpecies: Map<number, SpeciesKey | null>): 
     case "entrance":
       return ENTRANCE_PLAZA
     case "concession":
-      return PATH_EDGE
+      return PAD
     case "habitat": {
       const species =
         tile.habitat_id === null ? null : (habitatSpecies.get(tile.habitat_id) ?? null)
@@ -419,14 +423,14 @@ function tileColor(tile: Tile, habitatSpecies: Map<number, SpeciesKey | null>): 
       return hash(tile.x, tile.y, 7) > 0.5 ? base : shade(base, -0.04)
     }
     case "water":
-      return hash(tile.x, tile.y, 11) > 0.5 ? WATER : shade(WATER, 0.05)
+      return WATER
     case "grass":
       return (tile.x + tile.y) % 2 === 0 ? GRASS_A : GRASS_B
   }
 }
 
-/** One tile's ground box, and the ground material it wears when it is textured (#205). */
-type GroundTile = { height: number; top: number; color: Hex; material: TerrainMaterial | null }
+/** One tile's ground box, and the surface it wears (#205). */
+type GroundTile = { height: number; top: number; color: Hex; material: GroundSurface }
 
 /** Where ground boxes stand; the plateau's soil hides everything below. */
 const GROUND_BASE = -0.06
@@ -447,16 +451,24 @@ function groundTiles(snapshot: Snapshot): (tile: Tile) => GroundTile {
       height = 0.045
     }
     let color = tileColor(tile, habitatSpecies)
-    let material: TerrainMaterial | null = null
-    if (tile.kind === "habitat") {
+    let material: GroundSurface = "lawn"
+    if (tile.kind === "path") {
+      material = tile.access === "staff" ? "service" : "paving"
+    } else if (raised) {
+      material = "plaza"
+    } else if (sunken) {
+      material = "water"
+    } else if (tile.kind === "habitat") {
       // Habitat terrain (#97) is exactly zoo-core's cells: surface colour and height steps. A
       // missing cell is level grass.
       const cell = cells.get(cellKey(tile.x, tile.y)) ?? { surface: "grass", height: 0 }
       color = cell.surface === "grass" ? color : surfaceColor(cell.surface, tile.x, tile.y)
       if (cell.surface === "shallow_water") {
         height = 0.04
+        material = "water"
       } else if (cell.surface === "deep_water") {
         height = 0.02
+        material = "water"
       } else {
         height = 0.06 + cell.height * ELEVATION_STEP
         material = cell.surface
@@ -468,37 +480,69 @@ function groundTiles(snapshot: Snapshot): (tile: Tile) => GroundTile {
 
 /** One textured ground face: corners counter-clockwise seen from outside, in park units. */
 export type TerrainQuad = {
-  material: TerrainMaterial
+  material: GroundSurface
   color: Hex
   normal: Vec3
   corners: [Vec3, Vec3, Vec3, Vec3]
+  /** Water only: which of its north, east, south and west edges are land (1) or water (0). */
+  banks?: [number, number, number, number]
+}
+
+/** All the ground depends on, short enough to compare on every snapshot. */
+export function groundKey(snapshot: Snapshot): string {
+  const tiles = snapshot.tiles
+    .map((tile) => (tile.kind === "path" ? (tile.access ?? "") : tile.kind)[0])
+    .join("")
+  const habitats = snapshot.habitats.map(({ id, species, environment, tiles: own }) => [
+    id,
+    species[0],
+    environment.terrain,
+    own.length,
+  ])
+  return `${sceneryKey(snapshot)}:${tiles}:${JSON.stringify(habitats)}`
+}
+
+/** A level face over [x, x + width] × [z, z + depth]. */
+function levelQuad(
+  material: GroundSurface,
+  color: Hex,
+  top: number,
+  { x, z, width = 1, depth = 1 }: { x: number; z: number; width?: number; depth?: number },
+): TerrainQuad {
+  return {
+    material,
+    color,
+    normal: [0, 1, 0],
+    corners: [
+      [x, top, z + depth],
+      [x + width, top, z + depth],
+      [x + width, top, z],
+      [x, top, z],
+    ],
+  }
 }
 
 /**
- * The textured faces of the habitats' land (#205): grass and sand tops where zoo-core's cells say
- * so, and bare earth on every side that stands above its neighbour. Water stays flat color.
+ * Every face of the ground (#205): the top of each tile in the surface zoo-core's tile and terrain
+ * cell call for, bare earth on every side that stands above its neighbour, the meadow around the
+ * park and the road to its gate.
  */
-export function habitatTerrainQuads(snapshot: Snapshot): TerrainQuad[] {
+export function groundQuads(snapshot: Snapshot): TerrainQuad[] {
   snapshot = presentationSnapshot(snapshot)
   const ground = groundTiles(snapshot)
   const quads: TerrainQuad[] = []
   for (const tile of snapshot.tiles) {
     const { material, color, top } = ground(tile)
-    if (!material) {
-      continue
-    }
     const { x, y } = tile
-    quads.push({
-      material,
-      color,
-      normal: [0, 1, 0],
-      corners: [
-        [x, top, y + 1],
-        [x + 1, top, y + 1],
-        [x + 1, top, y],
-        [x, top, y],
-      ],
-    })
+    const face = levelQuad(material, color, top, { x, z: y })
+    if (material === "water") {
+      const land = (dx: number, dy: number) => {
+        const neighbour = tileAt(snapshot, x + dx, y + dy)
+        return neighbour && ground(neighbour).material === "water" ? 0 : 1
+      }
+      face.banks = [land(0, -1), land(1, 0), land(0, 1), land(-1, 0)]
+    }
+    quads.push(face)
     for (const [side, dx, dy] of PARK_SIDES) {
       const neighbour = tileAt(snapshot, x + dx, y + dy)
       const bottom = neighbour ? ground(neighbour).top : GROUND_BASE
@@ -519,7 +563,90 @@ export function habitatTerrainQuads(snapshot: Snapshot): TerrainQuad[] {
       })
     }
   }
+  // The meadow lies a little below the park, so the park's edge of soil shows.
+  const reach = Math.max(snapshot.width, snapshot.height) * 3.5
+  quads.push(
+    levelQuad("meadow", OUTER_GRASS, GROUND_BASE, {
+      x: snapshot.width / 2 - reach,
+      z: snapshot.height / 2 - reach,
+      width: reach * 2,
+      depth: reach * 2,
+    }),
+  )
+  for (const { x, z, along } of approach(snapshot)) {
+    const half = along === "x" ? { width: 1, depth: ROAD } : { width: ROAD, depth: 1 }
+    quads.push(
+      levelQuad("paving", PATH, GROUND_BASE + 0.03, {
+        x: x - half.width / 2,
+        z: z - half.depth / 2,
+        ...half,
+      }),
+    )
+  }
   return quads
+}
+
+/** How wide the road to the gate is. */
+const ROAD = 1.4
+
+/** The middle of every metre of the road that leads from the gate out into the world. */
+function approach(snapshot: Snapshot) {
+  const side = entranceSide(snapshot)
+  const outward = sideNormal(side)
+  const along = side === "west" || side === "east" ? ("x" as const) : ("z" as const)
+  const length = Math.ceil(Math.max(snapshot.width, snapshot.height) * 1.8)
+  return Array.from({ length }, (_, index) => ({
+    x: snapshot.entrance.x + 0.5 + outward.x * (index + 1),
+    z: snapshot.entrance.y + 0.5 + outward.z * (index + 1),
+    along,
+  }))
+}
+
+const isPaved = (tile: Tile | undefined) =>
+  tile !== undefined &&
+  (tile.kind === "path" || tile.kind === "entrance" || tile.kind === "concession")
+
+const KERB_WIDTH = 0.07
+
+/** Kerb stones along every edge where paving meets anything else. */
+function kerbNodes(snapshot: Snapshot): RendererSceneNode[] {
+  const nodes: RendererSceneNode[] = []
+  const side = entranceSide(snapshot)
+  for (const tile of snapshot.tiles) {
+    if (!isPaved(tile)) {
+      continue
+    }
+    const staff = tile.access === "staff"
+    for (const [edge, dx, dy] of PARK_SIDES) {
+      const neighbour = tileAt(snapshot, tile.x + dx, tile.y + dy)
+      if (isPaved(neighbour) || (tile.kind === "entrance" && edge === side)) {
+        continue
+      }
+      const inset = 0.5 - KERB_WIDTH / 2
+      nodes.push(
+        node(
+          `kerb:${tile.x}:${tile.y}:${edge}`,
+          [tile.x + 0.5 + dx * inset, 0.022, tile.y + 0.5 + dy * inset],
+          boxGeometry(dx === 0 ? [1, 0.05, KERB_WIDTH] : [KERB_WIDTH, 0.05, 1]),
+          staff ? STAFF_KERB : KERB,
+        ),
+      )
+    }
+  }
+  for (const [index, { x, z, along }] of approach(snapshot).entries()) {
+    for (const sign of [-1, 1]) {
+      const off = (sign * (ROAD - KERB_WIDTH)) / 2
+      nodes.push(
+        node(
+          `kerb:approach:${index}:${sign}`,
+          along === "x" ? [x, -0.025, z + off] : [x + off, -0.025, z],
+          boxGeometry(along === "x" ? [1, 0.05, KERB_WIDTH] : [KERB_WIDTH, 0.05, 1]),
+          KERB,
+        ),
+      )
+    }
+  }
+  return nodes
 }
 
 /** Each tile side's edge from left to right, seen from outside the tile. */
@@ -546,14 +673,11 @@ const SIDE_EDGES: Record<
 }
 
 function terrainNodes(snapshot: Snapshot): RendererSceneNode[] {
-  const nodes: RendererSceneNode[] = []
-  const span = Math.max(snapshot.width, snapshot.height)
+  const nodes: RendererSceneNode[] = kerbNodes(snapshot)
   const cx = snapshot.width / 2
   const cz = snapshot.height / 2
 
-  // Surrounding meadow sits slightly below the park plateau; the plateau's soil edge is visible.
   nodes.push(
-    node("world:meadow", [cx, -0.16, cz], boxGeometry([span * 7, 0.2, span * 7]), OUTER_GRASS),
     node(
       "world:plateau",
       // Its top stays below the lowest ground, deep habitat water, so the soil never covers it.
@@ -565,33 +689,16 @@ function terrainNodes(snapshot: Snapshot): RendererSceneNode[] {
 
   const ground = groundTiles(snapshot)
   for (const tile of snapshot.tiles) {
-    const { height, top, color, material } = ground(tile)
+    const { height, top, color } = ground(tile)
+    // park-terrain.ts draws the ground; these boxes stay in the scene as undrawn records of
+    // zoo-core's layout.
     const box = node(
       `tile:${tile.x}:${tile.y}`,
       [tile.x + 0.5, top - height / 2, tile.y + 0.5],
       boxGeometry([1, height, 1]),
       color,
     )
-    // The textured habitat ground (#205) draws these tiles; their boxes stay in the scene as
-    // undrawn records of zoo-core's layout.
-    nodes.push(material ? { ...box, visible: false } : box)
-  }
-
-  // Approach road leading from the gate out into the world.
-  const side = entranceSide(snapshot)
-  const outward = sideNormal(side)
-  const along = side === "west" || side === "east" ? "x" : "z"
-  for (let step = 1; step <= Math.ceil(span * 1.8); step += 1) {
-    const x = snapshot.entrance.x + 0.5 + outward.x * step
-    const z = snapshot.entrance.y + 0.5 + outward.z * step
-    nodes.push(
-      node(
-        `world:approach:${step}`,
-        [x, -0.045, z],
-        boxGeometry(along === "x" ? [1, 0.03, 1.4] : [1.4, 0.03, 1]),
-        step % 2 === 0 ? PATH : shade(PATH, -0.03),
-      ),
-    )
+    nodes.push({ ...box, visible: false })
   }
   return nodes
 }
@@ -1922,7 +2029,7 @@ function maintenanceNodes(snapshot: Snapshot, input: SceneFrameInput): RendererS
     const m = model(
       `maintenance:${task.id}`,
       { x: task.x + 0.5, z: task.y + 0.5 },
-      input.timeSeconds * 1.2,
+      input.cameraYaw + (input.animate ? Math.sin(input.timeSeconds * 1.3 + task.id) * 0.6 : 0),
       1.62 + bob,
     )
     const badge = task.assigned_mechanic_id === null ? "marker-waiting" : "marker-assigned"

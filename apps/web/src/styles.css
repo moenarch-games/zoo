@@ -97,6 +97,24 @@ button:focus-visible {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%);
 }
 
+.stat:has(.hud-icon) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: center;
+  column-gap: 8px;
+  padding: 4px 11px 4px 8px;
+}
+
+.stat .hud-icon {
+  grid-row: 1 / 3;
+  align-self: center;
+}
+
+.hud-icon {
+  display: block;
+  flex: none;
+}
+
 .stat span {
   color: #b9d8cd;
   font-size: 10px;
@@ -1911,6 +1929,13 @@ dd {
   background: #eee8c7;
   color: #25352d;
   cursor: pointer;
+}
+
+.design-brushes [role="group"] button,
+.decorate-pieces button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .design-brushes button.active,

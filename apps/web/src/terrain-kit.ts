@@ -6,10 +6,12 @@ import {
 import { Mesh, MeshStandardMaterial } from "three"
 
 import { loadStagedGltfBundle, type StagedGltfBundle } from "./gltf-bundle"
+import { PATTERN_SURFACES, patternMaterial, variedGrass, type GroundClock } from "./ground-surfaces"
 import {
   loadTerrainManifest,
   TERRAIN_MATERIALS,
   terrainUrl,
+  type GroundSurface,
   type TerrainManifest,
   type TerrainMaterial,
 } from "./terrain-manifest"
@@ -20,9 +22,13 @@ import {
 
 /** How much of the texture's own light and dark shows; the rest is the flat palette color. */
 const DETAIL: Record<TerrainMaterial, number> = { grass: 0.45, sand: 0.9, dirt: 0.9 }
+const LAWN_DETAIL = 0.2
+const MEADOW_DETAIL = 0.4
 
 export type TerrainKit = {
-  materials: Record<TerrainMaterial, MeshStandardMaterial>
+  materials: Record<GroundSurface, MeshStandardMaterial>
+  /** The clock the water moves by, in seconds. */
+  clock: GroundClock
   dispose(): void
 }
 
@@ -47,7 +53,11 @@ export function loadTerrainBundle(): Promise<Staged> {
  * average (its smallest mip), so the vertex color stays the average ground color, whatever the
  * habitat's tint, and the texture only adds its detail.
  */
-function paletteMaterial(item: ImportedItemAsset, name: TerrainMaterial): MeshStandardMaterial {
+function paletteMaterial(
+  item: ImportedItemAsset,
+  name: TerrainMaterial,
+  strength = DETAIL[name],
+): MeshStandardMaterial {
   const instance = item.createInstance()
   let source: MeshStandardMaterial | null = null
   instance.root.traverse((object) => {
@@ -65,7 +75,7 @@ function paletteMaterial(item: ImportedItemAsset, name: TerrainMaterial): MeshSt
   // The ground meshes carry no tangents; glTF normal maps then need the V axis flipped, as
   // three.js' own GLTFLoader does for such meshes.
   material.normalScale.y *= -1
-  const detail = DETAIL[name].toFixed(2)
+  const detail = strength.toFixed(2)
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <map_fragment>",
@@ -84,7 +94,8 @@ export async function loadTerrainKit(
 ): Promise<TerrainKit> {
   const { manifest, bundle } = await loadTerrainBundle()
   const items: ImportedItemAsset[] = []
-  const materials = {} as Record<TerrainMaterial, MeshStandardMaterial>
+  const materials = {} as Record<GroundSurface, MeshStandardMaterial>
+  const clock: GroundClock = { value: 0 }
   const dispose = () => {
     for (const material of Object.values(materials)) {
       material.dispose()
@@ -105,10 +116,23 @@ export async function loadTerrainKit(
         throw new Error(`procedural-materials: ${name} adapted as ${item.resourceKey}`)
       }
       materials[name] = paletteMaterial(item, name)
+      if (name === "grass") {
+        materials.lawn = variedGrass(paletteMaterial(item, name, LAWN_DETAIL), "zoo-lawn", {
+          strength: 0.16,
+          flowers: false,
+        })
+        materials.meadow = variedGrass(paletteMaterial(item, name, MEADOW_DETAIL), "zoo-meadow", {
+          strength: 0.34,
+          flowers: true,
+        })
+      }
+    }
+    for (const name of PATTERN_SURFACES) {
+      materials[name] = patternMaterial(name, clock)
     }
   } catch (error) {
     dispose()
     throw error
   }
-  return { materials, dispose }
+  return { materials, clock, dispose }
 }

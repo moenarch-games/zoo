@@ -806,4 +806,20 @@ async function stagePeople() {
   )
 }
 
+/** Stages the HUD's icons, which HudIcon.tsx names, as the SVG files of the pinned release. */
+async function stageIcons() {
+  const pin = await readJson<FilesPin & { icons: string[] }>(
+    path.join(root, "assets/icons/zoo-hud.pin.json"),
+  )
+  const file = await pinnedFiles(pin)
+  const out = path.join(root, `apps/web/public/${pin.release}`)
+  await rm(out, { recursive: true, force: true })
+  await mkdir(out, { recursive: true })
+  await Promise.all(
+    pin.icons.map(async (id) => writeFile(path.join(out, `${id}.svg`), await file(`${id}.svg`))),
+  )
+  console.log(`Staged ${pin.icons.length} icons from ${pin.filesUrl.split("/").at(-2)}`)
+}
+
 await stagePeople()
+await stageIcons()

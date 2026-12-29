@@ -72,6 +72,7 @@ import type {
 } from "./game-types"
 import { GuestVisit } from "./GuestVisit"
 import { HabitatDesignPanel, type HabitatBrush } from "./HabitatDesignPanel"
+import { HudIcon } from "./HudIcon"
 import {
   LandPanel,
   parcelAt,
@@ -162,23 +163,6 @@ function clock(minutes: number) {
   return `${hours.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}`
 }
 
-function speciesGlyph(species: SpeciesKey) {
-  switch (species) {
-    case "flamingo":
-      return "🦩"
-    case "zebra":
-      return "🦓"
-    case "giraffe":
-      return "🦒"
-    case "elephant":
-      return "🐘"
-    case "penguin":
-      return "🐧"
-    case "capybara":
-      return "C"
-  }
-}
-
 /** A habitat's resident species, in arrival order (#108), or "Empty habitat". */
 function habitatSpeciesLabel(habitat: Habitat, catalog: SpeciesOffer[]) {
   if (habitat.species.length === 0) {
@@ -213,17 +197,17 @@ function guestStateLabel(state: Guest["state"]) {
   }
 }
 
-/** Build-tool glyphs for the facility services the park can build (#101, #113). */
-const FACILITY_ICONS: Partial<Record<FacilityOffer["service"], string>> = {
-  food: "▰",
-  drink: "▥",
-  toilet: "WC",
-  bench: "⑃",
-  bin: "♻",
-  water_pump: "≋",
-  climate_plant: "❄",
-  sign: "ℹ",
-}
+/** The facility services the park can build (#101, #113), in the toolbar's order of the catalog. */
+const BUILDABLE_SERVICES: ReadonlySet<FacilityOffer["service"]> = new Set([
+  "food",
+  "drink",
+  "toilet",
+  "bench",
+  "bin",
+  "water_pump",
+  "climate_plant",
+  "sign",
+])
 
 /** The facility an alert's build fix places. */
 const BUILD_ACTION_SERVICE = {
@@ -2855,14 +2839,17 @@ export default function App() {
           </small>
         </div>
         <div className="stat">
+          <HudIcon id="stat.cash" size={26} />
           <span>Cash</span>
           <strong>{money(snapshot.cash_cents)}</strong>
         </div>
         <div className="stat">
+          <HudIcon id="stat.guests" size={26} />
           <span>Guests</span>
           <strong>{snapshot.guest_count}</strong>
         </div>
         <div className="stat">
+          <HudIcon id="stat.rating" size={26} />
           <span>Rating</span>
           <strong>{snapshot.rating}/999</strong>
         </div>
@@ -4107,7 +4094,6 @@ export default function App() {
                   count={adoptCount}
                   onCount={setAdoptCount}
                   onAdopt={adopt}
-                  glyph={speciesGlyph}
                   market={snapshot.market}
                   onReserve={reserveAnimals}
                   onCancelReservation={cancelReservation}
@@ -4441,41 +4427,41 @@ export default function App() {
         <nav className="toolbar bevel" aria-label="Build tools">
           <ToolButton
             active={tool === "select"}
-            icon="↖"
+            icon="tool.select"
             label="Inspect"
             onClick={() => setTool("select")}
           />
           <ToolButton
             active={tool === "path"}
-            icon="▦"
+            icon="tool.path"
             label="Path"
             onClick={() => setTool("path")}
           />
           <ToolButton
             active={tool === "habitat"}
-            icon="⌗"
+            icon="tool.habitat"
             label="Draw habitat"
             onClick={() => setTool("habitat")}
           />
           <ToolButton
             active={tool === "zone"}
-            icon="▢"
+            icon="tool.zone"
             label="Zones"
             onClick={() => setTool("zone")}
           />
           <ToolButton
             active={tool === "decorate"}
-            icon="✿"
+            icon="tool.decorate"
             label="Decorate"
             onClick={() => setTool("decorate")}
           />
           {snapshot?.facility_catalog
-            .filter((offer) => offer.service in FACILITY_ICONS)
+            .filter((offer) => BUILDABLE_SERVICES.has(offer.service))
             .map((offer) => (
               <ToolButton
                 key={offer.key}
                 active={tool === `facility:${offer.key}`}
-                icon={FACILITY_ICONS[offer.service] ?? "▥"}
+                icon={`facility.${offer.service}`}
                 label={`${offer.label} · ${money(offer.build_cost_cents)}`}
                 onClick={() => setTool(`facility:${offer.key}`)}
               />
@@ -4483,26 +4469,26 @@ export default function App() {
           {snapshot.land.parcels.length > 0 && (
             <ToolButton
               active={tool === "land"}
-              icon="⛳"
+              icon="tool.land"
               label="Land"
               onClick={() => setTool("land")}
             />
           )}
           <ToolButton
             active={tool === "bulldoze"}
-            icon="⌫"
+            icon="tool.bulldoze"
             label="Demolish"
             onClick={() => setTool("bulldoze")}
           />
           <HistoryButton
-            icon="↶"
+            icon="tool.undo"
             label="Undo"
             shortcut="Ctrl+Z"
             step={snapshot.construction.undo}
             onClick={undoConstruction}
           />
           <HistoryButton
-            icon="↷"
+            icon="tool.redo"
             label="Redo"
             shortcut="Ctrl+Shift+Z"
             step={snapshot.construction.redo}
@@ -4816,7 +4802,9 @@ function ToolButton({
 }) {
   return (
     <button className={`tool ${active ? "active" : ""}`} onClick={onClick}>
-      <span>{icon}</span>
+      <span>
+        <HudIcon id={icon} />
+      </span>
       <small>{label}</small>
     </button>
   )
@@ -4849,7 +4837,9 @@ function HistoryButton({
       title={title}
       aria-label={label}
     >
-      <span>{icon}</span>
+      <span>
+        <HudIcon id={icon} />
+      </span>
       <small>{label}</small>
     </button>
   )

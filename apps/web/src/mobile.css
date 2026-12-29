@@ -479,3 +479,20 @@
     min-height: 44px;
   }
 }
+
+@media (max-width: 640px) {
+  /* The words and numbers need the room more than their pictures do. */
+  .stat .hud-icon {
+    display: none;
+  }
+
+  .stat:has(.hud-icon) {
+    display: flex;
+    padding: 4px 8px;
+  }
+
+  .tool .hud-icon {
+    width: 28px;
+    height: 28px;
+  }
+}

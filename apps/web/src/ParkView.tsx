@@ -27,7 +27,8 @@ import {
   effectSources,
   entranceSide,
   facingNearestPath,
-  habitatTerrainQuads,
+  groundKey,
+  groundQuads,
   presentationSnapshot,
   sceneryKey,
   type EffectSources,
@@ -536,7 +537,7 @@ export default function ParkView(props: Props) {
               (staticNodes = buildStaticNodes(current.snapshot, current.overlay, kit)),
               String(staticGeneration),
             )
-            terrain?.update(habitatTerrainQuads(current.snapshot))
+            terrain?.update(groundKey(current.snapshot), () => groundQuads(current.snapshot))
             sources = effectSources(current.snapshot)
             const key = sceneryKey(current.snapshot)
             if (scenery?.key !== key) {
@@ -548,11 +549,14 @@ export default function ParkView(props: Props) {
             perf.record("staticScene", performance.now() - startedStatic)
           }
           observeMinutes(minuteClock, current.snapshot.minute_of_day, animate ? elapsed : 0)
+          terrain?.advance(animate && !reducedMotion.matches ? dt : 0)
           perf.measure("people", () => updatePeople(current, animate ? dt : 0))
           const pieces = kit
+          const { eye, target } = camera
           const frame = perf.measure("actorFrame", () =>
             buildActorFrame({
               kit: pieces,
+              cameraYaw: Math.atan2(eye[0] - target[0], eye[2] - target[2]),
               snapshot: current.snapshot,
               overlay: current.overlay,
               timeSeconds: now / 1000,

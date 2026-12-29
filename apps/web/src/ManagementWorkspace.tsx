@@ -17,6 +17,7 @@ import type {
   Snapshot,
 } from "./game-types"
 import { EXIT_REASON_LABELS, EXIT_REASONS } from "./GuestVisit"
+import { HudIcon } from "./HudIcon"
 import { OVERLAY_COLORS } from "./overlay-colors"
 
 export type WorkspaceTab =
@@ -85,10 +86,10 @@ export function parkTime(minute: number) {
   return `Day ${day} ${hh}:${mm}`
 }
 
-const SEVERITY: Record<Alert["severity"], { icon: string; label: string }> = {
-  critical: { icon: "▲", label: "Critical" },
-  warning: { icon: "●", label: "Warning" },
-  notice: { icon: "○", label: "Notice" },
+const SEVERITY: Record<Alert["severity"], string> = {
+  critical: "Critical",
+  warning: "Warning",
+  notice: "Notice",
 }
 
 const LEVEL_ICON = { good: "✓", warn: "!", bad: "✕" } as const
@@ -122,13 +123,13 @@ export function AlertList({
         const key = `${alert.code}:${alert.subject.kind}:${"id" in alert.subject ? alert.subject.id : ""}`
         return (
           <li key={key} className={`alert-item ${alert.severity}`} data-code={alert.code}>
-            <span className="alert-severity" aria-label={severity.label} title={severity.label}>
-              {severity.icon}
+            <span className="alert-severity" aria-label={severity} title={severity}>
+              <HudIcon id={`alert.${alert.severity}`} size={24} />
             </span>
             <div className="alert-body">
               <p>{alert.message}</p>
               <small>
-                {severity.label} · since {parkTime(alert.first_minute)}
+                {severity} · since {parkTime(alert.first_minute)}
               </small>
               <div className="alert-actions">
                 <button onClick={() => onJump(alert.subject, alert.focus)}>Show</button>
