@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "release": "animal-animations",
+  "tarSha256": "01edb1c8e6c138508cb2a5875eda9869e62d34d513a5de28f82f93a8ea00f89c",
+  "manifestSha256": "58560e65f3a38c900655a7c34d1a6ea115f740685720bc74afeb580946a39fce",
+  "assetToolingCommit": "e43a6c28180fcfef9113d12e0aa42a67c4b802a5",
+  "pieces": {
+    "zebra": {
+      "key": "zoo.animal.zebra",
+      "variant": "gaits",
+      "sceneSha256": "c0463949f4d7e5dc2a0c0d1889b97b0e3e4eae8110fceff96e0af776c9ad971c",
+      "height": 1.65,
+      "paces": {
+        "gallop": 4.5447,
+        "trot": 1.9475,
+        "walk": 0.7219
+      }
+    },
+    "capybara": {
+      "key": "zoo.animal.capybara",
+      "variant": "gaits",
+      "sceneSha256": "61a9ea3b013eff3d7dec0debde917a365a8aa62c01b6d9c9727c8c8c2e716193",
+      "height": 0.785,
+      "paces": {
+        "gallop": 2.9215,
+        "trot": 1.2988,
+        "walk": 0.487
+      }
+    }
+  }
+}

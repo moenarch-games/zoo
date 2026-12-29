@@ -549,8 +549,10 @@ export default function ParkView(props: Props) {
           }
           observeMinutes(minuteClock, current.snapshot.minute_of_day, animate ? elapsed : 0)
           perf.measure("people", () => updatePeople(current, animate ? dt : 0))
+          const pieces = kit
           const frame = perf.measure("actorFrame", () =>
             buildActorFrame({
+              kit: pieces,
               snapshot: current.snapshot,
               overlay: current.overlay,
               timeSeconds: now / 1000,

@@ -172,8 +172,8 @@ export async function runHabitatDesignAcceptance(context) {
   assert(objects.length === 2, "#97: the furnishing list does not show both objects", objects)
   const boulderId = Number(objects.find((text) => text.startsWith("Play boulder")).match(/#(\d+)/)[1])
   const shelterId = Number(objects.find((text) => text.startsWith("Basic shelter")).match(/#(\d+)/)[1])
-  await waitFor("the shelter in the scene", `window.__zooParkView.staticNode("habitat:1:object:${shelterId}:roof") !== null`)
-  await waitFor("the play boulder in the scene", `window.__zooParkView.staticNode("habitat:1:object:${boulderId}:boulder") !== null`)
+  await waitFor("the shelter in the scene", `window.__zooParkView.staticNodeCount("habitat:1:object:${shelterId}:piece/shelter") > 0`)
+  await waitFor("the play boulder in the scene", `window.__zooParkView.staticNodeCount("habitat:1:object:${boulderId}:piece/play-boulder") > 0`)
   await screenshot("test-results/habitat-design-desktop.png")
 
   // --- A bad edit is refused whole -----------------------------------------------------------
@@ -193,7 +193,7 @@ export async function runHabitatDesignAcceptance(context) {
   assert(await clickButton(`Remove Play boulder #${boulderId}`), "#97: remove control missing")
   await expectMessage(`Play boulder #${boulderId} removed`)
   await waitFor("enrichment to become unmet", `document.querySelector('.welfare-parts li[data-part="enrichment"]')?.classList.contains('unmet') ?? false`)
-  await waitFor("the removed boulder to leave the scene", `window.__zooParkView.staticNode("habitat:1:object:${boulderId}:boulder") === null`)
+  await waitFor("the removed boulder to leave the scene", `window.__zooParkView.staticNodeCount("habitat:1:object:${boulderId}:") === 0`)
   await brush("object:play_boulder")
   await tap(4, 7)
   await expectMessage("Place Play boulder at 4,7")

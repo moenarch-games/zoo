@@ -24,7 +24,9 @@
     "janitor-man",
     "janitor-woman",
     "mechanic-woman",
-    "mechanic-man"
+    "mechanic-man",
+    "vendor-woman",
+    "vendor-man"
   ],
   "levels": ["lod1", "lod2"],
   "families": ["everyday", "work"],

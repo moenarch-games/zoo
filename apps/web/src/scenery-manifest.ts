@@ -1,4 +1,5 @@
-// Provenance of the asset-tooling scenery staged by scripts/stage-asset-releases.ts (#59 S2).
+// Provenance of the asset-tooling scenery and buildings staged by scripts/stage-asset-releases.ts
+// (#59 S2).
 
 export const SCENERY_PIECES = [
   "tree-round",
@@ -44,7 +45,35 @@ export const SCENERY_PIECES = [
 ] as const
 export type SceneryPiece = (typeof SCENERY_PIECES)[number]
 
-export type SceneryManifest = {
+/** The `zoo-buildings` pieces: what the park is run with, and what stands in a habitat. */
+export const BUILDING_PIECES = [
+  "gate-entrance",
+  "booth-ticket",
+  "depot-care",
+  "crate-feed",
+  "stall-food",
+  "stall-drink",
+  "toilets-park",
+  "board-closed",
+  "plant-water",
+  "plant-climate",
+  "sign-repair",
+  "marker-waiting",
+  "marker-assigned",
+  "litter-peel",
+  "litter-cup",
+  "litter-can",
+  "shelter-basic",
+  "shelter-large",
+  "play-logs",
+  "play-boulder",
+  "trough-full",
+  "trough-low",
+  "bench-family",
+] as const
+export type BuildingPiece = (typeof BUILDING_PIECES)[number]
+
+export type PieceManifest<Piece extends string> = {
   schemaVersion: 1
   release: string
   tarSha256: string
@@ -54,30 +83,46 @@ export type SceneryManifest = {
   recipe: { script: string; sha256: string; blenderVersion: string }
   provenance: string
   pieces: Record<
-    SceneryPiece,
+    Piece,
     { key: string; variant: string; file: string; sha256: string; byteLength: number }
   >
 }
 
-export const sceneryUrl = (file: string) => new URL(`zoo-scenery/${file}`, document.baseURI)
+export type SceneryManifest = PieceManifest<SceneryPiece>
+export type BuildingsManifest = PieceManifest<BuildingPiece>
 
-let pending: Promise<SceneryManifest> | null = null
+export const pieceUrl = (release: string, file: string) =>
+  new URL(`${release}/${file}`, document.baseURI)
 
-/** The staged scenery manifest, fetched once per page. Rejects when the build staged none. */
-export function loadSceneryManifest(): Promise<SceneryManifest> {
-  pending ??= (async () => {
-    const response = await fetch(sceneryUrl("scenery.json"))
-    if (!response.ok) {
-      throw new Error(`zoo-scenery/scenery.json: HTTP ${response.status}`)
-    }
-    const manifest = (await response.json()) as SceneryManifest
-    if (manifest.schemaVersion !== 1 || SCENERY_PIECES.some((piece) => !manifest.pieces?.[piece])) {
-      throw new Error("zoo-scenery/scenery.json does not list every scenery piece")
-    }
-    return manifest
-  })()
-  pending.catch(() => {
-    pending = null
-  })
-  return pending
+/** A staged piece manifest, fetched once per page. Rejects when the build staged none. */
+function manifestLoader<Piece extends string>(
+  release: string,
+  file: string,
+  pieces: readonly Piece[],
+) {
+  let pending: Promise<PieceManifest<Piece>> | null = null
+  return () => {
+    pending ??= (async () => {
+      const response = await fetch(pieceUrl(release, file))
+      if (!response.ok) {
+        throw new Error(`${release}/${file}: HTTP ${response.status}`)
+      }
+      const manifest = (await response.json()) as PieceManifest<Piece>
+      if (manifest.schemaVersion !== 1 || pieces.some((piece) => !manifest.pieces?.[piece])) {
+        throw new Error(`${release}/${file} does not list every piece`)
+      }
+      return manifest
+    })()
+    pending.catch(() => {
+      pending = null
+    })
+    return pending
+  }
 }
+
+export const loadSceneryManifest = manifestLoader("zoo-scenery", "scenery.json", SCENERY_PIECES)
+export const loadBuildingsManifest = manifestLoader(
+  "zoo-buildings",
+  "buildings.json",
+  BUILDING_PIECES,
+)

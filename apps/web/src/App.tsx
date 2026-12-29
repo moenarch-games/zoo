@@ -4683,6 +4683,25 @@ function SceneryCredits() {
         in Blender {manifest.recipe.blenderVersion} at asset-tooling{" "}
         <code>{commit.slice(0, 7)}</code>.
       </p>
+      <p>
+        The entrance, stalls, staff buildings, litter and habitat furniture come from its{" "}
+        <a
+          href="https://github.com/moritzbrantner/asset-tooling/releases/tag/zoo-buildings"
+          target="_blank"
+          rel="noreferrer"
+        >
+          zoo-buildings
+        </a>{" "}
+        release, guests and staff from{" "}
+        <a
+          href="https://github.com/moritzbrantner/asset-tooling/releases/tag/toy-people"
+          target="_blank"
+          rel="noreferrer"
+        >
+          toy-people
+        </a>
+        .
+      </p>
       <p>Provenance: {manifest.provenance}.</p>
       <div className="finance-grid">
         <span>Release tar</span>

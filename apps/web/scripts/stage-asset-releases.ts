@@ -1,5 +1,5 @@
 // Stages the pinned asset-tooling releases for the web build (#59 S2, #86, #112, #205, #121):
-// `zoo-scenery` meshes, `zoo-effects` particle flipbooks, the animated `zoo-animals` characters,
+// `zoo-scenery` and `zoo-buildings` meshes, `zoo-effects` particle flipbooks, the animated `zoo-animals` characters,
 // the `procedural-materials` ground materials, the `zoo-sounds` clips and the `zoo-ambience` loops.
 //
 // Per release Zoo pins one immutable `<release>-v<N>` build in assets/<dir>/<release>.pin.json: its
@@ -154,6 +154,7 @@ async function releaseFile(pin: Pin, file: string): Promise<string> {
 
 const releases = [
   { dir: path.join(root, "assets/scenery"), pinFile: "zoo-scenery.pin.json", extension: "glb" },
+  { dir: path.join(root, "assets/scenery"), pinFile: "zoo-buildings.pin.json", extension: "glb" },
   { dir: path.join(root, "assets/effects"), pinFile: "zoo-effects.pin.json", extension: "png" },
   { dir: path.join(root, "assets/animals"), pinFile: "zoo-animals.pin.json", extension: "gltf" },
   {
