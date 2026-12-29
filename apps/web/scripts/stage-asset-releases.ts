@@ -595,3 +595,214 @@ async function stageCharacterBundle(
     `Staged ${Object.keys(pieces).length} ${name} pieces from release ${name} (tar ${pin.tarSha256.slice(0, 12)})`,
   )
 }
+
+/** One release that is taken file by file, pinned by the list of its files' hashes. */
+type FilesPin = { release: string; filesUrl: string; filesSha256: string }
+
+/**
+ * Downloads single files of a pinned `<release>-v<N>` (asset-tooling's README, "Following a release
+ * with Renovate"): its SHA256SUMS is checked against the pin and every file against that list.
+ */
+async function pinnedFiles(pin: FilesPin) {
+  const { release, filesUrl, filesSha256 } = pin
+  const base = filesUrl.slice(0, filesUrl.lastIndexOf("/"))
+  if (!/\/releases\/download\/[a-z0-9-]+-v\d+\/SHA256SUMS$/.test(filesUrl)) {
+    throw new Error(`${release}: filesUrl must name an immutable ${release}-v<N> release`)
+  }
+  const cache = path.join(root, `.artifacts/${release}/${path.basename(base)}`)
+  await mkdir(cache, { recursive: true })
+  const take = async (file: string, wanted: string) => {
+    const cached = path.join(cache, file)
+    if (existsSync(cached)) {
+      const bytes = new Uint8Array(await readFile(cached))
+      if (sha256(bytes) === wanted) {
+        return bytes
+      }
+    }
+    const response = await fetch(`${base}/${file}`)
+    if (!response.ok) {
+      throw new Error(`${release}: GET ${base}/${file} returned HTTP ${response.status}`)
+    }
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    if (sha256(bytes) !== wanted) {
+      throw new Error(`${release}: ${file} is ${sha256(bytes)}, not the pinned ${wanted}`)
+    }
+    await writeFile(cached, bytes)
+    return bytes
+  }
+  const list = new TextDecoder().decode(await take("SHA256SUMS", filesSha256))
+  const sums = new Map(
+    list
+      .trim()
+      .split("\n")
+      .map((line) => {
+        const [hash, name] = line.split(/\s+\*?/)
+        return [name!, hash!] as const
+      }),
+  )
+  return async (file: string) => {
+    const wanted = sums.get(file)
+    if (!wanted) {
+      throw new Error(`${release}: the pinned release has no ${file}`)
+    }
+    return take(file, wanted)
+  }
+}
+
+type PeoplePin = FilesPin & {
+  descriptor: string
+  people: string[]
+  levels: string[]
+  families: string[]
+  clips: string[]
+  items: { file: string; names: string[] }
+}
+type PeopleDescriptor = {
+  schema: string
+  slots: string[]
+  palette: Record<string, string[]>
+  people: {
+    id: string
+    role: string
+    skeleton: string
+    scale?: number
+    walk: string
+    idle: string
+    colours: Record<string, string>
+  }[]
+}
+type ClipCatalogue = {
+  clips: {
+    name: string
+    family: string
+    seconds: number
+    loop: boolean
+    props?: { item: string; socket: string }[]
+    anchors?: { seatHeightMeters?: number }
+    travel?: { metresPerSecond: number }
+  }[]
+}
+type Sockets = {
+  sockets: {
+    id: string
+    joint: string
+    translation: number[]
+    rotation: number[]
+    scale?: number[]
+  }[]
+}
+
+/**
+ * Stages the people of the park: the pinned figures in the levels of detail the park camera needs,
+ * the clips they play, what they carry, and people.json with the facts of each from the release.
+ */
+async function stagePeople() {
+  const pin = await readJson<PeoplePin>(path.join(root, "assets/people/toy-people.pin.json"))
+  const file = await pinnedFiles(pin)
+  const json = async <T>(name: string) =>
+    JSON.parse(new TextDecoder().decode(await file(name))) as T
+  const out = path.join(root, `apps/web/public/${pin.release}`)
+  await rm(out, { recursive: true, force: true })
+  await mkdir(out, { recursive: true })
+  let byteLength = 0
+  const stage = async (name: string) => {
+    const bytes = await file(name)
+    byteLength += bytes.length
+    await writeFile(path.join(out, name), bytes)
+    return bytes
+  }
+  const descriptor = await json<PeopleDescriptor>(pin.descriptor)
+  if (descriptor.schema !== "toy-people-v1") {
+    throw new Error(`${pin.release}: unsupported descriptor ${descriptor.schema}`)
+  }
+  const people: Record<string, unknown> = {}
+  const skeletons = new Set<string>()
+  const textures = new Set<string>()
+  for (const id of pin.people) {
+    const person = descriptor.people.find((candidate) => candidate.id === id)
+    if (!person) {
+      throw new Error(`${pin.release}: the release has no ${id}`)
+    }
+    const { role, skeleton, scale = 1, walk, idle, colours } = person
+    skeletons.add(skeleton)
+    people[id] = { role, skeleton, scale, walk, idle, colours }
+    for (const level of pin.levels) {
+      const glb = await stage(`${pin.release}.person.${id}.${level}.glb`)
+      const length = new DataView(glb.buffer, glb.byteOffset).getUint32(12, true)
+      const scene = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + length))) as {
+        images?: { uri: string }[]
+      }
+      for (const { uri } of scene.images ?? []) {
+        textures.add(uri)
+      }
+    }
+  }
+  for (const texture of textures) {
+    await stage(texture)
+  }
+  const moves: Record<string, unknown> = {}
+  for (const skeleton of skeletons) {
+    const prefix = `${pin.release}.clips.${skeleton}`
+    const { clips } = await json<ClipCatalogue>(`${prefix}.everyday.animation-catalogue.json`)
+    const { sockets } = await json<Sockets>(`${prefix}.everyday.humanoid-sockets.json`)
+    const files = pin.families.map((family) => `${prefix}.${family}.glb`)
+    for (const name of files) {
+      await stage(name)
+    }
+    const wanted = clips.filter(({ name }) => pin.clips.includes(name))
+    // Children have no clips for heavy work; everybody else has all of them.
+    if (skeleton !== "child" && wanted.length !== pin.clips.length) {
+      throw new Error(`${pin.release}: ${skeleton} lacks some of the pinned clips`)
+    }
+    const held = new Set([
+      "hand_r.hang",
+      ...wanted.flatMap((clip) => (clip.props ?? []).map((prop) => prop.socket)),
+    ])
+    moves[skeleton] = {
+      files,
+      clips: Object.fromEntries(
+        wanted.map(({ name, seconds, loop, props = [], anchors, travel }) => [
+          name,
+          {
+            seconds,
+            loop,
+            speed: travel?.metresPerSecond ?? 0,
+            props: props.map(({ item, socket }) => ({ item, socket })),
+            seat: anchors?.seatHeightMeters ?? 0,
+          },
+        ]),
+      ),
+      sockets: Object.fromEntries(
+        sockets
+          .filter(({ id }) => held.has(id))
+          .map(({ id, joint, translation, rotation, scale }) => [
+            id,
+            { joint, translation, rotation, scale: scale?.[0] ?? 1 },
+          ]),
+      ),
+    }
+  }
+  await stage(pin.items.file)
+  await writeFile(
+    path.join(out, "people.json"),
+    `${JSON.stringify(
+      {
+        schemaVersion: 1,
+        release: pin.release,
+        filesSha256: pin.filesSha256,
+        slots: descriptor.slots,
+        palette: descriptor.palette,
+        people,
+        skeletons: moves,
+        props: { file: pin.items.file, items: pin.items.names },
+      },
+      null,
+      2,
+    )}\n`,
+  )
+  console.log(
+    `Staged ${pin.people.length} ${pin.release} figures (${(byteLength / 1e6).toFixed(1)} MB) from ${pin.filesUrl.split("/").at(-2)}`,
+  )
+}
+
+await stagePeople()
