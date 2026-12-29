@@ -13,6 +13,7 @@
 /apps/web/public/zoo-sounds/
 /apps/web/public/zoo-ambience/
 /apps/web/public/toy-people/
+/apps/web/public/zoo-hud/
 .DS_Store
 
 # Disposable dependencies, builds, and browser evidence.

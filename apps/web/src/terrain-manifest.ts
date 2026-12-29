@@ -1,7 +1,18 @@
 // Provenance of the asset-tooling ground materials staged by scripts/stage-asset-releases.ts (#205).
 
+import { PATTERN_SURFACES, type PatternSurface } from "./ground-surfaces"
+
 export const TERRAIN_MATERIALS = ["grass", "sand", "dirt"] as const
 export type TerrainMaterial = (typeof TERRAIN_MATERIALS)[number]
+/** The same grass, mown inside the park and wild around it. */
+export const GRASS_SURFACES = ["lawn", "meadow"] as const
+/** Everything the ground is drawn with: the materials, their variants and ground-surfaces.ts. */
+export type GroundSurface = TerrainMaterial | (typeof GRASS_SURFACES)[number] | PatternSurface
+export const GROUND_SURFACES: readonly GroundSurface[] = [
+  ...TERRAIN_MATERIALS,
+  ...GRASS_SURFACES,
+  ...PATTERN_SURFACES,
+]
 
 export type TerrainManifest = {
   schemaVersion: 1

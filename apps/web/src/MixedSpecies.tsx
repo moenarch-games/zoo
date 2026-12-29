@@ -12,6 +12,7 @@ import type {
   SpeciesKey,
   SpeciesOffer,
 } from "./game-types"
+import { HudIcon } from "./HudIcon"
 import { money } from "./ManagementWorkspace"
 
 /** The most animals one adoption brings, as zoo-core allows. */
@@ -60,7 +61,6 @@ export function AdoptionOffers({
   count,
   onCount,
   onAdopt,
-  glyph,
   market,
   onReserve,
   onCancelReservation,
@@ -70,7 +70,6 @@ export function AdoptionOffers({
   count: number
   onCount: (count: number) => void
   onAdopt: (species: SpeciesKey) => void
-  glyph: (assetRef: string) => string | undefined
   /** The optional animal market (#110b); absent where adoption is free and immediate. */
   market: AnimalMarket | undefined
   onReserve: (species: SpeciesKey) => void
@@ -129,7 +128,7 @@ export function AdoptionOffers({
               onClick={() => onAdopt(offer.key)}
             >
               <span className="species-offer">
-                <i>{glyph(offer.asset_ref)}</i>
+                <HudIcon id={`species.${offer.asset_ref}`} size={36} />
                 <span>
                   <b>{offer.label}</b>
                   <small>

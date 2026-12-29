@@ -4,6 +4,7 @@
 import { useState } from "react"
 
 import type { BlueprintSummary, Snapshot } from "./game-types"
+import { HudIcon } from "./HudIcon"
 import { money } from "./ManagementWorkspace"
 
 export type DecorateMode = "place" | "select" | "blueprint"
@@ -144,6 +145,7 @@ export function DecoratePanel({
                 aria-pressed={state.piece === piece.key}
                 onClick={() => onChange({ piece: piece.key })}
               >
+                <HudIcon id={`decoration.${piece.key}`} size={28} />
                 {piece.label} · {money(piece.build_cents)}
               </button>
             ))}

@@ -8,6 +8,7 @@ import type {
   HabitatRequirements,
   Surface,
 } from "./game-types"
+import { HudIcon } from "./HudIcon"
 import { money } from "./ManagementWorkspace"
 
 export type HabitatBrush =
@@ -139,6 +140,7 @@ export function HabitatDesignPanel({
                 className={active({ kind: "surface", surface: surface.key }) ? "active" : ""}
                 onClick={() => onBrush({ kind: "surface", surface: surface.key })}
               >
+                <HudIcon id={`surface.${surface.key}`} size={24} />
                 {surface.label.charAt(0).toUpperCase() + surface.label.slice(1)}{" "}
                 <small>{money(surface.tile_cents)}/tile</small>
               </button>
@@ -180,6 +182,7 @@ export function HabitatDesignPanel({
                 className={active({ kind: "object", key: object.key }) ? "active" : ""}
                 onClick={() => onBrush({ kind: "object", key: object.key })}
               >
+                <HudIcon id={`object.${object.key}`} size={24} />
                 {object.label}{" "}
                 <small>
                   {object.role} for {object.capacity} · {money(object.build_cents)}
