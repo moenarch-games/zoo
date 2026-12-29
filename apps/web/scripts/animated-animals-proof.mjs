@@ -47,7 +47,7 @@ export async function runAnimatedAnimalsAcceptance(context) {
   // While the park runs, zoo-core's walking and resting animals play walk and idle.
   const seen = new Set()
   for (let sample = 0; sample < 80 && !(seen.has("walk") && seen.has("idle")); sample += 1) {
-    for (const clip of Object.values((await animals()).clips)) seen.add(clip)
+    for (const cue of Object.values((await animals()).cues)) seen.add(cue)
     await sleep(100)
   }
   assert(seen.has("walk") && seen.has("idle"), "#112: walking/resting animals did not select walk/idle", [...seen])
@@ -61,7 +61,7 @@ export async function runAnimatedAnimalsAcceptance(context) {
     const sample = () => {
       const { clips, speeds: now } = window.__zooParkView.animals()
       for (const [id, clip] of Object.entries(clips)) {
-        if (clip === "walk" && now[id] > 0) samples = Math.max(samples, (speeds[id] ??= []).push(now[id]))
+        if (/^(walk|trot|gallop)$/.test(clip) && now[id] > 0) samples = Math.max(samples, (speeds[id] ??= []).push(now[id]))
       }
       // Software rendering may draw only a few frames a second: sample until one animal has 24.
       if (samples < 24 && performance.now() - started < 40000) requestAnimationFrame(sample)
