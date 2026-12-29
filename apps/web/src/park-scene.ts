@@ -106,8 +106,8 @@ export type SceneFrameInput = {
 /** The uniform park scale of the `zoo-animals` characters (metres → park units). */
 export const ANIMAL_SCALE = 0.32
 
-/** The clip zoo-core's animal state selects (#112); clip timing never feeds back. */
-export type AnimalClip = "idle" | "walk" | "feed" | "rest"
+/** What zoo-core's animal state has an animal do (#112); park-animals.ts picks the clips. */
+export type AnimalCue = "idle" | "walk" | "feed" | "rest" | "sleep" | "play"
 
 /** One animal presented by an imported `zoo-animals` character. */
 export type AnimalPose = {
@@ -119,7 +119,9 @@ export type AnimalPose = {
   lift: number
   /** Yaw (about +y, 0 facing +z) of the animal's presented travel; null keeps its last facing. */
   heading: number | null
-  clip: AnimalClip
+  cue: AnimalCue
+  /** Somebody or something it looks at while it stands, as a park position. */
+  look: Vec3 | null
   /** Below 1 for a young animal without its own model: a smaller adult stands in (#110). */
   scale: number
   /** Cosmetic seed: desynchronizes clip phases between animals. */
@@ -127,22 +129,89 @@ export type AnimalPose = {
 }
 
 /**
- * zoo-core's activity → clip (#107): an animal walks for as long as it is presented `travelling`,
+ * zoo-core's activity → cue (#107): an animal walks for as long as it is presented `travelling`,
  * so never on the spot while its first tile is due; an eating or drinking one feeds, one resting
- * in a shelter or unwell (zoo-core rests it in place until treated, #109) lies down, and every
- * other animal stands idle. The clip only presents zoo-core's activity.
+ * in a shelter or unwell (zoo-core rests it in place until treated, #109) lies down, one that rests
+ * at night sleeps, and every other animal stands. The cue only presents zoo-core's activity.
  */
-export function animalClip(animal: Animal, travelling: boolean): AnimalClip {
+export function animalCue(animal: Animal, travelling: boolean, night: boolean): AnimalCue {
   if (travelling) {
     return "walk"
   }
   if (animal.activity === "eating" || animal.activity === "drinking") {
     return "feed"
   }
-  if (animal.activity === "sheltering" || animal.health.status === "unwell") {
+  const lying = animal.activity === "sheltering" || animal.health.status === "unwell"
+  if (night && (lying || animal.activity === "resting")) {
+    return "sleep"
+  }
+  if (lying) {
     return "rest"
   }
-  return "idle"
+  return animal.activity === "playing" ? "play" : "idle"
+}
+
+/** How near somebody must be for an animal to look at them, in tiles. */
+const NOTICES = 4
+
+/** Whom the animals of each habitat can see: keepers inside and guests at the fence. */
+function onlookers(input: SceneFrameInput): Map<number, Vec3[]> {
+  const seen = new Map<number, Vec3[]>()
+  const add = (habitat: number, key: string) => {
+    const pose = input.person(key)
+    if (pose) {
+      const list = seen.get(habitat) ?? []
+      list.push([pose.x, 0.42, pose.z])
+      seen.set(habitat, list)
+    }
+  }
+  for (const keeper of input.snapshot.animal_care_depot.keepers) {
+    if (keeper.habitat_id !== null) {
+      add(keeper.habitat_id, `keeper:${keeper.id}`)
+    }
+  }
+  for (const guest of input.snapshot.guests) {
+    if (guest.state === "viewing") {
+      add(guest.target_habitat, `guest:${guest.id}`)
+    }
+  }
+  return seen
+}
+
+/**
+ * What a standing animal looks at: its companion while they keep company, the object it plays
+ * with, and from time to time a keeper or guest nearby.
+ */
+function animalLook(
+  animal: Animal,
+  [x, z]: [number, number],
+  input: SceneFrameInput,
+  seen: ReadonlyMap<number, Vec3[]>,
+): Vec3 | null {
+  const { snapshot } = input
+  if (animal.activity === "socialising" || animal.activity === "playing") {
+    const others =
+      animal.activity === "socialising"
+        ? snapshot.animals.filter(
+            (other) => other.habitat_id === animal.habitat_id && other.id !== animal.id,
+          )
+        : (snapshot.habitats.find(({ id }) => id === animal.habitat_id)?.environment.objects ?? [])
+    const [nearest] = others
+      .map((other) => ({ other, away: Math.hypot(other.x + 0.5 - x, other.y + 0.5 - z) }))
+      .sort((a, b) => a.away - b.away)
+    return nearest && nearest.away < 2.5
+      ? [nearest.other.x + 0.5, 0.25, nearest.other.y + 0.5]
+      : null
+  }
+  // A few seconds at one of them, then a few of its own.
+  const moment = Math.floor(input.timeSeconds / 4 + animal.cosmetic_seed * 0.37)
+  if (hash(animal.id, moment, 17) < 0.4) {
+    return null
+  }
+  const near = (seen.get(animal.habitat_id) ?? []).filter(
+    ([px, , pz]) => Math.hypot(px - x, pz - z) < NOTICES,
+  )
+  return near[Math.floor(hash(animal.id, moment, 19) * near.length)] ?? null
 }
 
 /** Screen-pickable anchors for entities that do not map 1:1 to a clicked ground tile. */
@@ -1871,6 +1940,8 @@ function animalNodes(animals: Animal[], input: SceneFrameInput, presence: Presen
   const anchors: PickAnchor[] = []
   const poses: AnimalPose[] = []
   const cells = environmentCells(input.snapshot)
+  const seen = onlookers(input)
+  const night = input.snapshot.conditions.light.phase === "night"
   for (const animal of animals) {
     // A stable cosmetic offset keeps animals sharing a tile apart.
     const spot = animal.cosmetic_seed % 6
@@ -1897,6 +1968,8 @@ function animalNodes(animals: Animal[], input: SceneFrameInput, presence: Presen
         const dz = animal.target.y - animal.y
         heading = dx === 0 && dz === 0 ? null : Math.atan2(dx, dz)
       }
+      const cue = animalCue(animal, travelling, night)
+      const look = cue === "idle" || cue === "play" ? animalLook(animal, [x, z], input, seen) : null
       poses.push({
         id: animal.id,
         character,
@@ -1904,7 +1977,8 @@ function animalNodes(animals: Animal[], input: SceneFrameInput, presence: Presen
         z,
         lift,
         heading,
-        clip: animalClip(animal, travelling),
+        cue,
+        look,
         scale,
         seed: animal.cosmetic_seed,
       })

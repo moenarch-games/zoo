@@ -158,6 +158,11 @@ const releases = [
   { dir: path.join(root, "assets/effects"), pinFile: "zoo-effects.pin.json", extension: "png" },
   { dir: path.join(root, "assets/animals"), pinFile: "zoo-animals.pin.json", extension: "gltf" },
   {
+    dir: path.join(root, "assets/animals"),
+    pinFile: "animal-animations.pin.json",
+    extension: "gltf",
+  },
+  {
     dir: path.join(root, "assets/materials"),
     pinFile: "procedural-materials.pin.json",
     extension: "gltf",
@@ -263,7 +268,9 @@ for (const [index, { extension }] of releases.entries()) {
     continue
   }
   if (extension === "gltf") {
-    if ("animals" in lineage) {
+    if (name === "animal-animations") {
+      await stageGaits(pin, ref.sha256, files)
+    } else if ("animals" in lineage) {
       await stageCharacterBundle(pin, lineage, ref.sha256, files)
     } else {
       await stageMaterialBundle(pin, ref.sha256, files)
@@ -594,6 +601,70 @@ async function stageCharacterBundle(
   )
   console.log(
     `Staged ${Object.keys(pieces).length} ${name} pieces from release ${name} (tar ${pin.tarSha256.slice(0, 12)})`,
+  )
+}
+
+/**
+ * Stages the animals that have their whole set of gaits (`animal-animations`): their bundle members
+ * and gaits.json with their heights and the speeds their catalogues give each gait.
+ */
+async function stageGaits(pin: Pin, manifestSha256: string, files: Map<string, Uint8Array>) {
+  const name = pin.release
+  const { out, assets, entries } = await stageBundleMembers(pin, files)
+  const attached = <T>(entry: BundleEntry, wanted: string) => {
+    const attachment = entry.attachments?.find((candidate) => candidate.name === wanted)
+    const bytes = attachment && files.get(attachment.path)
+    if (!bytes) {
+      throw new Error(`${name}: ${entry.key}/${entry.variant} has no ${wanted}`)
+    }
+    return JSON.parse(Buffer.from(bytes).toString("utf8")) as T
+  }
+  // One entry of the bundle carries the descriptor of all.
+  const describing = assets.find((asset) =>
+    asset.attachments?.some(
+      ({ name: attachment }) => attachment === "animal-animations-descriptor",
+    ),
+  )
+  const { animals } = attached<{
+    animals: { key: string; variant: string; heightMetres: number }[]
+  }>(describing!, "animal-animations-descriptor")
+  const pieces: Record<string, unknown> = {}
+  for (const [piece, entry] of entries) {
+    const { key, variant } = entry
+    const animal = animals.find((each) => each.key === key && each.variant === variant)
+    if (!animal) {
+      throw new Error(`${name}: the descriptor does not describe ${key}/${variant}`)
+    }
+    const { clips } = attached<ClipCatalogue>(entry, "animation-catalogue")
+    pieces[piece] = {
+      key,
+      variant,
+      sceneSha256: entry.sha256,
+      height: animal.heightMetres,
+      paces: Object.fromEntries(
+        clips
+          .filter((clip) => ["walk", "trot", "gallop"].includes(clip.name))
+          .map((clip) => [clip.name, clip.travel!.metresPerSecond]),
+      ),
+    }
+  }
+  await writeFile(
+    path.join(out, "gaits.json"),
+    `${JSON.stringify(
+      {
+        schemaVersion: 1,
+        release: name,
+        tarSha256: pin.tarSha256,
+        manifestSha256,
+        assetToolingCommit: pin.assetToolingCommit,
+        pieces,
+      },
+      null,
+      2,
+    )}\n`,
+  )
+  console.log(
+    `Staged ${entries.size} animals with gaits from release ${name} (tar ${pin.tarSha256.slice(0, 12)})`,
   )
 }
 

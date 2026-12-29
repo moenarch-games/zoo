@@ -5,9 +5,7 @@
   "assetToolingCommit": "e43a6c28180fcfef9113d12e0aa42a67c4b802a5",
   "profile": "gltf-resources-v1",
   "pieces": {
-    "capybara": { "key": "zoo.animal.capybara", "variant": "expressive" },
     "flamingo": { "key": "zoo.animal.flamingo", "variant": "expressive" },
-    "zebra": { "key": "zoo.animal.zebra", "variant": "expressive" },
     "zebra:baby": { "key": "zoo.animal.zebra", "variant": "baby" },
     "zebra:juvenile": { "key": "zoo.animal.zebra", "variant": "juvenile" },
     "giraffe": { "key": "zoo.animal.giraffe", "variant": "expressive" },
