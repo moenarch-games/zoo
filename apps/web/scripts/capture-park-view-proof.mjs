@@ -11,6 +11,7 @@ import {runCirculationAcceptance} from "./circulation-proof.mjs"
 import {runLandExpansionAcceptance} from "./land-expansion-proof.mjs"
 import {runGuestComfortAcceptance} from "./guest-comfort-proof.mjs"
 import {runStaffedStandsAcceptance} from "./staffed-stands-proof.mjs"
+import {runParkPeopleAcceptance} from "./park-people-proof.mjs"
 import {runVisitorItinerariesAcceptance} from "./visitor-itineraries-proof.mjs"
 import {runKeeperCareAcceptance} from "./keeper-care-proof.mjs"
 import {runStaffRosterAcceptance} from "./staff-roster-proof.mjs"
@@ -606,6 +607,9 @@ try {
   // #103: guests leave for an explained reason, recover once it is fixed; one group is followed
   // through several habitats, a service stop and its exit.
   await runVisitorItinerariesAcceptance({cdp, evaluate, assert, sleep, screenshot, clickButton, frame})
+
+  // Guests and staff are toy people: near their tiles, walking and watching as zoo-core has them.
+  await runParkPeopleAcceptance({cdp, evaluate, assert, sleep, screenshot, clickButton, frame})
   }
 
   if (runs("staff")) {

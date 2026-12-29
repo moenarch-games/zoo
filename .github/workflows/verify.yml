@@ -198,6 +198,7 @@ jobs:
             apps/web/test-results/land-*.png
             apps/web/test-results/stands-*.png
             apps/web/test-results/visits-*.png
+            apps/web/test-results/park-people-*.png
             apps/web/test-results/keepers-*.png
             apps/web/test-results/pricing-*.png
             apps/web/test-results/finances-*.png

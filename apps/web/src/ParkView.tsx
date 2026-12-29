@@ -18,13 +18,17 @@ import { YOUNG_CHARACTERS } from "./life-stage"
 import { ParkAnimals, type AnimalVisibility, type ParkAnimalsState } from "./park-animals"
 import { ParkEffects, type ParkEffectsState } from "./park-effects"
 import { DAY_BACKGROUND, parkEnvironment } from "./park-lighting"
+import { ParkPeople, type ParkPeopleState, type PersonView } from "./park-people"
 import {
   ANIMAL_SCALE,
   buildActorFrame,
   buildSceneryNodes,
   buildStaticNodes,
   effectSources,
+  entranceSide,
+  facingNearestPath,
   habitatTerrainQuads,
+  presentationSnapshot,
   sceneryKey,
   type EffectSources,
   type PickAnchor,
@@ -32,6 +36,7 @@ import {
   type Vec3,
 } from "./park-scene"
 import { ParkTerrain, type ParkTerrainState } from "./park-terrain"
+import { loadPeopleKit } from "./people-kit"
 import { perf } from "./perf-phases"
 import { batchNodes } from "./scene-batching"
 import initScene, { ParkCameraBridge } from "./scene-wasm/zoo_scene"
@@ -133,8 +138,7 @@ const CLICK_SLOP_TOUCH = 10
 const WHEEL_SCALE_BY_DELTA_MODE: Record<number, number> = { 0: 0.0015, 1: 0.05, 2: 1 }
 const ORBIT_DEGREES_PER_PIXEL = 0.35
 const TILT_DEGREES_PER_PIXEL = 0.25
-const ACTOR_SMOOTHING_PER_SECOND = 7
-/** An actor further than this (tiles) from its presented position is put in place at once. */
+/** An animal further than this (tiles) from its presented position is put in place at once. */
 const ACTOR_JUMP = 3
 /** Two-finger movement (px) before deciding between tilt and pan/zoom/rotate. */
 const MULTI_TOUCH_DECISION_PX = 14
@@ -157,6 +161,8 @@ type ViewDebugHook = {
   staticNodeCount: (prefix: string) => number
   /** The textured habitat ground (#205): faces per ground material, and whether it has a texture. */
   terrain: () => ParkTerrainState | null
+  /** The `toy-people` guests and staff: who presents whom, and what they are doing. */
+  people: () => ParkPeopleState | null
   nodeCount: () => number
   /** Renderer objects submitted: individual nodes plus one per instance batch. */
   drawCount: () => number
@@ -283,9 +289,10 @@ export default function ParkView(props: Props) {
     let hoverKey = ""
     let gesture: Gesture | null = null
     const pointers = new Map<number, { x: number; y: number; type: string }>()
-    const actors = new Map<string, { x: number; z: number; seen: boolean }>()
+    let people: ParkPeople | null = null
     const walks = new Map<number, WalkGlide>()
     const minuteClock = startMinuteClock()
+    let peopleSnapshot: { source: Snapshot; presented: Snapshot } | null = null
     let actorsMoving = false
     // The animal zoo-scene is following, and one whose follow the view itself ended (so it is
     // not re-engaged before the app clears its request).
@@ -359,22 +366,6 @@ export default function ParkView(props: Props) {
       return tile ? { kind: "tile", tile } : { kind: "none" }
     }
 
-    const resolveActor = (key: string, x: number, z: number, dt: number): [number, number] => {
-      const current = actors.get(key)
-      if (!current || Math.hypot(current.x - x, current.z - z) > ACTOR_JUMP) {
-        actors.set(key, { x, z, seen: true })
-        return [x, z]
-      }
-      const blend = 1 - Math.exp(-dt * ACTOR_SMOOTHING_PER_SECOND)
-      current.x += (x - current.x) * blend
-      current.z += (z - current.z) * blend
-      current.seen = true
-      if (Math.hypot(current.x - x, current.z - z) > 0.005) {
-        actorsMoving = true
-      }
-      return [current.x, current.z]
-    }
-
     const resolveAnimal = (animal: Animal, x: number, z: number, dt: number): [number, number] => {
       let glide = walks.get(animal.id)
       const { paused } = propsRef.current
@@ -403,6 +394,8 @@ export default function ParkView(props: Props) {
       animals = null
       terrain?.dispose()
       terrain = null
+      people?.dispose()
+      people = null
       renderer.dispose()
       renderer = null
       work = null
@@ -467,6 +460,43 @@ export default function ParkView(props: Props) {
       }
     }
 
+    // Walks the guests and staff to where zoo-core has them and hands the crowd their figures.
+    const updatePeople = (current: Props, dt: number) => {
+      if (!people || !camera) {
+        return
+      }
+      const minuteSeconds = minuteClock.seconds
+      if (peopleSnapshot?.source !== current.snapshot) {
+        peopleSnapshot = {
+          source: current.snapshot,
+          presented: presentationSnapshot(current.snapshot),
+        }
+      }
+      const { presented } = peopleSnapshot
+      people.follow(presented, {
+        facing: (stand) => facingNearestPath(presented, stand.x, stand.y),
+        gate: entranceSide(presented),
+        paused: current.paused,
+        minuteSeconds,
+      })
+      const project = createWorldProjector(camera, viewport)
+      const view: PersonView = (x, y, z, height) => {
+        const base = project([x, y, z])
+        const top = project([x, y + height, z])
+        const margin = 24
+        return {
+          visible:
+            base.visible &&
+            base.x > -margin &&
+            top.y < viewport.height + margin &&
+            base.x < viewport.width + margin &&
+            base.y > -margin,
+          pixelHeight: Math.hypot(top.x - base.x, top.y - base.y),
+        }
+      }
+      people.update(dt, { minuteSeconds, still: reducedMotion.matches, view })
+    }
+
     const renderFrame = (now: number) => {
       frameHandle = window.requestAnimationFrame(renderFrame)
       if (!renderer || !bridge || !kit) {
@@ -495,9 +525,6 @@ export default function ParkView(props: Props) {
         if (sceneDirtyRef.current || animate || actorsMoving || effects?.active) {
           sceneDirtyRef.current = false
           actorsMoving = false
-          for (const actor of actors.values()) {
-            actor.seen = false
-          }
           const staticRebuilt =
             staticKey?.snapshot !== current.snapshot || staticKey.overlay !== current.overlay
           if (staticRebuilt) {
@@ -521,23 +548,19 @@ export default function ParkView(props: Props) {
             perf.record("staticScene", performance.now() - startedStatic)
           }
           observeMinutes(minuteClock, current.snapshot.minute_of_day, animate ? elapsed : 0)
+          perf.measure("people", () => updatePeople(current, animate ? dt : 0))
           const frame = perf.measure("actorFrame", () =>
             buildActorFrame({
               snapshot: current.snapshot,
               overlay: current.overlay,
               timeSeconds: now / 1000,
               animate,
-              resolveActor: (key, x, z) => resolveActor(key, x, z, dt),
+              person: (key) => people?.pose(key) ?? null,
               // Real time: capped, a slow device would fall behind the simulation and lurch.
               resolveAnimal: (animal, x, z) => resolveAnimal(animal, x, z, elapsed),
               animalHeights,
             }),
           )
-          for (const [key, actor] of actors) {
-            if (!actor.seen) {
-              actors.delete(key)
-            }
-          }
           const animalIds = new Set(current.snapshot.animals.map((animal) => animal.id))
           for (const id of walks.keys()) {
             if (!animalIds.has(id)) {
@@ -549,7 +572,7 @@ export default function ParkView(props: Props) {
           nodeCount =
             frame.nodes.length +
             instanceBatches.reduce((sum, batch) => sum + batch.instances.length, 0)
-          drawCount = frame.nodes.length + instanceBatches.length
+          drawCount = frame.nodes.length + instanceBatches.length + (people?.drawCalls ?? 0)
           // Cosmetic clock in seconds; omitted effects (none loaded) hold no effect resources.
           const effectFrame = effects?.frame(
             now / 1000,
@@ -591,6 +614,7 @@ export default function ParkView(props: Props) {
               camera,
               roots: [
                 ...(terrain ? [terrain.root] : []),
+                ...(people ? [people.root] : []),
                 ...(animals?.instances() ?? []).map((instance) => instance.root),
               ],
             })
@@ -1096,6 +1120,7 @@ export default function ParkView(props: Props) {
             liveAtlases: work?.liveEffectAtlasCount ?? 0,
           },
         terrain: () => terrain?.state ?? null,
+        people: () => people?.state ?? null,
         environment: () => environment ?? null,
         animals: () =>
           animals && animalHeights
@@ -1172,12 +1197,21 @@ export default function ParkView(props: Props) {
         })
         lifetime.mounts += 1
         window.__zooRendererLifetime = lifetime
-        const terrainKit = await loadTerrainKit(renderer).catch(terrainFailed)
+        const [terrainKit, peopleKit] = await Promise.all([
+          loadTerrainKit(renderer).catch(terrainFailed),
+          loadPeopleKit(renderer).catch((error: unknown) => {
+            throw new Error(
+              `Zoo people failed to load (${error instanceof Error ? error.message : String(error)})`,
+            )
+          }),
+        ])
         if (disposed) {
           terrainKit.dispose()
+          peopleKit.dispose()
           return
         }
         terrain = new ParkTerrain(terrainKit)
+        people = new ParkPeople(peopleKit)
         resizeObserver.observe(container)
         resize()
         canvas.addEventListener("pointerdown", onPointerDown)

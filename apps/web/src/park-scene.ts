@@ -9,7 +9,6 @@ import type {
   FenceSide,
   FenceType,
   GateEvaluation,
-  Guest,
   Habitat,
   HabitatObject,
   OverlayView,
@@ -84,16 +83,18 @@ export type DecorationPose = Pick<
   "asset" | "x" | "y" | "offset_x" | "offset_y" | "rotation"
 >
 
-/** Resolves the presented (smoothed) ground position for a moving actor. */
-export type ActorResolver = (key: string, x: number, z: number) => [number, number]
+/** Where park-people.ts shows a guest or worker; null while a building hides them. */
+export type PersonResolver = (
+  key: string,
+) => { x: number; y: number; z: number; working: boolean } | null
 
 export type SceneFrameInput = {
   snapshot: Snapshot
   overlay: SceneOverlay
   timeSeconds: number
   animate: boolean
-  resolveActor: ActorResolver
-  /** The same for an animal, which walks from tile to tile at an even speed (walk-glide.ts). */
+  person: PersonResolver
+  /** Where an animal is shown: it walks from tile to tile at an even speed (walk-glide.ts). */
   resolveAnimal: (animal: Animal, x: number, z: number) => [number, number]
   /**
    * Full-size height in metres of each loaded `zoo-animals` character, keyed by its character
@@ -158,7 +159,7 @@ export type Presence = {
   kind: "keeper" | "guest" | "animal"
   x: number
   z: number
-  /** Keepers only: zoo-core reports the keeper doing care work in a habitat. */
+  /** Staff only: at work that raises dust. */
   working: boolean
 }
 
@@ -1728,7 +1729,8 @@ function educationSignNodes(
   return nodes
 }
 
-function facingNearestPath(snapshot: Snapshot, x: number, y: number) {
+/** The yaw a facility on tile (x, y) faces: its nearest public path. */
+export function facingNearestPath(snapshot: Snapshot, x: number, y: number) {
   const candidates: [FenceSide, number, number][] = [
     ["south", x, y + 1],
     ["east", x + 1, y],
@@ -2007,68 +2009,22 @@ function animalNodes(animals: Animal[], input: SceneFrameInput, presence: Presen
 // ---------------------------------------------------------------------------------------------
 // People
 
-const SHIRTS: Hex[] = [
-  "#e0604f",
-  "#4d8fd1",
-  "#f2c14e",
-  "#7cc3a5",
-  "#b77fd1",
-  "#f08a3e",
-  "#5bb7d6",
-  "#e67fa2",
-]
-const SKIN: Hex[] = ["#f1c9a5", "#d9a47a", "#b07a52", "#7a5237", "#e8b894"]
-
-function person(
-  id: string,
-  x: number,
-  z: number,
-  yaw: number,
-  bob: number,
-  colors: { shirt: Hex; skin: Hex; legs: Hex; hat?: Hex },
-) {
-  const m = model(id, { x, z }, yaw, bob)
-  const nodes = [
-    blobShadow(`${id}:shadow`, x, z, 0.1, 0.25),
-    m.cylinder("legs", [0, 0.09, 0], 0.045, 0.18, colors.legs),
-    m.cylinder("torso", [0, 0.25, 0], 0.06, 0.16, colors.shirt),
-    m.sphere("head", [0, 0.39, 0], 0.055, colors.skin),
-  ]
-  if (colors.hat) {
-    nodes.push(m.cylinder("hat", [0, 0.445, 0], 0.058, 0.03, colors.hat))
-  }
-  return nodes
-}
-
 /** Stable per-id offset inside a tile so co-located people do not overlap. */
 function jitter(id: number, salt: number) {
   return (hash(id, salt) - 0.5) * 0.56
 }
 
-function guestNodes(guests: Guest[], input: SceneFrameInput, presence: Presence[]) {
+/** Where park-people.ts presents the guests and staff, and the marks that go with them. */
+function peopleNodes(snapshot: Snapshot, input: SceneFrameInput, presence: Presence[]) {
   const nodes: RendererSceneNode[] = []
   const anchors: PickAnchor[] = []
-  for (const guest of guests) {
+  for (const guest of snapshot.guests) {
     const key = `guest:${guest.id}`
-    const [x, z] = input.resolveActor(
-      key,
-      guest.x + 0.5 + jitter(guest.id, 1),
-      guest.y + 0.5 + jitter(guest.id, 2),
-    )
-    const walking =
-      guest.state !== "viewing" &&
-      guest.state !== "waiting_for_facility" &&
-      guest.state !== "using_facility"
-    const bob =
-      input.animate && walking ? Math.abs(Math.sin(input.timeSeconds * 9 + guest.id)) * 0.03 : 0
-    const yaw = hash(guest.id, Math.floor(input.timeSeconds / 3)) * Math.PI * 2
-    nodes.push(
-      ...person(key, x, z, yaw, bob, {
-        shirt: SHIRTS[guest.id % SHIRTS.length] ?? "#ffffff",
-        skin: SKIN[(guest.id * 7) % SKIN.length] ?? "#f1c9a5",
-        legs: "#3d4b63",
-      }),
-    )
+    const pose = input.person(key)
+    if (!pose) {
+      continue
+    }
+    const { x, y, z } = pose
     if (guest.id === input.overlay.selectedGuestId) {
       nodes.push(
         node(`${key}:ring`, [x, 0.02, z], cylinderGeometry(0.2, 0.015), "#f6d36f", {
@@ -2076,109 +2032,33 @@ function guestNodes(guests: Guest[], input: SceneFrameInput, presence: Presence[
         }),
         node(
           `${key}:marker`,
-          [x, 0.68 + Math.sin(input.timeSeconds * 3) * 0.04, z],
+          [x, 0.7 + y + Math.sin(input.timeSeconds * 3) * 0.04, z],
           sphereGeometry(0.06),
           "#f6d36f",
         ),
       )
     }
     presence.push({ key, kind: "guest", x, z, working: false })
-    anchors.push({ kind: "guest", id: guest.id, point: [x, 0.25, z], radius: 0.22 })
+    anchors.push({ kind: "guest", id: guest.id, point: [x, 0.27 + y, z], radius: 0.24 })
   }
-  return { nodes, anchors }
-}
-
-function staffNodes(
-  snapshot: Snapshot,
-  input: SceneFrameInput,
-  presence: Presence[],
-): RendererSceneNode[] {
-  const nodes: RendererSceneNode[] = []
-  for (const janitor of snapshot.animal_care_depot.janitors) {
+  const { janitors, keepers } = snapshot.animal_care_depot
+  for (const janitor of janitors) {
     const key = `janitor:${janitor.id}`
-    const [x, z] = input.resolveActor(
-      key,
-      janitor.x + 0.5 + jitter(janitor.id, 3) * 0.5,
-      janitor.y + 0.5 + jitter(janitor.id, 4) * 0.5,
-    )
-    const yaw = hash(janitor.id, 9) * Math.PI * 2
-    nodes.push(
-      ...person(key, x, z, yaw, 0, {
-        shirt: "#3f8f5f",
-        skin: SKIN[janitor.id % SKIN.length] ?? "#f1c9a5",
-        legs: "#2e5e43",
-        hat: "#2e5e43",
-      }),
-      model(key, { x, z }, yaw).cylinder("broom", [0.09, 0.2, 0.04], 0.01, 0.4, "#a07b4f", {
-        rotation: axisQuaternion("z", 0.3),
-      }),
-    )
+    const pose = input.person(key)
+    if (pose) {
+      presence.push({ key, kind: "keeper", x: pose.x, z: pose.z, working: pose.working })
+    }
   }
-  for (const mechanic of snapshot.animal_care_depot.mechanics) {
-    const key = `mechanic:${mechanic.id}`
-    const [x, z] = input.resolveActor(
-      key,
-      mechanic.x + 0.5 + jitter(mechanic.id, 5) * 0.5,
-      mechanic.y + 0.5 + jitter(mechanic.id, 6) * 0.5,
-    )
-    const yaw = hash(mechanic.id, 10) * Math.PI * 2
-    nodes.push(
-      ...person(key, x, z, yaw, 0, {
-        shirt: "#e0873a",
-        skin: SKIN[(mechanic.id + 2) % SKIN.length] ?? "#f1c9a5",
-        legs: "#40506a",
-        hat: "#f2c14e",
-      }),
-      model(key, { x, z }, yaw).box("toolbox", [0.1, 0.08, 0], [0.08, 0.06, 0.05], "#c9483b"),
-    )
-  }
-  for (const keeper of snapshot.animal_care_depot.keepers) {
-    // Keepers at the depot are inside the building; walking and working keepers are shown
-    // exactly where zoo-core puts them.
-    if (keeper.activity === "at_depot") {
+  for (const keeper of keepers) {
+    const key = `keeper:${keeper.id}`
+    const pose = input.person(key)
+    if (!pose) {
       continue
     }
-    const key = `keeper:${keeper.id}`
-    const [x, z] = input.resolveActor(key, keeper.x + 0.5, keeper.y + 0.5)
-    presence.push({
-      key,
-      kind: "keeper",
-      x,
-      z,
-      working: keeper.activity === "working" && keeper.habitat_id !== null,
-    })
-    const yaw = hash(keeper.id, 11) * Math.PI * 2
-    const bob =
-      input.animate &&
-      (keeper.activity === "collecting_stock" ||
-        keeper.activity === "to_gate" ||
-        keeper.activity === "to_care_spot" ||
-        keeper.activity === "to_depot" ||
-        keeper.activity === "to_loose_animal" ||
-        keeper.activity === "leading")
-        ? Math.abs(Math.sin(input.timeSeconds * 9 + keeper.id)) * 0.03
-        : 0
-    nodes.push(
-      ...person(key, x, z, yaw, bob, {
-        shirt: "#c99a3c",
-        skin: SKIN[(keeper.id + 4) % SKIN.length] ?? "#f1c9a5",
-        legs: "#5b4a2f",
-        hat: "#8a6d3b",
-      }),
-      node(`${key}:marker`, [x, 0.62, z], sphereGeometry(0.05), "#ffb347"),
-    )
-    if (keeper.carrying_feed) {
-      // The feed crate zoo-core says this keeper carries (#104).
-      nodes.push(
-        model(`${key}:crate`, { x, z }, yaw).box(
-          "crate",
-          [0, 0.3, 0.09],
-          [0.11, 0.09, 0.09],
-          "#a7743a",
-        ),
-      )
-    }
+    presence.push({ key, kind: "keeper", x: pose.x, z: pose.z, working: pose.working })
     if (keeper.habitat_id !== null && keeper.habitat_id === input.overlay.selectedHabitatId) {
+      // The selected habitat's keepers and the way they still have to go.
+      nodes.push(node(`${key}:marker`, [pose.x, 0.68, pose.z], sphereGeometry(0.05), "#ffb347"))
       for (const [index, step] of keeper.route.slice(1).entries()) {
         nodes.push(
           node(
@@ -2192,7 +2072,7 @@ function staffNodes(
       }
     }
   }
-  return nodes
+  return { nodes, anchors }
 }
 
 function litterNodes(snapshot: Snapshot): RendererSceneNode[] {
@@ -2596,18 +2476,13 @@ export function buildActorFrame(input: SceneFrameInput): SceneFrame {
   const snapshot = presentationSnapshot(input.snapshot)
   const presence: Presence[] = []
   const animals = animalNodes(snapshot.animals, input, presence)
-  const guests = guestNodes(snapshot.guests, input, presence)
+  const people = peopleNodes(snapshot, input, presence)
   const depot = snapshot.animal_care_depot
 
-  const nodes = [
-    ...animals.nodes,
-    ...guests.nodes,
-    ...staffNodes(snapshot, input, presence),
-    ...maintenanceNodes(snapshot, input),
-  ]
+  const nodes = [...animals.nodes, ...people.nodes, ...maintenanceNodes(snapshot, input)]
 
   const anchors: PickAnchor[] = [
-    ...guests.anchors,
+    ...people.anchors,
     ...animals.anchors,
     ...snapshot.concessions.map(
       (stand) =>
@@ -2627,7 +2502,7 @@ export function buildActorFrame(input: SceneFrameInput): SceneFrame {
 /** Resolve validated content IDs to the renderer's existing presentation profiles.
  * This adapter never changes simulation records or selects gameplay rules.
  */
-function presentationSnapshot(snapshot: Snapshot): Snapshot {
+export function presentationSnapshot(snapshot: Snapshot): Snapshot {
   const speciesAsset = (key: string | null) => {
     if (key === null) {
       return null

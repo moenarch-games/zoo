@@ -8,6 +8,7 @@ export type PerfPhase =
   | "snapshotTransfer"
   | "snapshotParse"
   | "staticScene"
+  | "people"
   | "actorFrame"
   | "render"
   | "frame"

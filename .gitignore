@@ -11,6 +11,7 @@
 /apps/web/public/procedural-materials/
 /apps/web/public/zoo-sounds/
 /apps/web/public/zoo-ambience/
+/apps/web/public/toy-people/
 .DS_Store
 
 # Disposable dependencies, builds, and browser evidence.
