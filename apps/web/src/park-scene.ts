@@ -1,5 +1,4 @@
 import type { RendererSceneNode } from "@moritzbrantner/three-d-renderer"
-import { staticGlbSceneNodes } from "@moritzbrantner/three-d-renderer/static-glb"
 
 import type {
   Animal,
@@ -25,7 +24,7 @@ import type {
 } from "./game-types"
 import { STAGE_SIZE, stageArt } from "./life-stage"
 import { OVERLAY_COLORS } from "./overlay-colors"
-import type { SceneryKit } from "./scenery-kit"
+import type { KitPiece, SceneryKit } from "./scenery-kit"
 import { SCENERY_PIECES, type SceneryPiece } from "./scenery-manifest"
 import type { TerrainMaterial } from "./terrain-manifest"
 import { NO_ZONE_COLOR, zoneColor } from "./zone-colors"
@@ -38,9 +37,6 @@ import { NO_ZONE_COLOR, zoneColor } from "./zone-colors"
 export type Vec3 = [number, number, number]
 type Hex = `#${string}`
 type Quat = [number, number, number, number]
-type Triangle = [Vec3, Vec3, Vec3]
-
-type MeshGeometry = Extract<RendererSceneNode["geometry"], { kind: "mesh" }>
 
 export type SceneOverlay = {
   tool: Tool
@@ -102,6 +98,7 @@ export type SceneFrameInput = {
    * fall back to the readable low-poly figures.
    */
   animalHeights: ReadonlyMap<string, number> | null
+  kit: SceneryKit
 }
 
 /** The uniform park scale of the `zoo-animals` characters (metres → park units). */
@@ -214,84 +211,15 @@ function shade(color: Hex, amount: number): Hex {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Faceted meshes. Each triangle owns its vertices so computed normals stay flat (low-poly look).
-
-function facetedMesh(resourceKey: string, triangles: Triangle[]): MeshGeometry {
-  const center = triangles
-    .flat()
-    .reduce<Vec3>((sum, p) => [sum[0] + p[0], sum[1] + p[1], sum[2] + p[2]], [0, 0, 0])
-    .map((value) => value / (triangles.length * 3)) as Vec3
-  const positions: Vec3[] = []
-  const indices: number[] = []
-  for (const [a, b, c] of triangles) {
-    const ab: Vec3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
-    const ac: Vec3 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
-    const normal: Vec3 = [
-      ab[1] * ac[2] - ab[2] * ac[1],
-      ab[2] * ac[0] - ab[0] * ac[2],
-      ab[0] * ac[1] - ab[1] * ac[0],
-    ]
-    const outward: Vec3 = [
-      (a[0] + b[0] + c[0]) / 3 - center[0],
-      (a[1] + b[1] + c[1]) / 3 - center[1],
-      (a[2] + b[2] + c[2]) / 3 - center[2],
-    ]
-    const facesOut = normal[0] * outward[0] + normal[1] * outward[1] + normal[2] * outward[2] >= 0
-    const base = positions.length
-    positions.push(a, ...(facesOut ? [b, c] : [c, b]))
-    indices.push(base, base + 1, base + 2)
-  }
-  return { kind: "mesh", resourceKey, positions, indices }
-}
-
-/** Gable roof prism: 1 × 1 footprint centered on the origin, ridge along X, height 1. */
-const GABLE_ROOF = facetedMesh("zoo:gable-roof:v1", [
-  [
-    [-0.5, 0, -0.5],
-    [0.5, 0, -0.5],
-    [0.5, 1, 0],
-  ],
-  [
-    [-0.5, 0, -0.5],
-    [0.5, 1, 0],
-    [-0.5, 1, 0],
-  ],
-  [
-    [-0.5, 0, 0.5],
-    [0.5, 1, 0],
-    [0.5, 0, 0.5],
-  ],
-  [
-    [-0.5, 0, 0.5],
-    [-0.5, 1, 0],
-    [0.5, 1, 0],
-  ],
-  [
-    [-0.5, 0, -0.5],
-    [-0.5, 1, 0],
-    [-0.5, 0, 0.5],
-  ],
-  [
-    [0.5, 0, -0.5],
-    [0.5, 0, 0.5],
-    [0.5, 1, 0],
-  ],
-  [
-    [-0.5, 0, -0.5],
-    [-0.5, 0, 0.5],
-    [0.5, 0, 0.5],
-  ],
-  [
-    [-0.5, 0, -0.5],
-    [0.5, 0, 0.5],
-    [0.5, 0, -0.5],
-  ],
-])
-
-// ---------------------------------------------------------------------------------------------
 // Node helpers
 
-type PartOptions = { opacity?: number; rotation?: Quat; scale?: Vec3 }
+type PartOptions = {
+  opacity?: number
+  rotation?: Quat
+  scale?: Vec3
+  /** Shown in its own colours whatever the light, for marks that must be noticed. */
+  unlit?: boolean
+}
 
 function node(
   id: string,
@@ -307,7 +235,8 @@ function node(
   if (options.scale) {
     transform.scale = options.scale
   }
-  const result: RendererSceneNode = { id, transform, geometry, color }
+  const base = { id, transform, geometry, color }
+  const result: RendererSceneNode = options.unlit ? { ...base, unlit: true } : base
   if (options.opacity !== undefined && options.opacity < 1) {
     result.opacity = options.opacity
   }
@@ -318,6 +247,8 @@ const boxGeometry = (size: Vec3) => ({ kind: "box", size }) as const
 const cylinderGeometry = (radius: number, height: number) =>
   ({ kind: "cylinder", radius, height }) as const
 const sphereGeometry = (radius: number) => ({ kind: "sphere", radius }) as const
+
+type PieceOptions = { color?: Hex; turn?: number; unlit?: boolean }
 
 /** Places parts in a model-local frame (x right, y up, z forward) at a ground origin and yaw. */
 function model(prefix: string, origin: { x: number; z: number }, yaw = 0, lift = 0) {
@@ -354,25 +285,19 @@ function model(prefix: string, origin: { x: number; z: number }, yaw = 0, lift =
         ...options,
         rotation: localRotation(options.rotation),
       }),
-    mesh: (
+    /** An asset-tooling piece in this frame (#190), facing the model's front; `color` tints it. */
+    piece: (
+      kit: SceneryKit,
+      piece: KitPiece,
       part: string,
-      geometry: MeshGeometry,
-      local: Vec3,
-      scale: Vec3,
-      color: Hex,
-      options: PartOptions = {},
-    ) =>
-      node(`${prefix}:${part}`, at(local), geometry, color, {
-        ...options,
-        scale,
-        rotation: localRotation(options.rotation),
+      local: Vec3 = [0, 0, 0],
+      { color = "#ffffff", turn = 0, unlit = false }: PieceOptions = {},
+    ) => [
+      node(`${prefix}:${part}/${piece}`, at(local), kit.pieces[piece], color, {
+        rotation: turn === 0 ? rotation : yawQuaternion(yaw + turn),
+        unlit,
       }),
-    /** An asset-tooling `zoo-scenery` piece in this frame (#190), facing the model's front. */
-    piece: (kit: SceneryKit, piece: SceneryPiece, part: string, local: Vec3 = [0, 0, 0]) =>
-      staticGlbSceneNodes(kit.pieces[piece], {
-        id: `${prefix}:${part}`,
-        transform: { translation: at(local), rotationQuaternion: rotation },
-      }),
+    ],
   }
 }
 
@@ -449,36 +374,26 @@ function standingLift(cells: Map<string, Cell>, x: number, y: number): number {
   return cell.height * ELEVATION_STEP
 }
 
+/** The `zoo-buildings` piece of each habitat object zoo-core knows (#97). */
+function objectPiece(object: HabitatObject): KitPiece {
+  if (object.role === "shelter") {
+    return object.key === "large_shelter" ? "shelter-large" : "shelter-basic"
+  }
+  return object.key === "log_pile" ? "play-logs" : "play-boulder"
+}
+
 function habitatObjectNodes(
   prefix: string,
   object: HabitatObject,
   lift: number,
+  kit: SceneryKit,
 ): RendererSceneNode[] {
-  const m = model(
-    `${prefix}:object:${object.id}`,
-    { x: object.x + 0.5, z: object.y + 0.5 },
-    Math.PI,
-    lift,
-  )
-  if (object.role === "shelter") {
-    const s = object.key === "large_shelter" ? 1.25 : 1
-    return [
-      m.box("back", [0, 0.3 * s, 0.18 * s], [0.72 * s, 0.6 * s, 0.08], "#8d6a45"),
-      m.box("left", [-0.32 * s, 0.3 * s, 0], [0.08, 0.6 * s, 0.44 * s], "#8d6a45"),
-      m.box("right", [0.32 * s, 0.3 * s, 0], [0.08, 0.6 * s, 0.44 * s], "#8d6a45"),
-      m.mesh("roof", GABLE_ROOF, [0, 0.6 * s, 0], [0.86 * s, 0.26 * s, 0.6 * s], "#6c7a4a"),
-    ]
-  }
-  if (object.key === "log_pile") {
-    return [
-      m.box("log-a", [0, 0.06, -0.1], [0.62, 0.12, 0.12], "#7a5536"),
-      m.box("log-b", [0, 0.06, 0.06], [0.58, 0.12, 0.12], "#86603d"),
-      m.box("log-c", [0, 0.17, -0.02], [0.54, 0.11, 0.11], "#6f4d30"),
-    ]
-  }
+  const x = object.x + 0.5
+  const z = object.y + 0.5
+  const m = model(`${prefix}:object:${object.id}`, { x, z }, 0, lift)
   return [
-    m.sphere("boulder", [0, 0.2, 0], 0.26, "#9a958a", { scale: [1.2, 0.8, 1] }),
-    m.sphere("pebble", [0.24, 0.07, 0.16], 0.09, "#86817a"),
+    blobShadow(`${prefix}:object:${object.id}:shadow`, x, z, 0.42, 0.16, lift),
+    ...m.piece(kit, objectPiece(object), "piece"),
   ]
 }
 
@@ -817,14 +732,12 @@ function sceneryPiece(
   yaw: number,
   lift = 0,
 ): RendererSceneNode[] {
-  const nodes = staticGlbSceneNodes(kit.pieces[piece], {
-    id,
-    transform: {
-      translation: [x, lift, z],
-      rotationQuaternion: yawQuaternion(yaw),
+  const nodes = [
+    node(`${id}/${piece}`, [x, lift, z], kit.pieces[piece], "#ffffff", {
+      rotation: yawQuaternion(yaw),
       scale: [scale, scale, scale],
-    },
-  })
+    }),
+  ]
   const shadow = SCENERY_SHADOW[piece]
   return shadow !== undefined
     ? [blobShadow(`${id}:shadow`, x, z, shadow * scale, 0.22, lift), ...nodes]
@@ -1425,7 +1338,13 @@ function fenceNodes(snapshot: Snapshot, placement: PlacementEvaluation | null, k
     connect(start, style, alongX ? EAST : SOUTH)
     connect(end, style, alongX ? WEST : NORTH)
   }
+  // The towers of the entrance stand where the park wall ends.
+  const { x: gateX, y: gateY } = snapshot.entrance
+  const towers = fenceEndpoints(gateX, gateY, entranceSide(snapshot)).map(pointKey)
   for (const [key, { x, z, style, ports }] of corners) {
+    if (style === "boundary" && towers.includes(pointKey([x, 0, z]))) {
+      continue
+    }
     const { junction, turns } = fenceJunction(ports)
     const m = model(`fence:${key}`, { x, z }, (turns * Math.PI) / 2)
     nodes.push(...m.piece(kit, `fence-${junction}-${style}`, junction))
@@ -1465,7 +1384,7 @@ function fenceNodes(snapshot: Snapshot, placement: PlacementEvaluation | null, k
 // ---------------------------------------------------------------------------------------------
 // Buildings
 
-function entranceGateNodes(snapshot: Snapshot): RendererSceneNode[] {
+function entranceGateNodes(snapshot: Snapshot, kit: SceneryKit): RendererSceneNode[] {
   const side = entranceSide(snapshot)
   const normal = sideNormal(side)
   // The gate straddles the park boundary edge of the entrance tile, front facing outward.
@@ -1474,97 +1393,57 @@ function entranceGateNodes(snapshot: Snapshot): RendererSceneNode[] {
     z: snapshot.entrance.y + 0.5 + normal.z * 0.5,
   }
   const m = model("building:entrance", origin, yawFacing(side))
-  const stone: Hex = "#e2d3aa"
-  const trim: Hex = "#f1e8cc"
-  const roof: Hex = "#b4523c"
-  const nodes: RendererSceneNode[] = []
-
-  for (const sign of [-1, 1]) {
-    const s = sign < 0 ? "left" : "right"
-    nodes.push(
-      m.box(`pillar-${s}`, [0.62 * sign, 0.72, 0], [0.26, 1.44, 0.34], stone),
-      m.box(`pillar-cap-${s}`, [0.62 * sign, 1.49, 0], [0.34, 0.08, 0.42], trim),
-      m.cylinder(`flagpole-${s}`, [0.62 * sign, 1.85, 0], 0.018, 0.64, "#dcdcdc"),
-      m.box(
-        `flag-${s}`,
-        [0.62 * sign + 0.13 * sign, 2.06, 0],
-        [0.24, 0.15, 0.02],
-        sign < 0 ? "#e0bf65" : "#4d9b7c",
-      ),
-      // Ticket booths flank the gate outside the park.
-      m.box(`booth-${s}`, [1.28 * sign, 0.4, 0.58], [0.72, 0.8, 0.72], stone),
-      m.mesh(`booth-roof-${s}`, GABLE_ROOF, [1.28 * sign, 0.8, 0.58], [0.9, 0.38, 0.9], roof),
-      m.box(
-        `booth-window-${s}`,
-        [1.28 * sign - 0.36 * sign, 0.5, 0.58],
-        [0.03, 0.26, 0.4],
-        "#8fcbd9",
-      ),
-      m.box(`booth-counter-${s}`, [1.28 * sign - 0.4 * sign, 0.36, 0.58], [0.1, 0.04, 0.44], trim),
-    )
-  }
-  nodes.push(
-    m.box("lintel", [0, 1.68, 0], [1.66, 0.36, 0.2], "#2f6b58"),
-    m.box("sign", [0, 1.68, 0.11], [1.2, 0.24, 0.03], "#e0bf65"),
-    m.box("sign-back", [0, 1.68, -0.11], [1.2, 0.24, 0.03], "#e0bf65"),
-    m.box("roof", [0, 1.92, 0], [1.8, 0.1, 0.36], roof),
-  )
-  // "ZOO" lettering as raised blocks on the outward face of the sign.
-  const letter = (part: string, x: number, y: number, w: number, h: number, tilt = 0) =>
-    m.box(
-      `letter-${part}`,
-      [x, 1.68 + y, 0.13],
-      [w, h, 0.02],
-      "#2f4a3d",
-      tilt === 0 ? {} : { rotation: axisQuaternion("z", tilt) },
-    )
-  nodes.push(
-    letter("z-top", -0.3, 0.07, 0.18, 0.035),
-    letter("z-mid", -0.3, 0, 0.035, 0.2, -0.85),
-    letter("z-bottom", -0.3, -0.07, 0.18, 0.035),
-    ...[0, 0.3].flatMap((offset, index) => [
-      letter(`o${index}-l`, offset - 0.07, 0, 0.035, 0.17),
-      letter(`o${index}-r`, offset + 0.07, 0, 0.035, 0.17),
-      letter(`o${index}-t`, offset, 0.07, 0.17, 0.035),
-      letter(`o${index}-b`, offset, -0.07, 0.17, 0.035),
-    ]),
-  )
-  return nodes
+  return [
+    ...m.piece(kit, "gate-entrance", "gate"),
+    // Ticket booths flank the road outside the park, turned a little towards it.
+    ...[-1, 1].flatMap((sign) => {
+      const local: Vec3 = [1.5 * sign, 0, 0.72]
+      const [x, , z] = m.at(local)
+      return [
+        blobShadow(`building:entrance:booth:${sign}:shadow`, x, z, 0.44, 0.16, -0.05),
+        ...m.piece(kit, "booth-ticket", `booth:${sign}`, [local[0], -0.05, local[2]], {
+          turn: -0.35 * sign,
+        }),
+      ]
+    }),
+  ]
 }
 
-function depotNodes(snapshot: Snapshot): RendererSceneNode[] {
+function depotNodes(snapshot: Snapshot, kit: SceneryKit): RendererSceneNode[] {
   const depot = snapshot.animal_care_depot
   const x = depot.x + 0.5
   const z = depot.y + 0.5
-  const m = model("building:depot", { x, z })
-  const nodes: RendererSceneNode[] = [
+  const m = model("building:depot", { x, z }, facingNearestPath(snapshot, depot.x, depot.y))
+  const nodes = [
     blobShadow("building:depot:shadow", x, z, 0.62, 0.18),
-    m.box("plinth", [0, 0.04, 0], [0.98, 0.08, 0.92], "#a9a68f"),
-    m.box("shell", [0, 0.42, -0.02], [0.88, 0.7, 0.78], "#d1cbb2"),
-    m.mesh("roof", GABLE_ROOF, [0, 0.77, -0.02], [1.0, 0.36, 0.92], "#56706c"),
-    m.box("garage-door", [0, 0.32, 0.375], [0.5, 0.5, 0.03], "#42695f"),
-    m.box("sign", [0, 0.68, 0.38], [0.5, 0.12, 0.03], "#e0bf65"),
-    m.box("window", [0.33, 0.47, 0.375], [0.14, 0.14, 0.02], "#8fcbd9"),
-    m.cylinder("vent", [-0.25, 1.05, -0.1], 0.05, 0.2, "#6f7e7b"),
+    ...m.piece(kit, "depot-care", "barn"),
   ]
-  for (const [index, y] of [0.16, 0.26, 0.36, 0.46].entries()) {
-    nodes.push(m.box(`slat:${index}`, [0, y, 0.393], [0.46, 0.018, 0.01], "#e8dfc2"))
-  }
-  // Feed crates stacked beside the depot reflect current stock.
+  // Feed crates stacked on both sides of the door reflect current stock.
   const crates = Math.min(depot.feed_crates, 6)
   for (let index = 0; index < crates; index += 1) {
-    const column = index % 3
-    const layer = Math.floor(index / 3)
+    const side = index % 2 === 0 ? 1 : -1
     nodes.push(
-      m.box(
+      ...m.piece(
+        kit,
+        "crate-feed",
         `crate:${index}`,
-        [-0.34 + column * 0.12, 0.05 + layer * 0.1, 0.42],
-        [0.1, 0.09, 0.1],
-        "#b8874f",
+        [0.37 * side, 0.08 + Math.floor(index / 2) * 0.087, 0.44],
+        { turn: (hash(index, 5) - 0.5) * 0.5 },
       ),
     )
   }
   return nodes
+}
+
+/** Out of order: the piece in the shade, with a no-entry board over its front. */
+const BROKEN: Hex = "#8c8078"
+const WORN: Hex = "#cfc5ba"
+
+function conditionTint(state: Snapshot["concessions"][number]["service_state"]): Hex {
+  if (state === "failed") {
+    return BROKEN
+  }
+  return state === "degraded" ? WORN : "#ffffff"
 }
 
 function concessionNodes(snapshot: Snapshot, kit: SceneryKit): RendererSceneNode[] {
@@ -1584,7 +1463,7 @@ function concessionNodes(snapshot: Snapshot, kit: SceneryKit): RendererSceneNode
     if (stand.utility) {
       nodes.push(
         blobShadow(`concession:${stand.id}:shadow`, x, z, 0.48, 0.15),
-        ...utilityPlantNodes(m, stand.utility, stand.service_state),
+        ...utilityPlantNodes(m, stand.utility, stand.service_state, kit),
       )
       continue
     }
@@ -1595,57 +1474,30 @@ function concessionNodes(snapshot: Snapshot, kit: SceneryKit): RendererSceneNode
       )
       continue
     }
-    const accent: Hex = stand.kind === "food" ? "#e0913f" : "#4fa9c7"
-    let awning: Hex = accent
-    if (stand.service_state === "failed") {
-      awning = "#7c4a44"
-    } else if (stand.service_state === "degraded") {
-      awning = shade(accent, -0.3)
-    }
-
+    const food = stand.kind === "food"
     nodes.push(
       blobShadow(`concession:${stand.id}:shadow`, x, z, 0.5, 0.16),
-      m.box("booth", [0, 0.34, -0.06], [0.72, 0.62, 0.56], "#f2ead2"),
-      m.box("service-window", [0, 0.44, 0.225], [0.5, 0.24, 0.02], "#4a3a26"),
-      m.box("counter", [0, 0.3, 0.29], [0.64, 0.06, 0.14], "#caa06a"),
-      m.cylinder("post-left", [-0.36, 0.52, 0.34], 0.02, 1.0, "#f2ead2"),
-      m.cylinder("post-right", [0.36, 0.52, 0.34], 0.02, 1.0, "#f2ead2"),
-      m.box("sign", [0, 0.86, -0.06], [0.46, 0.2, 0.06], awning),
+      ...m.piece(kit, food ? "stall-food" : "stall-drink", "stall", [0, 0, 0], {
+        color: conditionTint(stand.service_state),
+      }),
     )
-    for (const [index, stripeX] of [-0.32, -0.16, 0, 0.16, 0.32].entries()) {
-      nodes.push(
-        m.box(
-          `awning:${index}`,
-          [stripeX, 0.72, 0.18],
-          [0.16, 0.05, 0.5],
-          index % 2 ? "#fbf6ea" : awning,
-          {
-            rotation: axisQuaternion("x", 0.22),
-          },
-        ),
-      )
+    if (stand.service_state === "failed" || stand.stand?.open === false) {
+      nodes.push(...m.piece(kit, "board-closed", "closed", food ? [0, 0.4, 0.36] : [0, 0.38, 0.45]))
     }
-    if (stand.kind === "food") {
-      nodes.push(
-        m.cylinder("bun-bottom", [0, 1.0, -0.06], 0.1, 0.04, "#d99b4a"),
-        m.cylinder("patty", [0, 1.045, -0.06], 0.095, 0.035, "#6b4b33"),
-        m.sphere("bun-top", [0, 1.07, -0.06], 0.1, "#e0a653", { scale: [1, 0.5, 1] }),
-      )
-    } else {
-      nodes.push(
-        m.cylinder("cup", [0, 1.05, -0.06], 0.07, 0.17, "#fbf6ea"),
-        m.cylinder("straw", [0.03, 1.18, -0.06], 0.012, 0.14, "#c9483b"),
-      )
-    }
-    if (stand.service_state === "failed") {
-      nodes.push(m.box("closed-board", [0, 0.44, 0.245], [0.52, 0.2, 0.02], "#6b4e32"))
-    }
+  }
+  // A caution sign stands in front of whatever a mechanic has to mend.
+  for (const task of snapshot.maintenance) {
+    const m = model(
+      `maintenance:${task.id}`,
+      { x: task.x + 0.5, z: task.y + 0.5 },
+      facingNearestPath(snapshot, task.x, task.y),
+    )
+    nodes.push(...m.piece(kit, "sign-repair", "sign", [-0.28, 0.01, 0.5], { turn: 0.3 }))
   }
   return nodes
 }
 
-/** Toilets (#101), composed from primitives like the stands, and asset-tooling's park bench
- * (#190) and bin (#252). Closed toilets and full bins show it; the state itself is zoo-core's. */
+/** Toilets (#101), a park bench and asset-tooling's bin (#252). Closed toilets and full bins show it; the state itself is zoo-core's. */
 function comfortFacilityNodes(
   m: ReturnType<typeof model>,
   comfort: NonNullable<Snapshot["concessions"][number]["comfort"]>,
@@ -1653,21 +1505,16 @@ function comfortFacilityNodes(
 ): RendererSceneNode[] {
   switch (comfort.service) {
     case "toilet": {
-      const door: Hex = comfort.open ? "#4f7fa3" : "#7c4a44"
-      const nodes = [
-        m.box("block", [0, 0.38, -0.05], [0.72, 0.76, 0.56], "#e4edf1"),
-        m.box("roof", [0, 0.8, -0.05], [0.8, 0.08, 0.64], "#5f8fb0"),
-        m.box("door-left", [-0.17, 0.3, 0.235], [0.24, 0.5, 0.02], door),
-        m.box("door-right", [0.17, 0.3, 0.235], [0.24, 0.5, 0.02], door),
-        m.box("sign", [0, 0.66, 0.24], [0.26, 0.12, 0.02], "#fbfbf7"),
-      ]
+      const nodes = m.piece(kit, "toilets-park", "house", [0, 0, 0], {
+        color: comfort.open ? "#ffffff" : BROKEN,
+      })
       if (!comfort.open) {
-        nodes.push(m.box("closed-board", [0, 0.3, 0.255], [0.6, 0.12, 0.02], "#6b4e32"))
+        nodes.push(...m.piece(kit, "board-closed", "closed", [0, 0.28, 0.36]))
       }
       return nodes
     }
     case "bench":
-      return m.piece(kit, "bench-park", "bench")
+      return m.piece(kit, "bench-family", "bench")
     case "bin": {
       const nodes = m.piece(kit, "bin-park", "bin", [0, 0, 0.12])
       if (comfort.fill !== null && comfort.fill >= comfort.capacity) {
@@ -1678,12 +1525,13 @@ function comfortFacilityNodes(
   }
 }
 
-/** Water pumps and climate plants (#113), composed from primitives like the stands. A failed
- * plant goes dark and an overloaded one shows an amber lamp; the state itself is zoo-core's. */
+/** Water pumps and climate plants (#113). A failed plant goes dark and an overloaded one shows an
+ * amber lamp; the state itself is zoo-core's. */
 function utilityPlantNodes(
   m: ReturnType<typeof model>,
   utility: NonNullable<Snapshot["concessions"][number]["utility"]>,
   state: Snapshot["concessions"][number]["service_state"],
+  kit: SceneryKit,
 ): RendererSceneNode[] {
   let lamp: Hex = "#6fd38a"
   if (!utility.working) {
@@ -1691,26 +1539,15 @@ function utilityPlantNodes(
   } else if (utility.overloaded || state === "degraded") {
     lamp = "#e0b03f"
   }
-  const nodes =
-    utility.kind === "water"
-      ? [
-          m.box("plinth", [0, 0.05, 0], [0.7, 0.1, 0.6], "#9aa3a6"),
-          m.cylinder("tank", [-0.12, 0.38, -0.05], 0.2, 0.56, "#4f8fbf"),
-          m.cylinder("tank-cap", [-0.12, 0.68, -0.05], 0.21, 0.04, "#3c6f96"),
-          m.box("pump", [0.2, 0.22, 0.08], [0.2, 0.24, 0.22], "#5d6b70"),
-          m.cylinder("pipe", [0.05, 0.2, 0.08], 0.035, 0.3, "#3c6f96", {
-            rotation: axisQuaternion("z", Math.PI / 2),
-          }),
-        ]
-      : [
-          m.box("plinth", [0, 0.05, 0], [0.74, 0.1, 0.64], "#9aa3a6"),
-          m.box("cabinet", [0, 0.36, -0.04], [0.62, 0.52, 0.5], "#d9e4ea"),
-          m.cylinder("fan", [0, 0.64, -0.04], 0.2, 0.05, "#5f8fb0"),
-          m.box("grille", [0, 0.36, 0.215], [0.46, 0.34, 0.02], "#7d98a8"),
-        ]
-  nodes.push(m.sphere("lamp", [0.26, 0.6, 0.2], 0.05, lamp))
+  const water = utility.kind === "water"
+  const nodes = [
+    ...m.piece(kit, water ? "plant-water" : "plant-climate", "plant", [0, 0, 0], {
+      color: conditionTint(utility.working ? state : "failed"),
+    }),
+    m.sphere("lamp", water ? [0.29, 0.34, 0.06] : [0.22, 0.64, 0.2], 0.05, lamp),
+  ]
   if (!utility.working) {
-    nodes.push(m.box("out-of-order", [0, 0.2, 0.3], [0.5, 0.1, 0.02], "#6b4e32"))
+    nodes.push(...m.piece(kit, "board-closed", "closed", [0, 0.16, 0.42]))
   }
   return nodes
 }
@@ -1767,15 +1604,7 @@ function habitatNodes(habitat: Habitat, selected: boolean, kit: SceneryKit): Ren
   // Water trough against the north fence.
   const first = habitat.tiles[0] ?? habitat
   const trough = model(`${id}:trough`, { x: first.x + 0.55, z: first.y + 0.3 })
-  nodes.push(
-    trough.box("basin", [0, 0.08, 0], [0.5, 0.14, 0.22], "#7d6a52"),
-    trough.box(
-      "water",
-      [0, 0.155, 0],
-      [0.42, 0.02, 0.15],
-      habitat.water > 30 ? "#5fb3d1" : "#8e8a6d",
-    ),
-  )
+  nodes.push(...trough.piece(kit, habitat.water > 30 ? "trough-full" : "trough-low", "trough"))
 
   // zoo-scenery rocks, a boulder, grass tufts and (savanna species) an acacia.
   for (const placement of habitatPlacements(habitat)) {
@@ -1787,7 +1616,7 @@ function habitatNodes(habitat: Habitat, selected: boolean, kit: SceneryKit): Ren
     habitat.environment.terrain.map((cell) => [cellKey(cell.x, cell.y), cell] as const),
   )
   for (const object of habitat.environment.objects) {
-    nodes.push(...habitatObjectNodes(id, object, standingLift(cells, object.x, object.y)))
+    nodes.push(...habitatObjectNodes(id, object, standingLift(cells, object.x, object.y), kit))
   }
 
   if (habitat.animals === 0) {
@@ -2075,35 +1904,29 @@ function peopleNodes(snapshot: Snapshot, input: SceneFrameInput, presence: Prese
   return { nodes, anchors }
 }
 
-function litterNodes(snapshot: Snapshot): RendererSceneNode[] {
+const LITTER = ["litter-peel", "litter-cup", "litter-can"] as const
+
+function litterNodes(snapshot: Snapshot, kit: SceneryKit): RendererSceneNode[] {
   return snapshot.litter.flatMap((task) => {
     const x = task.x + 0.5 + jitter(task.id, 7) * 0.6
     const z = task.y + 0.5 + jitter(task.id, 8) * 0.6
-    const m = model(`litter:${task.id}`, { x, z }, hash(task.id) * 6)
-    return [
-      m.box("paper", [0, 0.035, 0], [0.09, 0.02, 0.07], "#f4f1e6"),
-      m.cylinder(
-        "can",
-        [0.07, 0.04, 0.03],
-        0.02,
-        0.05,
-        task.assigned_janitor_id === null ? "#d0584a" : "#e0bf65",
-      ),
-    ]
+    const m = model(`litter:${task.id}`, { x, z }, hash(task.id) * 6, 0.03)
+    return m.piece(kit, LITTER[task.id % LITTER.length]!, "litter")
   })
 }
 
+/** A spanner badge over everything broken: red while nobody comes, orange once a mechanic does. */
 function maintenanceNodes(snapshot: Snapshot, input: SceneFrameInput): RendererSceneNode[] {
-  return snapshot.maintenance.map((task) => {
-    const bob = input.animate ? Math.sin(input.timeSeconds * 3 + task.id) * 0.06 : 0
-    const spin = input.timeSeconds * 1.5
-    return node(
+  return snapshot.maintenance.flatMap((task) => {
+    const bob = input.animate ? Math.sin(input.timeSeconds * 3 + task.id) * 0.05 : 0
+    const m = model(
       `maintenance:${task.id}`,
-      [task.x + 0.5, 1.45 + bob, task.y + 0.5],
-      boxGeometry([0.16, 0.16, 0.16]),
-      task.assigned_mechanic_id === null ? "#e0473a" : "#f0a53a",
-      { rotation: multiplyQuaternion(yawQuaternion(spin), axisQuaternion("x", Math.PI / 4)) },
+      { x: task.x + 0.5, z: task.y + 0.5 },
+      input.timeSeconds * 1.2,
+      1.62 + bob,
     )
+    const badge = task.assigned_mechanic_id === null ? "marker-waiting" : "marker-assigned"
+    return m.piece(input.kit, badge, "badge", [0, 0, 0], { unlit: true })
   })
 }
 
@@ -2443,11 +2266,11 @@ export function buildStaticNodes(
     ...fenceNodes(snapshot, overlay.placement, kit),
     ...zoneNodes(snapshot, overlay),
     ...gateNodes(snapshot, overlay, kit),
-    ...entranceGateNodes(snapshot),
-    ...depotNodes(snapshot),
+    ...entranceGateNodes(snapshot, kit),
+    ...depotNodes(snapshot, kit),
     ...concessionNodes(snapshot, kit),
     ...decorationNodes(snapshot, kit, overlay.selectedDecorationIds),
-    ...litterNodes(snapshot),
+    ...litterNodes(snapshot, kit),
     ...decorateGhostNodes(snapshot, kit, overlay.decorateGhost),
     ...decorateAreaNodes(overlay.decorateArea),
     ...overlayNodes(overlay),

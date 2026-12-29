@@ -50,7 +50,10 @@ const LARGEST_SWAY = 0.16
 /** How far outside the gate guests appear and vanish. */
 const APPROACH_TILES = 5
 
-const SEAT_HEIGHT = 0.2
+/** The bench's seat (zoo-buildings' `bench-family`). */
+const SEAT_HEIGHT = 0.14
+/** The floor behind a stall's counter. */
+const STALL_FLOOR = 0.07
 
 /** Places to stand on a tile: four by four, a shoulder's width apart. */
 const CELL_STEPS = [-0.34, -0.115, 0.115, 0.34]
@@ -107,6 +110,7 @@ const ACTS: Record<Act, readonly string[]> = {
   treat: ["Pet_Low", "Use"],
   talk: ["Talk_Explain", "Talk", "Point"],
   coax: ["Feed"],
+  sell: ["idle", "Idle_Look", "Talk", "Wave", "Use"],
 }
 /** What children do as well when there is something to see. */
 const CHILD_WATCH = ["Cheer_Jump", "Wave", "Point", "Laugh"]
@@ -328,6 +332,9 @@ export class ParkPeople {
 
   private castFor(plan: PersonPlan): string {
     const roll = hash(plan.id, 77)
+    if (plan.sells) {
+      return plan.sells === "food" ? "vendor-man" : "vendor-woman"
+    }
     if (!plan.guest) {
       return pick(CASTS[plan.kind]!, plan.id)
     }
@@ -416,6 +423,7 @@ export class ParkPeople {
       case "stand":
         return `stand:${tile.x},${tile.y}:${place.look.join()}`
       case "seat":
+      case "post":
       case "inside":
         return `${place.kind}:${place.at.join()}`
     }
@@ -530,6 +538,8 @@ export class ParkPeople {
           { kind: "to", x, z },
         ]
       }
+      case "post":
+        return [{ kind: "to", x: place.at[0], z: place.at[1] }]
       case "inside": {
         const [x, z] = place.at
         const away = Math.hypot(cx - x, cz - z) || 1
@@ -831,7 +841,7 @@ export class ParkPeople {
     let look: [number, number] | null = null
     if (step?.kind === "work") {
       look = step.look
-    } else if (place.kind === "seat") {
+    } else if (place.kind === "seat" || place.kind === "post") {
       return place.yaw
     } else if (place.kind === "stand") {
       look = place.look
@@ -868,10 +878,11 @@ export class ParkPeople {
         this.play(person, this.choose(person))
       }
     }
-    const seat = sitting
-      ? SEAT_HEIGHT - this.facts(person.member.skeleton, "Sit").seat * person.scale
-      : 0
-    person.y += (seat - person.y) * (1 - Math.exp(-dt * 9))
+    let lift = person.plan.place.kind === "post" ? STALL_FLOOR : 0
+    if (sitting) {
+      lift = SEAT_HEIGHT - this.facts(person.member.skeleton, "Sit").seat * person.scale
+    }
+    person.y += (lift - person.y) * (1 - Math.exp(-dt * 9))
     if (person.before) {
       const { before } = person
       person.fade = still ? 0 : person.fade - dt / FADE_SECONDS

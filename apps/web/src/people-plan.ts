@@ -36,6 +36,7 @@ export type Act =
   | "treat"
   | "talk"
   | "coax"
+  | "sell"
 
 export type Place =
   /** On the way: anywhere on the tile will do. */
@@ -43,10 +44,12 @@ export type Place =
   /** On the tile, as close as there is room to what they look at. */
   | { kind: "stand"; look: [number, number] }
   | { kind: "seat"; at: [number, number]; yaw: number }
+  /** At one spot, behind a counter. */
+  | { kind: "post"; at: [number, number]; yaw: number }
   /** Behind a door. */
   | { kind: "inside"; at: [number, number] }
 
-export type PersonKind = "guest" | "keeper" | "vet" | "janitor" | "mechanic"
+export type PersonKind = "guest" | "keeper" | "vet" | "janitor" | "mechanic" | "vendor"
 
 export type PersonPlan = {
   key: string
@@ -57,6 +60,8 @@ export type PersonPlan = {
   act: Act
   /** What they carry on the way. */
   carries: "feed-bucket" | "toolbox" | null
+  /** What a vendor sells. */
+  sells: "food" | "drink" | null
   guest: Guest | null
   /** What a janitor or mechanic is on the way to work on. */
   workAt: [number, number] | null
@@ -232,6 +237,7 @@ export function planPeople(snapshot: Snapshot, facing: FacilityFacing): PersonPl
       tile: guest,
       ...guestPlace(guest, snapshot, facing, seats),
       carries: null,
+      sells: null,
       guest,
       workAt: null,
       done: 0,
@@ -257,6 +263,7 @@ export function planPeople(snapshot: Snapshot, facing: FacilityFacing): PersonPl
       place: janitor.target ? { kind: "walk" } : { kind: "stand", look: centre(janitor) },
       act: "ready",
       carries: null,
+      sells: null,
       guest: null,
       workAt: facility ? centre(facility) : litterAt(janitor.target),
       done: janitor.tasks_completed,
@@ -275,6 +282,7 @@ export function planPeople(snapshot: Snapshot, facing: FacilityFacing): PersonPl
           : { kind: "walk" },
       act: "ready",
       carries: "toolbox",
+      sells: null,
       guest: null,
       workAt: task ? centre(task) : null,
       done: mechanic.repairs_completed,
@@ -288,6 +296,34 @@ export function planPeople(snapshot: Snapshot, facing: FacilityFacing): PersonPl
       tile: keeper,
       ...keeperPlace(keeper, snapshot),
       carries: keeper.carrying_feed ? "feed-bucket" : null,
+      sells: null,
+      guest: null,
+      workAt: null,
+      done: 0,
+    })
+  }
+  // Whoever sells stands behind the counter for as long as the stand is open and staffed.
+  for (const stand of snapshot.concessions) {
+    if (!stand.stand?.open || stand.stand.vendors === 0 || stand.service_state === "failed") {
+      continue
+    }
+    const food = stand.kind === "food"
+    const yaw = facing(stand)
+    const [x, z] = centre(stand)
+    const forward = food ? -0.03 : 0.06
+    plans.push({
+      key: `vendor:${stand.id}`,
+      id: stand.id,
+      kind: "vendor",
+      tile: stand,
+      place: {
+        kind: "post",
+        at: [x + Math.sin(yaw) * forward, z + Math.cos(yaw) * forward],
+        yaw,
+      },
+      act: "sell",
+      carries: null,
+      sells: food ? "food" : "drink",
       guest: null,
       workAt: null,
       done: 0,

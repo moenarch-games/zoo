@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect x="9" y="20" width="46" height="24" fill="#6b4a32" stroke="#3a2a1e" stroke-width="3"/>
+  <path d="M21 32C21 27 26 24.5 32 24.5C38 24.5 43 27 43 32Z" fill="#f2a94e"/>
+  <path d="M20 34.5H44" fill="none" stroke="#8ccf5f" stroke-width="4" stroke-linecap="round"/>
+  <rect x="21" y="36" width="22" height="5" fill="#f2a94e"/>
+  <rect x="5.5" y="41" width="53" height="17" rx="3" fill="#c98a4b" stroke="#3a2a1e" stroke-width="3"/>
+  <path d="M10 49.5H54" fill="none" stroke="#9c6433" stroke-width="3"/>
+  <g stroke="#3a2a1e" stroke-width="2.5" stroke-linejoin="round">
+    <path d="M10.0 5H18.8L14.9 17V18.5C14.9 26 3.5 26 3.5 18.5V17Z" fill="#e2604a"/>
+    <path d="M18.8 5H27.6L26.3 17V18.5C26.3 26 14.9 26 14.9 18.5V17Z" fill="#fff1cf"/>
+    <path d="M27.6 5H36.4L37.7 17V18.5C37.7 26 26.3 26 26.3 18.5V17Z" fill="#e2604a"/>
+    <path d="M36.4 5H45.2L49.1 17V18.5C49.1 26 37.7 26 37.7 18.5V17Z" fill="#fff1cf"/>
+    <path d="M45.2 5H54.0L60.5 17V18.5C60.5 26 49.1 26 49.1 18.5V17Z" fill="#e2604a"/>
+  </g>
+</svg>

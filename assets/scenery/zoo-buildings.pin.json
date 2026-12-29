@@ -1,0 +1,32 @@
+{
+  "release": "zoo-buildings",
+  "tarUrl": "https://github.com/moritzbrantner/asset-tooling/releases/download/zoo-buildings-v1/zoo-buildings.tar",
+  "tarSha256": "92543bcf559a6dbadac19fb0ecdc1c515bd7c7862bb6d1005dae55a035961ade",
+  "assetToolingCommit": "e43a6c28180fcfef9113d12e0aa42a67c4b802a5",
+  "profile": "static-glb-png-v1",
+  "pieces": {
+    "gate-entrance": { "key": "gate.mesh", "variant": "entrance" },
+    "booth-ticket": { "key": "booth.mesh", "variant": "ticket" },
+    "depot-care": { "key": "depot.mesh", "variant": "care" },
+    "crate-feed": { "key": "crate.mesh", "variant": "feed" },
+    "stall-food": { "key": "stall.mesh", "variant": "food" },
+    "stall-drink": { "key": "stall.mesh", "variant": "drink" },
+    "toilets-park": { "key": "toilets.mesh", "variant": "park" },
+    "board-closed": { "key": "board.mesh", "variant": "closed" },
+    "plant-water": { "key": "plant.mesh", "variant": "water" },
+    "plant-climate": { "key": "plant.mesh", "variant": "climate" },
+    "sign-repair": { "key": "sign.mesh", "variant": "repair" },
+    "marker-waiting": { "key": "marker.mesh", "variant": "waiting" },
+    "marker-assigned": { "key": "marker.mesh", "variant": "assigned" },
+    "litter-peel": { "key": "litter.mesh", "variant": "peel" },
+    "litter-cup": { "key": "litter.mesh", "variant": "cup" },
+    "litter-can": { "key": "litter.mesh", "variant": "can" },
+    "shelter-basic": { "key": "shelter.mesh", "variant": "basic" },
+    "shelter-large": { "key": "shelter.mesh", "variant": "large" },
+    "play-logs": { "key": "play.mesh", "variant": "logs" },
+    "play-boulder": { "key": "play.mesh", "variant": "boulder" },
+    "trough-full": { "key": "trough.mesh", "variant": "full" },
+    "trough-low": { "key": "trough.mesh", "variant": "low" },
+    "bench-family": { "key": "bench.mesh", "variant": "family" }
+  }
+}

@@ -102,7 +102,8 @@ export async function runFenceJunctionsAcceptance(context) {
   // and the tee at the second loses that arm.
   await expectPiece("wood:5:3:end")
   await expectPiece("wood:5:4:corner")
-  // The park wall turns its four corners and ends beside the entrance.
+  // The park wall turns its four corners and runs up to the entrance, whose two towers stand on the
+  // corners beside it in place of the wall's end posts.
   for (const [x, z] of [
     [0, 0],
     [20, 0],
@@ -111,8 +112,16 @@ export async function runFenceJunctionsAcceptance(context) {
   ]) {
     await expectPiece(`boundary:${x}:${z}:corner`)
   }
-  await expectPiece("boundary:0:7:end")
-  await expectPiece("boundary:0:8:end")
+  await expectPiece("boundary:0:6:straight")
+  await expectPiece("boundary:0:9:straight")
+  const atGate = await evaluate(
+    `["fence:boundary:0:7:", "fence:boundary:0:8:", "building:entrance:gate/"].map((id) => window.__zooParkView.staticNodeCount(id))`,
+  )
+  assert(
+    atGate[0] === 0 && atGate[1] === 0 && atGate[2] === 1,
+    "#258: the entrance does not close the gap in the park wall",
+    atGate,
+  )
 
   await clickButton("Inspect")
   await settleCamera()
