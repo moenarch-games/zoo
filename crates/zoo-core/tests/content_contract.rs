@@ -16,14 +16,16 @@ fn accepted(result: String) {
     assert_eq!(result["ok"], true, "{result}");
 }
 #[test]
-fn default_catalog_preserves_six_species_public_rules() {
+fn default_catalog_preserves_species_public_rules() {
+    // The six original species keep their rules; #138 appends the solitary tiger.
     let expected = json!([
         ["capybara", 25000, 95, 2, 4],
         ["flamingo", 18000, 80, 3, 2],
         ["zebra", 40000, 125, 3, 5],
         ["giraffe", 65000, 160, 2, 8],
         ["elephant", 90000, 190, 2, 12],
-        ["penguin", 30000, 110, 4, 3]
+        ["penguin", 30000, 110, 4, 3],
+        ["tiger", 110000, 200, 1, 10]
     ]);
     let actual: Vec<Value> = catalog()["species"]
         .as_array()
@@ -43,6 +45,7 @@ fn default_catalog_preserves_six_species_public_rules() {
     // The default park adopts from the free, welcoming catalog (#110b); catalog purchase costs
     // are what optional animal markets charge.
     let offers = view(&ZooGame::new())["species_catalog"].clone();
+    assert_eq!(offers.as_array().unwrap().len(), 7);
     for (offer, row) in offers
         .as_array()
         .unwrap()

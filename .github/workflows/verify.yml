@@ -202,6 +202,7 @@ jobs:
             apps/web/test-results/pricing-*.png
             apps/web/test-results/finances-*.png
             apps/web/test-results/mixed-species-*.png
+            apps/web/test-results/tiger-*.png
             apps/web/test-results/animal-health-*.png
             apps/web/test-results/animated-animals-*.png
             apps/web/test-results/animal-watch-*.png

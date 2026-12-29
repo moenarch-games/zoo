@@ -818,12 +818,24 @@ impl Catalog {
         }
         let manifest: Value = serde_json::from_str(include_str!("../../../assets/3d/catalog.json"))
             .expect("repository asset manifest is valid JSON");
+        // The animal presentations the park view can draw: the pieces it stages from the pinned
+        // asset-tooling `zoo-animals` release (#112, #138), not a permissive generic fallback.
+        let animal_pin: Value =
+            serde_json::from_str(include_str!("../../../assets/animals/zoo-animals.pin.json"))
+                .expect("zoo-animals pin is valid JSON");
+        let animal_presentations: HashSet<&str> = animal_pin["pieces"]
+            .as_object()
+            .expect("zoo-animals pin pieces")
+            .keys()
+            .map(String::as_str)
+            .collect();
         let assets: HashSet<&str> = manifest["assets"]
             .as_array()
             .expect("asset manifest entries")
             .iter()
             .filter_map(|entry| entry["id"].as_str())
             .chain(SCENE_COMPOSED_PRESENTATIONS.iter().copied())
+            .chain(animal_presentations.iter().copied())
             .collect();
         let mut unlocks = HashSet::new();
         for (i, unlock) in self.unlocks.iter().enumerate() {
@@ -1028,13 +1040,7 @@ impl Catalog {
                     ));
                 }
             }
-            // These are the animal presentation profiles supported by the
-            // existing renderer, not a permissive generic-asset fallback.
-            if ![
-                "capybara", "flamingo", "zebra", "giraffe", "elephant", "penguin",
-            ]
-            .contains(&species.asset_ref.as_str())
-            {
+            if !animal_presentations.contains(species.asset_ref.as_str()) {
                 return Err(format!(
                     "{prefix}/asset_ref: unsupported animal presentation"
                 ));

@@ -620,6 +620,76 @@
           }
         ]
       }
+    },
+    {
+      "key": "tiger",
+      "label": "Tiger",
+      "lifecycle": {
+        "baby_days": 3,
+        "juvenile_days": 7,
+        "adult_days": 55,
+        "gestation_days": 5,
+        "rest_days": 12
+      },
+      "containment": { "fence_wear_percent_per_day": 12 },
+      "behavior": {
+        "wander": 3,
+        "rest": 5,
+        "enrichment": 3,
+        "social": 0,
+        "social_spacing": 3,
+        "hunger_per_hour": 12,
+        "thirst_per_hour": 8
+      },
+      "habitat": {
+        "ground_cover": "grass",
+        "ground_cover_percent": 60,
+        "shallow_water_tiles": 2,
+        "deep_water_tiles": 0,
+        "shelter": true,
+        "enrichment": true
+      },
+      "purchase_cost_cents": 110000,
+      "appeal": 200,
+      "minimum_social_group": 1,
+      "space_per_animal": 10,
+      "minimum_fence_height_cm": 250,
+      "hourly_upkeep_cents": 250,
+      "asset_ref": "tiger",
+      "unlock_ref": "available",
+      "care": {
+        "required_keepers": 2,
+        "schedule": [
+          {
+            "category": "feeding",
+            "first_minute_of_day": 480,
+            "interval_minutes": 360,
+            "priority": 5,
+            "work_minutes": 20
+          },
+          {
+            "category": "cleaning",
+            "first_minute_of_day": 360,
+            "interval_minutes": 360,
+            "priority": 3,
+            "work_minutes": 30
+          },
+          {
+            "category": "inspection",
+            "first_minute_of_day": 600,
+            "interval_minutes": 1440,
+            "priority": 2,
+            "work_minutes": 10
+          },
+          {
+            "category": "enrichment",
+            "first_minute_of_day": 960,
+            "interval_minutes": 1440,
+            "priority": 2,
+            "work_minutes": 20
+          }
+        ]
+      }
     }
   ],
   "species_compatibility": [
@@ -846,6 +916,12 @@
       "fact": "Penguins cannot fly: their wings evolved into flippers for swimming.",
       "source_title": "Wikipedia: Penguin",
       "source_url": "https://en.wikipedia.org/wiki/Penguin"
+    },
+    {
+      "species": "tiger",
+      "fact": "The tiger is the largest living cat species, and each tiger's stripe pattern is unique.",
+      "source_title": "Wikipedia: Tiger",
+      "source_url": "https://en.wikipedia.org/wiki/Tiger"
     }
   ]
 }

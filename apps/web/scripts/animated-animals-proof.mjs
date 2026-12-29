@@ -35,7 +35,7 @@ export async function runAnimatedAnimalsAcceptance(context) {
   await startRiverside()
   await waitFor("the animal characters", `window.__zooParkView.animals().instances > 0`)
   const loaded = await animals()
-  assert(loaded.loaded && loaded.species.length === 6, "#112: not every species character loaded", loaded)
+  assert(loaded.loaded && loaded.species.length === 7, "#112: not every species character loaded", loaded)
   const ids = Object.keys(loaded.clips).map(Number)
   for (const id of ids) {
     assert(
