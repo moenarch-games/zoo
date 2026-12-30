@@ -1,6 +1,6 @@
-// The asset-tooling sound releases (one-shot clips, looping ambience and music) staged by scripts/stage-asset-releases.ts (#121).
+// The sound kits (one-shot clips, looping ambience and music) staged by scripts/stage-asset-releases.ts (#121).
 
-/** One cue of the release: which clips it plays and the mix values tuned for those clips. */
+/** One cue of the kit: which clips it plays and the mix values tuned for those clips. */
 export type SoundKitCue = {
   kind: string
   clips: string[]
@@ -11,9 +11,7 @@ export type SoundKitCue = {
 export type SoundKit = {
   schemaVersion: 1
   release: SoundRelease
-  tarSha256: string
   manifestSha256: string
-  assetToolingCommit: string
   profile: string
   recipe: { source: string; sha256: string }
   provenance: string

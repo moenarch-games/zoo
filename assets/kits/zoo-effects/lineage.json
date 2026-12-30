@@ -1,0 +1,38 @@
+{
+  "recipe": {
+    "source": "kits/zoo-effect-flipbooks.ts",
+    "sha256": "5e8744169aea358678d51d00ec3e8d9694abbddc24dcb3701a6128bec979d6b4"
+  },
+  "provenance": "procedural: original deterministic 2D rasterization of flat-colour shapes, no third-party art, no models, no Blender",
+  "release": "zoo-effects",
+  "tar": {
+    "sha256": "aa456acf5f049db745e7e77eec984e6135e74c396cdc84df72481950c33ff682",
+    "byteLength": 36864
+  },
+  "parts": {
+    "dust": {
+      "schemaVersion": 1,
+      "kind": "image",
+      "mediaType": "image/png",
+      "sha256": "3b19b939ad759d963149a2fe1f38f3a2940b06617b2eb2be42b9cc163f063392",
+      "byteLength": 16253,
+      "metadata": {}
+    },
+    "leaf": {
+      "schemaVersion": 1,
+      "kind": "image",
+      "mediaType": "image/png",
+      "sha256": "ccbf47f22eef9ea3eac53b2f621dcc50549ca5405f2cd22e8ed9bf62bbb3afc8",
+      "byteLength": 8449,
+      "metadata": {}
+    },
+    "splash": {
+      "schemaVersion": 1,
+      "kind": "image",
+      "mediaType": "image/png",
+      "sha256": "09d9f5dbda02d237a05cff4620a8fdd843ccae35e42138ab6f03ed9c42a18122",
+      "byteLength": 6584,
+      "metadata": {}
+    }
+  }
+}

@@ -1,0 +1,199 @@
+{
+  "recipe": {
+    "script": "kits/recipes/zoo_buildings.py",
+    "sha256": "91cc723cddc693af93f315c994c49310c7c94468efa08bb17b0686c889c5f5a5",
+    "zoo": {
+      "script": "kits/recipes/zoo_scenery.py",
+      "sha256": "353bb3ab14beb6602be048d8772b0d5ab7fd115ca1148264f4729f75c94d1515"
+    },
+    "blenderVersion": "5.3.0"
+  },
+  "provenance": "procedural: original scripted geometry, no imported meshes, no third-party assets, no textures",
+  "release": "zoo-buildings",
+  "parts": {
+    "gate-entrance": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "8cc12b3759d0bc3fccdecfd5cdc130efec2e6dfd3bdd7d8114c23b1423dd52a2",
+      "byteLength": 69812,
+      "metadata": {}
+    },
+    "booth-ticket": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "bcd3f1e3e6bd1d4fa5ba529f5ce5dc5b06b2a42020d021c636f57eb6d8ce2cc3",
+      "byteLength": 20248,
+      "metadata": {}
+    },
+    "depot-care": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "8bc6799d6e5ac9f91e68c228f4997e2405cf192b286b28ac9b75e4ef1a4d9e7a",
+      "byteLength": 37412,
+      "metadata": {}
+    },
+    "crate-feed": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "0eef5c89006ec437d7f483010f566c908ee4960477f212e8733db0daa9c1f663",
+      "byteLength": 11740,
+      "metadata": {}
+    },
+    "stall-food": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "d2f82b83a423341cd0a72d6d10f067b2daf5c7725e6973ae644f30204968e180",
+      "byteLength": 58192,
+      "metadata": {}
+    },
+    "stall-drink": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "622924436a8daa7ff40f0826703ca4fd06f42989d764de5352a56c729a7cf759",
+      "byteLength": 45360,
+      "metadata": {}
+    },
+    "toilets-park": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "775756657b891bf8f005024b6edea9bb7966d4d99e85c7ffc39f487142df8b8f",
+      "byteLength": 31964,
+      "metadata": {}
+    },
+    "board-closed": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "1899e3b2b6c6e0889fa982e9d59308541f286f91e8a5c6bba4b0b4d821c52860",
+      "byteLength": 6892,
+      "metadata": {}
+    },
+    "plant-water": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "4742d353780fa26ac4308ac654aae6b9454698b98154efa6e1c0520b46d9f515",
+      "byteLength": 40288,
+      "metadata": {}
+    },
+    "plant-climate": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "102a3a90753165713ff347b955f94baa372f5c3dd92c90f9483e5e6cdd1f538d",
+      "byteLength": 37756,
+      "metadata": {}
+    },
+    "sign-repair": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "51d51cf8fd1edb7b752e2b53a673be1e93ba1407ab0656e57416e3423b27ca20",
+      "byteLength": 21148,
+      "metadata": {}
+    },
+    "marker-waiting": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "7fd778101d04d23ac7132d22af458be98ea391ff271f92aec1f6fc027286af23",
+      "byteLength": 15184,
+      "metadata": {}
+    },
+    "marker-assigned": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "5ffd4291366dad3a395c75ee44ae48bb489898a7ee2c81af164e61634fbb9861",
+      "byteLength": 15212,
+      "metadata": {}
+    },
+    "litter-peel": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "d84428148d4794a6f4db72a03e3e72fa4881371089981899310e9cd0c19ce914",
+      "byteLength": 10728,
+      "metadata": {}
+    },
+    "litter-cup": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "880e87cd0d6b511d3a4ddbde1e20775fea6a36f92aac5ee227fd664f4ce1550a",
+      "byteLength": 6588,
+      "metadata": {}
+    },
+    "litter-can": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "0d6bc5c83f73786be632994710178f1cc5c0a5de8845310b80956200f7d061cf",
+      "byteLength": 8016,
+      "metadata": {}
+    },
+    "shelter-basic": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "2a73905f45bf398948647c9f094d27cf9341dfd402cf827ffa64b2cede639582",
+      "byteLength": 21824,
+      "metadata": {}
+    },
+    "shelter-large": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "bf22ff1ce75fefb4b1d837e418aa6099ad07d6a84493b124a829bac57a75b7c6",
+      "byteLength": 21824,
+      "metadata": {}
+    },
+    "play-logs": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "e23d8c2fcbf7e994dd54de6ff79890397039cf726534f73b18f28b78553b1164",
+      "byteLength": 18672,
+      "metadata": {}
+    },
+    "play-boulder": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "88f1a8786b54027fa4105ebee74dea005bfe59491bdec256f22ac7cf56718fa2",
+      "byteLength": 12568,
+      "metadata": {}
+    },
+    "trough-full": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "bc27c8b21c650f49418c2e616456f3930df1ea3f34068341d71e9be09d799cb4",
+      "byteLength": 8492,
+      "metadata": {}
+    },
+    "trough-low": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "c10248d3efbd95a85b392e51589d57568d9e7854dbda2f8a2049a309079331b6",
+      "byteLength": 8500,
+      "metadata": {}
+    },
+    "bench-family": {
+      "schemaVersion": 1,
+      "kind": "mesh",
+      "mediaType": "model/gltf-binary",
+      "sha256": "c40ed4a7edbbff8830b5c50edd0db1429cb954b5af7aacfcc9f73e2955d85925",
+      "byteLength": 12308,
+      "metadata": {}
+    }
+  }
+}

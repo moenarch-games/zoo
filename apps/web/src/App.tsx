@@ -4571,15 +4571,15 @@ function SoundCredits({ sounds }: { sounds: SoundKit }) {
   return (
     <>
       <p>
-        {SOUND_LABELS[sounds.release]} come from the asset-tooling{" "}
+        {SOUND_LABELS[sounds.release]} are the park's own{" "}
         <a
-          href={`https://github.com/moritzbrantner/asset-tooling/releases/tag/${sounds.release}`}
+          href={`https://github.com/moenarch-games/zoo/blob/main/kits/${sounds.release}.md`}
           target="_blank"
           rel="noreferrer"
         >
           {sounds.release}
         </a>{" "}
-        release, made from these recordings:
+        kit, made from these recordings:
       </p>
       <ul>
         {sounds.origins.map((origin) => (
@@ -4593,8 +4593,6 @@ function SoundCredits({ sounds }: { sounds: SoundKit }) {
       </ul>
       <p>Provenance: {sounds.provenance}.</p>
       <div className="finance-grid">
-        <span>Release tar</span>
-        <code title={sounds.tarSha256}>{sounds.tarSha256.slice(0, 12)}</code>
         <span>Recipe</span>
         <code title={sounds.recipe.sha256}>{sounds.recipe.sha256.slice(0, 12)}</code>
         {sounds.clips.map((clip) => (
@@ -4670,15 +4668,15 @@ function SceneryCredits() {
         <code>{commit.slice(0, 7)}</code>.
       </p>
       <p>
-        The entrance, stalls, staff buildings, litter and habitat furniture come from its{" "}
+        The entrance, stalls, staff buildings, litter and habitat furniture are the park's own{" "}
         <a
-          href="https://github.com/moritzbrantner/asset-tooling/releases/tag/zoo-buildings"
+          href="https://github.com/moenarch-games/zoo/blob/main/kits/zoo-buildings.md"
           target="_blank"
           rel="noreferrer"
         >
           zoo-buildings
         </a>{" "}
-        release, guests and staff from{" "}
+        kit, guests and staff come from asset-tooling's{" "}
         <a
           href="https://github.com/moritzbrantner/asset-tooling/releases/tag/toy-people"
           target="_blank"
@@ -4743,29 +4741,18 @@ function SceneryCredits() {
       {effects && (
         <>
           <p>
-            Dust, leaf and splash particles come from the asset-tooling{" "}
+            Dust, leaf and splash particles are the park's own{" "}
             <a
-              href={`https://github.com/moritzbrantner/asset-tooling/releases/tag/${effects.release}`}
+              href={`https://github.com/moenarch-games/zoo/blob/main/kits/${effects.release}.md`}
               target="_blank"
               rel="noreferrer"
             >
               {effects.release}
             </a>{" "}
-            release, baked by{" "}
-            <a
-              href={`https://github.com/moritzbrantner/asset-tooling/blob/${effects.assetToolingCommit}/${effects.recipe.source}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {effects.recipe.source}
-            </a>{" "}
-            at asset-tooling <code>{effects.assetToolingCommit.slice(0, 7)}</code>. They are
-            cosmetic and off under reduced motion.
+            kit. They are cosmetic and off under reduced motion.
           </p>
           <p>Provenance: {effects.provenance}.</p>
           <div className="finance-grid">
-            <span>Release tar</span>
-            <code title={effects.tarSha256}>{effects.tarSha256.slice(0, 12)}</code>
             <span>Recipe</span>
             <code title={effects.recipe.sha256}>{effects.recipe.sha256.slice(0, 12)}</code>
             {EFFECT_PIECES.map((piece) => (
