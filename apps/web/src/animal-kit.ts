@@ -6,7 +6,7 @@ import {
 import { loadStagedGltfBundle, type StagedGltfBundle } from "./gltf-bundle"
 import { YOUNG_CHARACTERS } from "./life-stage"
 
-// The asset-tooling `zoo-animals` characters staged by scripts/stage-asset-releases.ts (#112):
+// The `zoo-animals` characters staged by scripts/stage-asset-releases.ts (#112):
 // rigid node-animated expressive animals with idle/walk/feed/rest clips, loaded through 3d-lab's
 // imported-character bundle adapter (whose Rust runtime owns clip sampling and poses). The staged
 // bytes are fetched and checked against the bundle manifest's SHA-256 once per page; each
@@ -42,9 +42,7 @@ type GaitsManifest = {
 export type AnimalsManifest = {
   schemaVersion: 1
   release: string
-  tarSha256: string
   manifestSha256: string
-  assetToolingCommit: string
   profile: string
   license: { spdx: string; attribution: string; evidenceUrl: string }
   provenance: string
@@ -58,7 +56,7 @@ export type AnimalsManifest = {
       key: string
       variant: string
       sceneSha256: string
-      /** Full-size height in metres, from the release lineage. */
+      /** Full-size height in metres, from the kit's lineage. */
       height: number
       /** Full-size ground speed of the walk clip in m/s, measured by scripts/walk-pace.ts. */
       walkPace: number

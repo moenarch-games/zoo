@@ -1,0 +1,18 @@
+{
+  "release": "zoo-effects",
+  "profile": "static-glb-png-v1",
+  "pieces": {
+    "dust": {
+      "key": "dust.flipbook",
+      "variant": "toy"
+    },
+    "leaf": {
+      "key": "leaf.flipbook",
+      "variant": "toy"
+    },
+    "splash": {
+      "key": "splash.flipbook",
+      "variant": "toy"
+    }
+  }
+}

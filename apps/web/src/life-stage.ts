@@ -27,7 +27,7 @@ const YOUNG_MODELS: Partial<Record<SpeciesKey, readonly LifeStage[]>> = {
 
 const youngCharacter = (species: SpeciesKey, stage: LifeStage) => `${species}:${stage}`
 
-/** The characters of `YOUNG_MODELS`, as named in `assets/animals/zoo-animals.pin.json`. */
+/** The characters of `YOUNG_MODELS`, as named in `assets/animals/zoo-animals.kit.json`. */
 export const YOUNG_CHARACTERS: readonly string[] = Object.entries(YOUNG_MODELS).flatMap(
   ([species, stages = []]) => stages.map((stage) => youngCharacter(species, stage)),
 )

@@ -1,0 +1,195 @@
+{
+  "recipe": {
+    "source": "kits/zoo-ambience.ts",
+    "sha256": "ff0c48a90743fbc269d9ebcdea96053dfa3680faf75812149451b6338a27f20c"
+  },
+  "provenance": "CC0 catalog sources decoded with FFmpeg, then layered, trimmed, faded or looped, and normalised with the builtin PCM-16 operations",
+  "release": "zoo-ambience",
+  "tar": {
+    "sha256": "19e48261e32547177bc8e5486e7472100c60fb5f56980bdbd185be4f88af6cf4",
+    "byteLength": 7891456
+  },
+  "descriptor": {
+    "schemaVersion": 1,
+    "kind": "descriptor",
+    "mediaType": "application/json",
+    "sha256": "c86063f632d3098f21df2a7ad0f516da7c89d544fd96897354854a436e9208fe",
+    "byteLength": 13808,
+    "metadata": {}
+  },
+  "soundManifest": {
+    "schemaVersion": 1,
+    "kind": "descriptor",
+    "mediaType": "application/json",
+    "sha256": "06c598c6bf0b4babe85dcabe9e744e5a2fa2d59fa6dec06f39be835c13bb9eb7",
+    "byteLength": 1581,
+    "metadata": {}
+  },
+  "clips": {
+    "sfx.ambience.visitors.1": {
+      "schemaVersion": 1,
+      "kind": "audio",
+      "mediaType": "audio/wav",
+      "sha256": "2c5c71d5a273f692f6b1cf73fb1df56f60a9400efc1e50b36f0881a419555c7c",
+      "byteLength": 970238,
+      "metadata": {
+        "audio": {
+          "channelLayout": "mono",
+          "channels": 1,
+          "codec": "pcm-s16le",
+          "duration": {
+            "denominator": 22050,
+            "numerator": 485097
+          },
+          "frameCount": 485097,
+          "sampleRate": 22050,
+          "schemaVersion": 1
+        },
+        "provenance": {
+          "inputs": [
+            {
+              "port": "source",
+              "sha256": "959630956f4a49b3389ab643fa72b3b4eb69a035a784f939452c3bf9d798206f"
+            }
+          ],
+          "operation": {
+            "id": "audio.gain",
+            "version": "1"
+          }
+        }
+      }
+    },
+    "sfx.ambience.birdsong.1": {
+      "schemaVersion": 1,
+      "kind": "audio",
+      "mediaType": "audio/wav",
+      "sha256": "20c96b59c6338868cf818980b8c45b42654db7281ddceee1256095b4be146592",
+      "byteLength": 1300996,
+      "metadata": {
+        "audio": {
+          "channelLayout": "mono",
+          "channels": 1,
+          "codec": "pcm-s16le",
+          "duration": {
+            "denominator": 22050,
+            "numerator": 650476
+          },
+          "frameCount": 650476,
+          "sampleRate": 22050,
+          "schemaVersion": 1
+        },
+        "provenance": {
+          "inputs": [
+            {
+              "port": "source",
+              "sha256": "8c3232dd1466fadfe18bfa8ea61f5d01a446a4b227c0b904d3ec8d7abbf07e75"
+            }
+          ],
+          "operation": {
+            "id": "audio.gain",
+            "version": "1"
+          }
+        }
+      }
+    },
+    "sfx.ambience.pond.1": {
+      "schemaVersion": 1,
+      "kind": "audio",
+      "mediaType": "audio/wav",
+      "sha256": "f1823d899dc54e39702aa60ff5a75384795bb90fecfabf6271ba1c99b04f393c",
+      "byteLength": 705650,
+      "metadata": {
+        "audio": {
+          "channelLayout": "mono",
+          "channels": 1,
+          "codec": "pcm-s16le",
+          "duration": {
+            "denominator": 22050,
+            "numerator": 352803
+          },
+          "frameCount": 352803,
+          "sampleRate": 22050,
+          "schemaVersion": 1
+        },
+        "provenance": {
+          "inputs": [
+            {
+              "port": "source",
+              "sha256": "7ff91b0d680247bc40236871d897b92eb94a15099b615c28ffc08341367d6d9c"
+            }
+          ],
+          "operation": {
+            "id": "audio.gain",
+            "version": "1"
+          }
+        }
+      }
+    },
+    "sfx.music.kalimba.1": {
+      "schemaVersion": 1,
+      "kind": "audio",
+      "mediaType": "audio/wav",
+      "sha256": "8e878627c07401352eb08171c8fedddc2c6ea21f658b6f37eea278ff2d255f0f",
+      "byteLength": 2065218,
+      "metadata": {
+        "audio": {
+          "channelLayout": "mono",
+          "channels": 1,
+          "codec": "pcm-s16le",
+          "duration": {
+            "denominator": 22050,
+            "numerator": 1032587
+          },
+          "frameCount": 1032587,
+          "sampleRate": 22050,
+          "schemaVersion": 1
+        },
+        "provenance": {
+          "inputs": [
+            {
+              "port": "source",
+              "sha256": "e073129b26072d697c3a9231e474a67a7ffe87e8d778447d3ee41deb9deedf36"
+            }
+          ],
+          "operation": {
+            "id": "audio.gain",
+            "version": "1"
+          }
+        }
+      }
+    },
+    "sfx.music.guitar.1": {
+      "schemaVersion": 1,
+      "kind": "audio",
+      "mediaType": "audio/wav",
+      "sha256": "f994bfcf7cec11e24e802583422d0c753a3c14b71817c756986aff988b359986",
+      "byteLength": 2821866,
+      "metadata": {
+        "audio": {
+          "channelLayout": "mono",
+          "channels": 1,
+          "codec": "pcm-s16le",
+          "duration": {
+            "denominator": 22050,
+            "numerator": 1410911
+          },
+          "frameCount": 1410911,
+          "sampleRate": 22050,
+          "schemaVersion": 1
+        },
+        "provenance": {
+          "inputs": [
+            {
+              "port": "source",
+              "sha256": "b4dd76372cd0cf59cfe7d340dd07ef3287d5115b2440324b6bb0b111f5b703e0"
+            }
+          ],
+          "operation": {
+            "id": "audio.gain",
+            "version": "1"
+          }
+        }
+      }
+    }
+  }
+}

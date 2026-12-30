@@ -26,7 +26,7 @@ Before implementing a new subsystem, check `docs/architecture.md` and the existi
 
 - `zoo-core` owns deterministic Zoo simulation rules, command validation, stable game IDs, economy, placement, guest/animal decisions, staff work, and save semantics.
 - `moritzbrantner/3d-lab` owns reusable renderer-independent camera, transform, mesh/asset, animation, and LOD semantics. Zoo owns camera interaction policy and scene composition, not generic projection math.
-- `moritzbrantner/asset-tooling` owns reproducible asset generation/processing provenance and canonical asset operations. Zoo owns art/content requirements and consumes verified outputs.
+- `moritzbrantner/asset-tooling` is the tool that builds models, sounds and pictures, and publishes the kits several games share. The kits only Zoo uses live here: recipes in `kits/` (`kits/README.md` says how to change one), finished files in `assets/kits/`.
 - `moritzbrantner/physics-engine` owns reusable collision, CCD, rigid-body response, and physical spatial-query semantics when Zoo actually needs them. Do not approximate those semantics in React or duplicate them in Zoo.
 - `moritzbrantner/ecs-lab` is an experiment harness, not Zoo's ECS dependency. Extract a deliberate reusable ECS foundation before adopting lab storage code in the game.
 - `moritzbrantner/maps` is not automatically the authority for Zoo's tile park. Reuse it only where an actual geo/spatial contract fits; Zoo retains park-grid semantics.

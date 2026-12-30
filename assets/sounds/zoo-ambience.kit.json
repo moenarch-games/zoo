@@ -1,0 +1,14 @@
+{
+  "release": "zoo-ambience",
+  "profile": "audio-wav-v1",
+  "pieces": {
+    "manifest": {
+      "key": "zoo-ambience.sound-manifest",
+      "variant": "default"
+    },
+    "descriptor": {
+      "key": "zoo-ambience.descriptor",
+      "variant": "default"
+    }
+  }
+}

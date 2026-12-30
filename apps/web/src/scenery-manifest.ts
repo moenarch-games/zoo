@@ -1,4 +1,4 @@
-// Provenance of the asset-tooling scenery and buildings staged by scripts/stage-asset-releases.ts
+// Provenance of the scenery and the buildings staged by scripts/stage-asset-releases.ts
 // (#59 S2).
 
 export const SCENERY_PIECES = [
@@ -76,9 +76,7 @@ export type BuildingPiece = (typeof BUILDING_PIECES)[number]
 export type PieceManifest<Piece extends string> = {
   schemaVersion: 1
   release: string
-  tarSha256: string
   manifestSha256: string
-  assetToolingCommit: string
   profile: string
   recipe: { script: string; sha256: string; blenderVersion: string }
   provenance: string
@@ -88,7 +86,11 @@ export type PieceManifest<Piece extends string> = {
   >
 }
 
-export type SceneryManifest = PieceManifest<SceneryPiece>
+/** The scenery is a release of asset-tooling, which other games use too. */
+export type SceneryManifest = PieceManifest<SceneryPiece> & {
+  tarSha256: string
+  assetToolingCommit: string
+}
 export type BuildingsManifest = PieceManifest<BuildingPiece>
 
 export const pieceUrl = (release: string, file: string) =>
@@ -120,7 +122,11 @@ function manifestLoader<Piece extends string>(
   }
 }
 
-export const loadSceneryManifest = manifestLoader("zoo-scenery", "scenery.json", SCENERY_PIECES)
+export const loadSceneryManifest = manifestLoader(
+  "zoo-scenery",
+  "scenery.json",
+  SCENERY_PIECES,
+) as () => Promise<SceneryManifest>
 export const loadBuildingsManifest = manifestLoader(
   "zoo-buildings",
   "buildings.json",

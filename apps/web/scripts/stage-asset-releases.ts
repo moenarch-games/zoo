@@ -1,19 +1,22 @@
-// Stages the pinned asset-tooling releases for the web build (#59 S2, #86, #112, #205, #121):
+// Stages the kits for the web build (#59 S2, #86, #112, #205, #121):
 // `zoo-scenery` and `zoo-buildings` meshes, `zoo-effects` particle flipbooks, the animated `zoo-animals` characters,
 // the `procedural-materials` ground materials, the `zoo-sounds` clips and the `zoo-ambience` loops.
+//
+// Zoo's own kits lie unpacked in assets/kits/<kit>/ (kits/README.md); assets/<dir>/<kit>.kit.json names the
+// pieces the page uses. The kits it shares with other games are releases of asset-tooling:
 //
 // Per release Zoo pins one immutable `<release>-v<N>` build in assets/<dir>/<release>.pin.json: its
 // tar URL and SHA-256, which Renovate moves to newer builds (asset-tooling's
 // renovate/asset-releases.json preset, README "Following a release with Renovate"). The release's
-// export.ref.json, lineage.json and, for `zoo-effects`, its descriptor (atlas layouts and burst
-// presets) are read from that same versioned release and checked against the pinned tar.
+// export.ref.json, lineage.json and, for `zoo-effects`, the descriptor (atlas layouts and burst
+// presets) are read from that same versioned release, or from the own kit.
 // `zoo-animals` and `procedural-materials` are `gltf-resources-v1` bundles, and their staged
 // directories keep the verified bundle layout (manifest.json, each pinned scene and its resources)
 // so 3d-lab's bundle adapter reads them unchanged. The materials' textures are KTX2, so three.js'
 // Basis transcoder is staged beside them. `zoo-sounds` and `zoo-ambience` are `audio-wav-v1`
 // bundles whose own sound manifests name the clips to stage.
 //
-// This script downloads each tar and release file (cached under .artifacts/), checks the pinned
+// For a release the script downloads the tar and its files (cached under .artifacts/), checks the pinned
 // SHA-256, verifies the tar with asset-tooling's own `pack-asset-bundle.ts --verify --ref` at the
 // pinned asset-tooling commit, and writes the files plus a provenance manifest to
 // apps/web/public/<release>/. Any mismatch fails the build.
@@ -26,7 +29,7 @@
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { existsSync } from "node:fs"
-import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises"
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -34,14 +37,16 @@ import { adaptImportedCharacterBundle } from "@moritzbrantner/three-d-renderer/i
 
 import { measureWalkPace } from "./walk-pace"
 
-type Pin = {
+/** What Zoo uses of a kit. */
+type Pieces = {
   release: string
-  tarUrl: string
-  tarSha256: string
-  assetToolingCommit: string
   profile: string
   pieces: Record<string, { key: string; variant: string }>
 }
+/** A kit of asset-tooling, by its immutable release. */
+type Pin = Pieces & { tarUrl: string; tarSha256: string; assetToolingCommit: string }
+/** A kit of this repository (kits/README.md): `assets/kits/<release>`, the unpacked bundle and what it was made from. */
+type Own = Pieces & { tarUrl?: undefined }
 type ManifestEntry = {
   key: string
   variant: string
@@ -115,6 +120,7 @@ type EffectDescriptor = {
 }
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..")
+const ownKits = path.join(root, "assets/kits")
 /** The page fetches every sound clip at start, so each release's total size is capped. */
 const SOUND_BUDGET_BYTES: Record<string, number> = {
   "zoo-sounds": 1_500_000,
@@ -138,7 +144,10 @@ const readJson = async <T>(file: string) => JSON.parse(await readFile(file, "utf
  * One file of the pinned versioned release, beside its tar, cached per release tag. The caller
  * checks it against the hash-pinned tar before using it.
  */
-async function releaseFile(pin: Pin, file: string): Promise<string> {
+async function releaseFile(pin: Pin | Own, file: string): Promise<string> {
+  if (!pin.tarUrl) {
+    return path.join(ownKits, pin.release, file)
+  }
   const base = pin.tarUrl.slice(0, pin.tarUrl.lastIndexOf("/"))
   const cached = path.join(root, `.artifacts/${pin.release}/${path.basename(base)}/${file}`)
   if (!existsSync(cached)) {
@@ -154,9 +163,9 @@ async function releaseFile(pin: Pin, file: string): Promise<string> {
 
 const releases = [
   { dir: path.join(root, "assets/scenery"), pinFile: "zoo-scenery.pin.json", extension: "glb" },
-  { dir: path.join(root, "assets/scenery"), pinFile: "zoo-buildings.pin.json", extension: "glb" },
-  { dir: path.join(root, "assets/effects"), pinFile: "zoo-effects.pin.json", extension: "png" },
-  { dir: path.join(root, "assets/animals"), pinFile: "zoo-animals.pin.json", extension: "gltf" },
+  { dir: path.join(root, "assets/scenery"), pinFile: "zoo-buildings.kit.json", extension: "glb" },
+  { dir: path.join(root, "assets/effects"), pinFile: "zoo-effects.kit.json", extension: "png" },
+  { dir: path.join(root, "assets/animals"), pinFile: "zoo-animals.kit.json", extension: "gltf" },
   {
     dir: path.join(root, "assets/animals"),
     pinFile: "animal-animations.pin.json",
@@ -167,14 +176,15 @@ const releases = [
     pinFile: "procedural-materials.pin.json",
     extension: "gltf",
   },
-  { dir: path.join(root, "assets/sounds"), pinFile: "zoo-sounds.pin.json", extension: "wav" },
-  { dir: path.join(root, "assets/sounds"), pinFile: "zoo-ambience.pin.json", extension: "wav" },
+  { dir: path.join(root, "assets/sounds"), pinFile: "zoo-sounds.kit.json", extension: "wav" },
+  { dir: path.join(root, "assets/sounds"), pinFile: "zoo-ambience.kit.json", extension: "wav" },
 ] as const
 const pins = await Promise.all(
-  releases.map(({ dir, pinFile }) => readJson<Pin>(path.join(dir, pinFile))),
+  releases.map(({ dir, pinFile }) => readJson<Pin | Own>(path.join(dir, pinFile))),
 )
-const commit = pins[0]!.assetToolingCommit
-if (pins.some((pin) => pin.assetToolingCommit !== commit)) {
+const pinned = pins.filter((pin) => pin.tarUrl !== undefined) as Pin[]
+const commit = pinned[0]!.assetToolingCommit
+if (pinned.some((pin) => pin.assetToolingCommit !== commit)) {
   throw new Error("every staged asset-tooling release must pin the same asset-tooling commit")
 }
 
@@ -211,20 +221,25 @@ const { readAssetBundleTar } = (await import(path.join(tooling, "src/asset-bundl
   readAssetBundleTar: (tar: Uint8Array) => { path: string; bytes: Uint8Array }[]
 }
 
-for (const [index, { extension }] of releases.entries()) {
-  const pin = pins[index]!
+/** The files of the kit's bundle: as they lie in this repository, or out of the release's verified tar. */
+async function bundleFiles(pin: Pin | Own, refPath: string, ref: { sha256: string }) {
   const name = pin.release
+  if (!pin.tarUrl) {
+    const folder = path.join(ownKits, name)
+    const entries = await readdir(folder, { recursive: true, withFileTypes: true })
+    const read = entries
+      .filter((entry) => entry.isFile())
+      .map(async (entry) => {
+        const file = path.join(entry.parentPath, entry.name)
+        const inside = path.relative(folder, file).split(path.sep).join("/")
+        return [inside, new Uint8Array(await readFile(file))] as const
+      })
+    return new Map<string, Uint8Array>(await Promise.all(read))
+  }
   if (!/\/releases\/download\/[a-z0-9-]+-v\d+\/[^/]+\.tar$/.test(pin.tarUrl)) {
     throw new Error(
       `${name}: tarUrl must name an immutable ${name}-v<N> release, not ${pin.tarUrl}`,
     )
-  }
-  const lineage = await readJson<Lineage | AnimalLineage | SoundLineage>(
-    await releaseFile(pin, "lineage.json"),
-  )
-  const refPath = await releaseFile(pin, "export.ref.json")
-  if (lineage.release !== name) {
-    throw new Error(`${name}: lineage.json is for release ${lineage.release}`)
   }
 
   // Download (or reuse) the tar and check the pin before anything reads it.
@@ -256,13 +271,36 @@ for (const [index, { extension }] of releases.entries()) {
       refPath,
     ]),
   ) as { verified: boolean; profile: string; manifest: string }
-  const ref = await readJson<{ sha256: string }>(refPath)
   if (!verified.verified || verified.profile !== pin.profile || verified.manifest !== ref.sha256) {
     throw new Error(`${name}: unexpected verification result ${JSON.stringify(verified)}`)
   }
 
   // Extract the verified closure with asset-tooling's own strict tar reader.
-  const files = new Map(readAssetBundleTar(tar).map((entry) => [entry.path, entry.bytes]))
+  return new Map(readAssetBundleTar(tar).map((entry) => [entry.path, entry.bytes]))
+}
+
+/** Which build a staged kit is, for its provenance file. */
+const origin = (pin: Pin | Own, manifestSha256: string) =>
+  pin.tarUrl
+    ? { tarSha256: pin.tarSha256, manifestSha256, assetToolingCommit: pin.assetToolingCommit }
+    : { manifestSha256 }
+const from = (pin: Pin | Own) =>
+  pin.tarUrl
+    ? `release ${pin.release} (tar ${pin.tarSha256.slice(0, 12)})`
+    : `assets/kits/${pin.release}`
+
+for (const [index, { extension }] of releases.entries()) {
+  const pin = pins[index]!
+  const name = pin.release
+  const lineage = await readJson<Lineage | AnimalLineage | SoundLineage>(
+    await releaseFile(pin, "lineage.json"),
+  )
+  const refPath = await releaseFile(pin, "export.ref.json")
+  if (lineage.release !== name) {
+    throw new Error(`${name}: lineage.json is for release ${lineage.release}`)
+  }
+  const ref = await readJson<{ sha256: string }>(refPath)
+  const files = await bundleFiles(pin, refPath, ref)
   if (extension === "wav") {
     await stageSoundBundle(pin, lineage as SoundLineage, ref.sha256, files)
     continue
@@ -326,9 +364,7 @@ for (const [index, { extension }] of releases.entries()) {
       {
         schemaVersion: 1,
         release: name,
-        tarSha256: pin.tarSha256,
-        manifestSha256: ref.sha256,
-        assetToolingCommit: pin.assetToolingCommit,
+        ...origin(pin, ref.sha256),
         profile: pin.profile,
         recipe: plain.recipe,
         provenance: plain.provenance,
@@ -338,9 +374,7 @@ for (const [index, { extension }] of releases.entries()) {
       2,
     )}\n`,
   )
-  console.log(
-    `Staged ${Object.keys(pieces).length} ${name} pieces from release ${name} (tar ${pin.tarSha256.slice(0, 12)})`,
-  )
+  console.log(`Staged ${Object.keys(pieces).length} ${name} pieces from ${from(pin)}`)
 }
 
 /**
@@ -348,7 +382,7 @@ for (const [index, { extension }] of releases.entries()) {
  * public/<release>/: the bundle's own manifest.json and each pinned scene with its resources at
  * their bundle-relative paths. Returns every bundle entry and the pinned pieces' own.
  */
-async function stageBundleMembers(pin: Pin, files: Map<string, Uint8Array>) {
+async function stageBundleMembers(pin: Pin | Own, files: Map<string, Uint8Array>) {
   const name = pin.release
   const manifestBytes = files.get("manifest.json")!
   const manifest = JSON.parse(Buffer.from(manifestBytes).toString("utf8")) as {
@@ -391,7 +425,7 @@ async function stageBundleMembers(pin: Pin, files: Map<string, Uint8Array>) {
  * three.js' KTX2 loader needs, from the three.js version the renderer uses.
  */
 async function stageMaterialBundle(
-  pin: Pin,
+  pin: Pin | Own,
   manifestSha256: string,
   files: Map<string, Uint8Array>,
 ) {
@@ -429,9 +463,7 @@ async function stageMaterialBundle(
       {
         schemaVersion: 1,
         release: name,
-        tarSha256: pin.tarSha256,
-        manifestSha256,
-        assetToolingCommit: pin.assetToolingCommit,
+        ...origin(pin, manifestSha256),
         profile: pin.profile,
         generator: descriptor.generator,
         pieces,
@@ -445,9 +477,7 @@ async function stageMaterialBundle(
   for (const file of ["basis_transcoder.js", "basis_transcoder.wasm"]) {
     await copyFile(path.join(basis, file), path.join(out, "basis", file))
   }
-  console.log(
-    `Staged ${entries.size} ${name} materials from release ${name} (tar ${pin.tarSha256.slice(0, 12)})`,
-  )
+  console.log(`Staged ${entries.size} ${name} materials from ${from(pin)}`)
 }
 
 /**
@@ -456,7 +486,7 @@ async function stageMaterialBundle(
  * from the bundle's descriptor.
  */
 async function stageSoundBundle(
-  pin: Pin,
+  pin: Pin | Own,
   lineage: SoundLineage,
   manifestSha256: string,
   files: Map<string, Uint8Array>,
@@ -513,9 +543,7 @@ async function stageSoundBundle(
       {
         schemaVersion: 1,
         release: name,
-        tarSha256: pin.tarSha256,
-        manifestSha256,
-        assetToolingCommit: pin.assetToolingCommit,
+        ...origin(pin, manifestSha256),
         profile: pin.profile,
         recipe: lineage.recipe,
         provenance: lineage.provenance,
@@ -533,9 +561,7 @@ async function stageSoundBundle(
       2,
     )}\n`,
   )
-  console.log(
-    `Staged ${clips.length} ${name} clips from release ${name} (tar ${pin.tarSha256.slice(0, 12)})`,
-  )
+  console.log(`Staged ${clips.length} ${name} clips from ${from(pin)}`)
 }
 
 /**
@@ -543,7 +569,7 @@ async function stageSoundBundle(
  * facts the park view needs (clip names, full-size height), plus each walk clip's measured pace.
  */
 async function stageCharacterBundle(
-  pin: Pin,
+  pin: Pin | Own,
   lineage: AnimalLineage,
   manifestSha256: string,
   files: Map<string, Uint8Array>,
@@ -585,9 +611,7 @@ async function stageCharacterBundle(
       {
         schemaVersion: 1,
         release: name,
-        tarSha256: pin.tarSha256,
-        manifestSha256,
-        assetToolingCommit: pin.assetToolingCommit,
+        ...origin(pin, manifestSha256),
         profile: pin.profile,
         license: lineage.license,
         provenance:
@@ -599,16 +623,14 @@ async function stageCharacterBundle(
       2,
     )}\n`,
   )
-  console.log(
-    `Staged ${Object.keys(pieces).length} ${name} pieces from release ${name} (tar ${pin.tarSha256.slice(0, 12)})`,
-  )
+  console.log(`Staged ${Object.keys(pieces).length} ${name} pieces from ${from(pin)}`)
 }
 
 /**
  * Stages the animals that have their whole set of gaits (`animal-animations`): their bundle members
  * and gaits.json with their heights and the speeds their catalogues give each gait.
  */
-async function stageGaits(pin: Pin, manifestSha256: string, files: Map<string, Uint8Array>) {
+async function stageGaits(pin: Pin | Own, manifestSha256: string, files: Map<string, Uint8Array>) {
   const name = pin.release
   const { out, assets, entries } = await stageBundleMembers(pin, files)
   const attached = <T>(entry: BundleEntry, wanted: string) => {
@@ -654,18 +676,14 @@ async function stageGaits(pin: Pin, manifestSha256: string, files: Map<string, U
       {
         schemaVersion: 1,
         release: name,
-        tarSha256: pin.tarSha256,
-        manifestSha256,
-        assetToolingCommit: pin.assetToolingCommit,
+        ...origin(pin, manifestSha256),
         pieces,
       },
       null,
       2,
     )}\n`,
   )
-  console.log(
-    `Staged ${entries.size} animals with gaits from release ${name} (tar ${pin.tarSha256.slice(0, 12)})`,
-  )
+  console.log(`Staged ${entries.size} animals with gaits from ${from(pin)}`)
 }
 
 /** One release that is taken file by file, pinned by the list of its files' hashes. */
@@ -877,19 +895,15 @@ async function stagePeople() {
   )
 }
 
-/** Stages the HUD's icons, which HudIcon.tsx names, as the SVG files of the pinned release. */
+/** Stages the HUD's icons, which HudIcon.tsx names: the SVG files of assets/icons/zoo-hud. */
 async function stageIcons() {
-  const pin = await readJson<FilesPin & { icons: string[] }>(
-    path.join(root, "assets/icons/zoo-hud.pin.json"),
-  )
-  const file = await pinnedFiles(pin)
-  const out = path.join(root, `apps/web/public/${pin.release}`)
+  const from = path.join(root, "assets/icons/zoo-hud")
+  const out = path.join(root, "apps/web/public/zoo-hud")
   await rm(out, { recursive: true, force: true })
   await mkdir(out, { recursive: true })
-  await Promise.all(
-    pin.icons.map(async (id) => writeFile(path.join(out, `${id}.svg`), await file(`${id}.svg`))),
-  )
-  console.log(`Staged ${pin.icons.length} icons from ${pin.filesUrl.split("/").at(-2)}`)
+  const icons = (await readdir(from)).filter((file) => file.endsWith(".svg"))
+  await Promise.all(icons.map((file) => copyFile(path.join(from, file), path.join(out, file))))
+  console.log(`Staged ${icons.length} icons from assets/icons/zoo-hud`)
 }
 
 await stagePeople()

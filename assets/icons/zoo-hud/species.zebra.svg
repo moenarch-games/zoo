@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <g stroke="#3a2a1e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M17 21L9 8L14 3.5L24 12Z" fill="#fff6e4"/>
+    <path d="M47 21L55 8L50 3.5L40 12Z" fill="#fff6e4"/>
+    <path d="M14 25C14 14 21 9 32 9S50 14 50 25C50 33 46 38 45 45C44 54 39 60 32 60S20 54 19 45C18 38 14 33 14 25Z" fill="#fff6e4"/>
+    <path d="M19 45C20 40 25 38 32 38S44 40 45 45C44 54 39 60 32 60S20 54 19 45Z" fill="#5b514b"/>
+    <path d="M25 11.5L27 3.5L32 6.5L37 3.5L39 11.5L32 20Z" fill="#4a3f3a"/>
+  </g>
+  <g fill="none" stroke="#4a3f3a" stroke-width="3.6" stroke-linecap="round">
+    <path d="M16.5 20.5L22 22"/>
+    <path d="M47.5 20.5L42 22"/>
+    <path d="M17 34L23.5 31.5"/>
+    <path d="M47 34L40.5 31.5"/>
+    <path d="M28 25L32 28L36 25"/>
+    <path d="M28.5 32L32 34.5L35.5 32"/>
+  </g>
+  <g fill="#3a2a1e">
+    <circle cx="21" cy="27" r="3.3"/>
+    <circle cx="43" cy="27" r="3.3"/>
+    <ellipse cx="27" cy="48" rx="2.2" ry="2.8"/>
+    <ellipse cx="37" cy="48" rx="2.2" ry="2.8"/>
+  </g>
+  <g fill="#fff">
+    <circle cx="22" cy="26" r="1.1"/>
+    <circle cx="44" cy="26" r="1.1"/>
+  </g>
+</svg>

@@ -1,7 +1,7 @@
 import type { RendererEffectAtlas } from "@moritzbrantner/three-d-renderer"
 import type { BurstPreset } from "@moritzbrantner/three-d-renderer/flipbook"
 
-// The asset-tooling `zoo-effects` particle flipbooks staged by scripts/stage-asset-releases.ts
+// The `zoo-effects` particle flipbooks staged by scripts/stage-asset-releases.ts
 // (#86). Each atlas PNG is checked against its staged SHA-256 and decoded once per page into the
 // RGBA bytes the shared renderer's `frame.effects` takes; each mount's renderer owns its textures.
 
@@ -11,9 +11,7 @@ export type EffectPiece = (typeof EFFECT_PIECES)[number]
 export type EffectsManifest = {
   schemaVersion: 1
   release: string
-  tarSha256: string
   manifestSha256: string
-  assetToolingCommit: string
   profile: string
   recipe: { source: string; sha256: string }
   provenance: string
