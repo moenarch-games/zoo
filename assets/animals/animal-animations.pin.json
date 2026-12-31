@@ -1,6 +1,6 @@
 {
   "release": "animal-animations",
-  "tarUrl": "https://github.com/moritzbrantner/asset-tooling/releases/download/animal-animations-v1/animal-animations.tar",
+  "tarUrl": "https://github.com/moenarch-games/kit-characters/releases/download/animal-animations-v1/animal-animations.tar",
   "tarSha256": "01edb1c8e6c138508cb2a5875eda9869e62d34d513a5de28f82f93a8ea00f89c",
   "assetToolingCommit": "e43a6c28180fcfef9113d12e0aa42a67c4b802a5",
   "profile": "gltf-resources-v1",

@@ -10,7 +10,7 @@ ASSET_TOOLING_BLENDER=<blender> bun kits/zoo-buildings.ts
 - **Package:** self-contained GLBs in the `static-glb-png-v1` profile, for 3d-lab's `three-d-renderer/static-glb`. The tar is about 570 kB.
 - **Files:** `zoo-buildings.tar`, `zoo-buildings.descriptor.json` (triangles, sizes and each piece's own facts), `lineage.json` and `export.ref.json`. A Zoo pin names a piece `<kind>-<variant>`.
 - **Frame:** metres, one Zoo tile is 1 m, +Y up, front +Z, the origin at the middle of the footprint on the ground.
-- **Scale:** made for people 0.51 m tall ([toy people](https://github.com/moritzbrantner/asset-tooling/blob/main/docs/toy-people.md) at 0.32). Doors are 0.51 m or higher, counters 0.37 to 0.39 m, the bench's seat 0.14 m.
+- **Scale:** made for people 0.51 m tall ([toy people](https://github.com/moenarch-games/kit-characters/blob/main/kits/toy-people.md) at 0.32). Doors are 0.51 m or higher, counters 0.37 to 0.39 m, the bench's seat 0.14 m.
 
 ## Pieces
 

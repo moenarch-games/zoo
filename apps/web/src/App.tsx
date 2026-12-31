@@ -4676,9 +4676,9 @@ function SceneryCredits() {
         >
           zoo-buildings
         </a>{" "}
-        kit, guests and staff come from asset-tooling's{" "}
+        kit, guests and staff come from the shared kit{" "}
         <a
-          href="https://github.com/moritzbrantner/asset-tooling/releases/tag/toy-people"
+          href="https://github.com/moenarch-games/kit-characters/releases/tag/toy-people"
           target="_blank"
           rel="noreferrer"
         >
