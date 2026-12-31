@@ -23,7 +23,7 @@ import {
 } from "three"
 
 // Draws many toy people with one draw call per figure model, after asset-tooling's
-// src/browser/toy-crowd.ts (docs/toy-people.md, "A crowd"): the clips are baked once into a texture
+// src/browser/toy-crowd.ts (toy-people's guide, "A crowd"): the clips are baked once into a texture
 // of joint matrices and the vertex shader poses every figure from it. Zoo adds the cross-fade
 // between two clips, one table of colours for the whole park, and the joints on the CPU, which put
 // tools into hands.

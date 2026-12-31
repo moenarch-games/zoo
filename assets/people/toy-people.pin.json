@@ -1,7 +1,7 @@
 {
   "release": "toy-people",
-  "filesUrl": "https://github.com/moritzbrantner/asset-tooling/releases/download/toy-people-v2/SHA256SUMS",
-  "filesSha256": "4e0aa7a5db1b3d3aab9e83d3625c76f622e518e08cb7129d61dc1eb71560d1c4",
+  "filesUrl": "https://github.com/moenarch-games/kit-characters/releases/download/toy-people-v3/SHA256SUMS",
+  "filesSha256": "0c873441c38f12e612a212c476fa906fb00e5a27956e57b619993b450c89acee",
   "descriptor": "toy-people.person.visitor-mum.default.toy-people.json",
   "people": [
     "visitor-mum",
