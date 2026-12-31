@@ -3,7 +3,7 @@
 // the `procedural-materials` ground materials, the `zoo-sounds` clips and the `zoo-ambience` loops.
 //
 // Zoo's own kits lie unpacked in assets/kits/<kit>/ (kits/README.md); assets/<dir>/<kit>.kit.json names the
-// pieces the page uses. The kits it shares with other games are releases of asset-tooling:
+// pieces the page uses. The kits it shares with other games are releases of asset-tooling and of moenarch-games/kit-*:
 //
 // Per release Zoo pins one immutable `<release>-v<N>` build in assets/<dir>/<release>.pin.json: its
 // tar URL and SHA-256, which Renovate moves to newer builds (asset-tooling's
@@ -43,7 +43,7 @@ type Pieces = {
   profile: string
   pieces: Record<string, { key: string; variant: string }>
 }
-/** A kit of asset-tooling, by its immutable release. */
+/** A kit that other games use too, by its immutable release. */
 type Pin = Pieces & { tarUrl: string; tarSha256: string; assetToolingCommit: string }
 /** A kit of this repository (kits/README.md): `assets/kits/<release>`, the unpacked bundle and what it was made from. */
 type Own = Pieces & { tarUrl?: undefined }
