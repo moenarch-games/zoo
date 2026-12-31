@@ -304,7 +304,7 @@ pub(crate) enum DecorationFunction {
 }
 
 /// A decorative scenery piece players can place on a tile (#100). `asset` names the
-/// asset-tooling `zoo-scenery` piece the park view draws; `theme` groups pieces in the palette.
+/// `zoo-scenery` piece the park view draws; `theme` groups pieces in the palette.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct DecorationType {
@@ -321,7 +321,7 @@ pub(crate) struct DecorationType {
     pub build_cents: i64,
 }
 
-/// The pieces of asset-tooling's pinned `zoo-scenery` release (#59 S2) a decoration may name.
+/// The pieces of kit-places' pinned `zoo-scenery` release (#59 S2) a decoration may name.
 /// The park bench, bin and education sign are left out on purpose: those are facilities with a
 /// function (#101, #116), so no decoration can look like one that guests ignore.
 pub(crate) const ZOO_SCENERY_PIECES: &[&str] = &[
