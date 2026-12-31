@@ -78,20 +78,19 @@ export type PieceManifest<Piece extends string> = {
   release: string
   manifestSha256: string
   profile: string
-  recipe: { script: string; sha256: string; blenderVersion: string }
-  provenance: string
   pieces: Record<
     Piece,
     { key: string; variant: string; file: string; sha256: string; byteLength: number }
   >
 }
 
-/** The scenery is a release of asset-tooling, which other games use too. */
-export type SceneryManifest = PieceManifest<SceneryPiece> & {
-  tarSha256: string
-  assetToolingCommit: string
+/** The scenery is a shared kit: the build that assets/kits/zoo-scenery.pin.json names, by its tar. */
+export type SceneryManifest = PieceManifest<SceneryPiece> & { tarSha256: string }
+/** The buildings are Zoo's own kit, which says what it was made from. */
+export type BuildingsManifest = PieceManifest<BuildingPiece> & {
+  recipe: { script: string; sha256: string; blenderVersion: string }
+  provenance: string
 }
-export type BuildingsManifest = PieceManifest<BuildingPiece>
 
 export const pieceUrl = (release: string, file: string) =>
   new URL(`${release}/${file}`, document.baseURI)

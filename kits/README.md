@@ -28,4 +28,4 @@ That builds in `target/kits/zoo-buildings`, checks what the kit may cost, and wr
 
 What the page takes of a kit is listed in `assets/<folder>/<kit>.kit.json`; `bun run assets` in `apps/web/` stages it.
 
-`zoo_scenery.py` is a copy of the recipe of the scenery kit. The scenery, the guests and staff, the animals' gaits and the ground materials are not here: other games use them too, or are meant to, so they are releases.
+`zoo_scenery.py` is a copy of the recipe of the scenery kit. The scenery, the guests and staff, the animals' gaits and the ground materials are not here: other games use them too, or are meant to, so they are releases. `assets/kits/<release>.pin.json` names the build of each that Zoo uses, and `scripts/fetch-kits.sh` downloads it into `target/kits/`; `bun run assets` runs that first.

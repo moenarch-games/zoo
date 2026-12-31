@@ -4643,29 +4643,19 @@ function SceneryCredits() {
   if (!manifest) {
     return null
   }
-  const commit = manifest.assetToolingCommit
   return (
     <details className="scenery-credits" aria-label="Scenery and sound credits">
       <summary>Scenery and sound credits</summary>
       <p>
-        Trees, bushes, grass and rocks around and inside the park come from the asset-tooling{" "}
+        Trees, bushes, grass and rocks around and inside the park come from the shared kit{" "}
         <a
-          href={`https://github.com/moritzbrantner/asset-tooling/releases/tag/${manifest.release}`}
+          href="https://github.com/moenarch-games/kit-places/releases/tag/zoo-scenery"
           target="_blank"
           rel="noreferrer"
         >
           {manifest.release}
-        </a>{" "}
-        release, built by{" "}
-        <a
-          href={`https://github.com/moritzbrantner/asset-tooling/blob/${commit}/${manifest.recipe.script}`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {manifest.recipe.script}
-        </a>{" "}
-        in Blender {manifest.recipe.blenderVersion} at asset-tooling{" "}
-        <code>{commit.slice(0, 7)}</code>.
+        </a>
+        .
       </p>
       <p>
         The entrance, stalls, staff buildings, litter and habitat furniture are the park's own{" "}
@@ -4686,12 +4676,9 @@ function SceneryCredits() {
         </a>
         .
       </p>
-      <p>Provenance: {manifest.provenance}.</p>
       <div className="finance-grid">
         <span>Release tar</span>
         <code title={manifest.tarSha256}>{manifest.tarSha256.slice(0, 12)}</code>
-        <span>Recipe</span>
-        <code title={manifest.recipe.sha256}>{manifest.recipe.sha256.slice(0, 12)}</code>
         {SCENERY_PIECES.map((piece) => (
           <Fragment key={piece}>
             <span>

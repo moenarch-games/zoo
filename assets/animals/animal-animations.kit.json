@@ -1,0 +1,8 @@
+{
+  "release": "animal-animations",
+  "profile": "gltf-resources-v1",
+  "pieces": {
+    "zebra": { "key": "zoo.animal.zebra", "variant": "gaits" },
+    "capybara": { "key": "zoo.animal.capybara", "variant": "gaits" }
+  }
+}
