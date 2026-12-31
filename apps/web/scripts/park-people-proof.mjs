@@ -1,4 +1,4 @@
-// Browser acceptance for the park's people (assets/people/toy-people.pin.json): every guest and
+// Browser acceptance for the park's people (assets/people/toy-people.kit.json): every guest and
 // worker zoo-core has is on screen as a toy person of its kind, near its own tile; people walk
 // while zoo-core has them on the way and stand and look once they watch; a tap on a figure opens
 // that guest. Called by capture-park-view-proof.mjs against the production preview.

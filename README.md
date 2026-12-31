@@ -21,7 +21,7 @@ The simulation core owns the game rules. Presentation code does not duplicate pl
 
 ## Run
 
-Requirements: stable Rust with the `wasm32-unknown-unknown` target, `wasm-pack`, and the latest stable Bun.
+Requirements: stable Rust with the `wasm32-unknown-unknown` target, `wasm-pack`, the latest stable Bun, and `curl` and `jq`, with which `scripts/fetch-kits.sh` downloads the shared kits before the page is built.
 
 ```sh
 make install

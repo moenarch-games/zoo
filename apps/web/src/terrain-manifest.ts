@@ -19,7 +19,6 @@ export type TerrainManifest = {
   release: string
   tarSha256: string
   manifestSha256: string
-  assetToolingCommit: string
   profile: string
   generator: { name: string; version: number }
   pieces: Record<
