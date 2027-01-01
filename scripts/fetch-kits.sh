@@ -10,6 +10,8 @@
 #   { "release": "...", "tarUrl": "...", "tarSha256": "..." }        the bundle as one tar
 #   { "release": "...", "filesUrl": "...", "filesSha256": "..." }    the build's SHA256SUMS, for single files;
 #                                                                    "files": [...] takes only those
+#                                                                    (without it all but the archives: *.tar
+#                                                                    and *.tar.sha256, which tarUrl is for)
 #
 # A kit lands in <into>/<release> (default target/kits), or in the pin's "into", a path from the repository's root:
 # a tar unpacked, with the tar itself beside it as kit.tar (a page reads the tar: one request a kit), single files as
@@ -61,7 +63,7 @@ fetch() {
     download --output "$work/SHA256SUMS" "$files_url"
     [[ "$(sha256 "$work/SHA256SUMS")" == "$want" ]] ||
       { echo "$release: $files_url is $(sha256 "$work/SHA256SUMS"), and $pin names $want" >&2; return 1; }
-    # The files of the pin's "files", or all of the list; each line of the list is "<sha256>  <name>".
+    # The files of the pin's "files", or all of the list but its archives; each line of the list is "<sha256>  <name>".
     # jq for Windows ends its lines with a carriage return as well.
     jq -r '.files // [] | .[]' "$pin" | tr -d '\r' >"$work/names"
     if [[ -s "$work/names" ]]; then
@@ -71,7 +73,9 @@ fetch() {
       [[ "$(wc -l <"$work/kit/.sha256sums")" == "$(wc -l <"$work/names")" ]] ||
         { echo "$release: $files_url does not list every file that $pin names" >&2; return 1; }
     else
-      cp "$work/SHA256SUMS" "$work/kit/.sha256sums"
+      awk '$2 !~ /\.tar(\.sha256)?$/' "$work/SHA256SUMS" >"$work/kit/.sha256sums"
+      [[ -s "$work/kit/.sha256sums" ]] ||
+        { echo "$release: $files_url lists archives only, which a pin takes with tarUrl or by name in files" >&2; return 1; }
     fi
     while read -r _ name; do
       [[ "$name" != */* && "$name" != .* && "$name" != *[\"\\]* ]] || { echo "$release: $files_url lists the path $name" >&2; return 1; }
